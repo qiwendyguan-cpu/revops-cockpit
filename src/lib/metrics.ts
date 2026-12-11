@@ -37,7 +37,6 @@ export const weeksLeftInQuarter = () => Math.ceil(daysBetween(SNAPSHOT, QUARTER_
 const isNewLogo = (o: Opportunity) => o.type === "New Logo";
 /** Open pipeline = SQOs (stage 1-4) not yet closed. Stage 0 SQLs are tracked but excluded. */
 export const isOpenPipeline = (o: Opportunity) => o.isSqo && !o.isClosed;
-const inQuarter = (o: Opportunity, q = CURRENT_QUARTER) => quarterOf(o.closeDate) === q;
 /** An SQL whose qualification outcome is known (became an SQO, or was closed out). */
 const isResolvedSql = (o: Opportunity) => o.isSqo || o.isClosed;
 

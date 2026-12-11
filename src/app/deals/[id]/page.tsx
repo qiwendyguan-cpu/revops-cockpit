@@ -1,0 +1,165 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { InfoTip, Pill, Section, SimpleTable } from "@/components/ui";
+import { getDataset } from "@/lib/data";
+import { dealQuality } from "@/lib/dataQuality";
+import { pct, shortDate, usd } from "@/lib/format";
+import { dealsHref } from "@/lib/links";
+import { daysBetween, SNAPSHOT, STAGE_PROB } from "@/lib/metrics";
+import { dealFlags, stageAgeP75 } from "@/lib/risks";
+
+export async function generateStaticParams() {
+  const ds = await getDataset();
+  return ds.opportunities.map((o) => ({ id: o.oppId }));
+}
+
+export async function generateMetadata({ params }: PageProps<"/deals/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const ds = await getDataset();
+  const o = ds.opportunities.find((x) => x.oppId === id);
+  return { title: o ? `${o.accountName} (${o.oppId})` : "Deal not found" };
+}
+
+export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
+  const { id } = await params;
+  const ds = await getDataset();
+  const o = ds.opportunities.find((x) => x.oppId === id);
+  if (!o) notFound();
+  const p75 = stageAgeP75(ds);
+  const flags = dealFlags(o, p75);
+  const q = dealQuality(o);
+  const acct = ds.accounts.find((a) => a.accountId === o.accountId);
+  const others = ds.opportunities.filter((x) => x.accountId === o.accountId && x.oppId !== o.oppId);
+  const age = o.stageEnteredDate ? daysBetween(o.stageEnteredDate, SNAPSHOT) : null;
+  const status = o.isWon ? "Won" : o.isClosed ? "Lost" : o.isSqo ? "Open SQO" : "SQL (not qualified)";
+  const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "font-semibold" : ""}>{now}</span>];
+
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
+        <Link href="/" className="hover:underline">WBR</Link> / <Link href="/deals" className="hover:underline">Deals</Link> /{" "}
+        <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hover:underline">{o.ownerName}</Link> / <span className="text-ink">{o.oppId}</span>
+      </nav>
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{o.accountName}</h1>
+          <p className="mt-1 text-sm text-ink-2">
+            {o.oppId} · {o.type} · {o.segment} · {o.source} ({o.sourceDetail}) · {o.useCase} · owner {o.ownerName}
+          </p>
+        </div>
+        <div className="text-right">
+          <div className="tabular text-2xl font-semibold">{usd(o.amount, { exact: true })}</div>
+          <Pill tone={o.isWon ? "good" : o.isClosed ? "neutral" : "warn"}>{status}</Pill>
+        </div>
+      </header>
+
+      {flags.length > 0 && (
+        <div className="mb-4 rounded-lg border border-[#f18a59]/50 bg-[#fff6f1] p-4">
+          <h2 className="text-sm font-semibold">Why this deal is flagged</h2>
+          <ul className="mt-1 list-disc pl-5 text-sm">
+            {flags.map((f) => (
+              <li key={f.code}>
+                <span className="font-medium">{f.label}:</span> {f.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Last week vs today" subtitle={`Values on Nov 6 and ${shortDate(SNAPSHOT)}`}>
+          <SimpleTable
+            rightFrom={1}
+            head={["Field", "Last week", "Today"]}
+            rows={
+              o.prev
+                ? [
+                    row("Stage", o.prev.stage, o.isClosed ? status : o.stage),
+                    row("Amount", usd(o.prev.amount, { exact: true }), usd(o.amount, { exact: true })),
+                    row("Close date", shortDate(o.prev.closeDate), shortDate(o.closeDate)),
+                    row("Forecast category", o.prev.forecastCategory, o.forecastCategory),
+                  ]
+                : [["Created this week", "–", shortDate(o.createdDate)]]
+            }
+          />
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            <dt className="text-ink-2">Created</dt>
+            <dd>{shortDate(o.createdDate)}</dd>
+            <dt className="text-ink-2">Qualified (SQO)</dt>
+            <dd>{shortDate(o.sqoDate)}</dd>
+            <dt className="text-ink-2">
+              Days in stage <InfoTip metric="stageAge" />
+            </dt>
+            <dd>{age !== null ? `${age} (75% of deals move within ${p75[o.stage] ?? "–"})` : "–"}</dd>
+            <dt className="text-ink-2">Close date pushes</dt>
+            <dd>{o.closeDatePushes}</dd>
+            <dt className="text-ink-2">Stage probability</dt>
+            <dd>{o.isClosed ? "–" : pct(STAGE_PROB[o.stage] ?? 0)}</dd>
+            <dt className="text-ink-2">Amount source</dt>
+            <dd>{o.amountSource}</dd>
+            {o.lossReason && (
+              <>
+                <dt className="text-ink-2">Loss reason</dt>
+                <dd>{o.lossReason}{o.competitor ? ` (${o.competitor})` : ""}</dd>
+              </>
+            )}
+          </dl>
+        </Section>
+
+        <Section
+          title={`MEDDPICC: ${q.ok} of ${q.required.length} required fields usable`}
+          subtitle="Required fields depend on stage. Placeholders like “TBD” or “n/a” count as junk."
+        >
+          {q.required.length === 0 ? (
+            <p className="text-sm text-ink-2">No MEDDPICC fields are required at this stage.</p>
+          ) : (
+            <SimpleTable
+              rightFrom={9}
+              head={["Field", "Status", "Value"]}
+              rows={q.fields.map((f) => [
+                f.field,
+                <Pill key={f.field} tone={f.status === "ok" ? "good" : f.status === "junk" ? "bad" : "warn"}>{f.status === "ok" ? "OK" : f.status === "junk" ? "Placeholder" : "Blank"}</Pill>,
+                <span key="v" className="text-ink-2">{f.value ?? "–"}</span>,
+              ])}
+            />
+          )}
+        </Section>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Section title="Account">
+          {acct && (
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              <dt className="text-ink-2">Industry</dt>
+              <dd>{acct.industry}</dd>
+              <dt className="text-ink-2">Employees</dt>
+              <dd>{acct.employees.toLocaleString("en-US")}</dd>
+              <dt className="text-ink-2">CRM</dt>
+              <dd>{acct.crm}</dd>
+              <dt className="text-ink-2">
+                ICP score <InfoTip metric="icpScore" />
+              </dt>
+              <dd>{acct.icpScore}</dd>
+              <dt className="text-ink-2">Current ARR</dt>
+              <dd>{usd(acct.currentArr)}</dd>
+            </dl>
+          )}
+        </Section>
+        <Section title={`Other deals at ${o.accountName}`}>
+          {others.length === 0 ? (
+            <p className="text-sm text-ink-2">None.</p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {others.map((x) => (
+                <li key={x.oppId}>
+                  <Link href={`/deals/${x.oppId}`} className="text-series-1 hover:underline">{x.oppId}</Link> · {x.type} · {usd(x.amount)} · {x.isWon ? "Won" : x.isClosed ? "Lost" : x.stage} · {shortDate(x.closeDate)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+    </>
+  );
+}

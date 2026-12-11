@@ -73,7 +73,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       recommendation: `Restart ${s.segment} outbound to ICP-A accounts and pull Q1 deals forward where possible: create ${usd(pace.requiredPerWeek)} of SQO pipeline per week through week 9 (current pace ${usd(pace.runRate)}/week).`,
       owner: `${s.segment} sales manager + SDR lead`,
       timing: "Start this week; checkpoint at week 9 (Nov 27)",
-      evidenceHref: dealsHref({ segment: s.segment, status: "open", quarter: "current", title: `${s.segment} open pipeline closing this quarter` }),
+      evidenceHref: dealsHref({ segment: s.segment, status: "open", type: "New Logo", quarter: "current", title: `${s.segment} open new-logo pipeline closing this quarter` }),
       evidenceLabel: `${s.dealsOpen} open ${s.segment} deals`,
     });
   }

@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
+import { getDataset } from "@/lib/data";
+import { dataQualitySummary, isJunk, REQUIRED_BY_STAGE } from "@/lib/dataQuality";
+import { MEDDPICC_FIELDS } from "@/lib/dataset";
+import { pct, usd } from "@/lib/format";
+import { dealsHref } from "@/lib/links";
+
+export const metadata: Metadata = { title: "Data quality & AI" };
+
+export default async function DataQualityPage() {
+  const ds = await getDataset();
+  const dq = dataQualitySummary(ds);
+  const reps = [...dq.byRep].sort((a, b) => b.junkShare - a.junkShare);
+  const worst = reps.filter((r) => r.junkShare > 0.25);
+  const atRisk = worst.reduce((a, r) => a + r.openAtRisk, 0);
+  // Most common placeholder values, so the rule can be audited.
+  const counts = new Map<string, number>();
+  for (const o of ds.opportunities) for (const f of MEDDPICC_FIELDS) {
+    const v = o.meddpicc[f];
+    if (v && isJunk(v)) counts.set(v.trim(), (counts.get(v.trim()) ?? 0) + 1);
+  }
+  const junkValues = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+  return (
+    <>
+      <PageHeader
+        title="Data quality & AI governance"
+        lead="Forecast inspection is only as good as the fields behind it. MEDDPICC completeness by stage, who enters placeholders, and the rules the AI summary must follow."
+      />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <KpiTile metric="dqScore" value={pct(dq.dqScore)} sub={<span>{dq.ok.toLocaleString()} of {dq.required.toLocaleString()} required fields usable</span>} />
+        <KpiTile metric="completeness" label="Placeholder share" value={pct(dq.junkShare)} sub={<span>of fields that were filled in</span>} />
+        <KpiTile metric="junkValue" value={usd(atRisk)} sub={<span>open stage 3–4 pipeline, {worst.length} reps</span>} href={dealsHref({ dq: "issues", status: "open", title: "Open deals with MEDDPICC gaps" })} hrefLabel="See deals with gaps" />
+        <KpiTile metric="completeness" label="Deals with gaps" value={String(dq.dealsWithIssues.length)} sub={<span>missing or placeholder required fields</span>} href={dealsHref({ dq: "issues", title: "All deals with MEDDPICC gaps" })} />
+      </div>
+
+      <div className="mt-4 space-y-4">
+        <Section
+          title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} enter placeholders in ${worst.map((r) => pct(r.junkShare)).join(" / ")} of fields`}
+          subtitle="Placeholder share = placeholder values ÷ fields filled in. Everyone else stays under 10%, so this is habit, not the form."
+          takeaway="Fix it at the source: make the fields required at stage entry with a picklist where possible, coach these three reps, and reject placeholders at save. Until then, their stage 3–4 deals get a manual inspection in forecast calls."
+        >
+          <div className="overflow-x-auto">
+            <table className="tabular w-full min-w-max text-sm">
+              <thead className="border-b border-black/10">
+                <tr>
+                  <Th>Owner</Th>
+                  <Th right>Deals</Th>
+                  <Th right metric="completeness">Completeness</Th>
+                  <Th right>Placeholder share</Th>
+                  <Th right>Blank</Th>
+                  <Th right metric="junkValue">Open stage 3–4 at risk</Th>
+                  <Th>Drill</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {reps.map((r) => (
+                  <tr key={r.ownerId} className="border-b border-black/5">
+                    <td className="px-3 py-1.5 font-medium">{r.ownerName}</td>
+                    <td className="px-3 py-1.5 text-right">{r.deals}</td>
+                    <td className="px-3 py-1.5 text-right">{pct(r.completeness)}</td>
+                    <td className="px-3 py-1.5 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
+                    <td className="px-3 py-1.5 text-right">{r.missing}</td>
+                    <td className="px-3 py-1.5 text-right">{usd(r.openAtRisk)}</td>
+                    <td className="px-3 py-1.5">
+                      <Link className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>
+                        deals
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Section title="Completeness by stage" subtitle="Required fields grow with stage. Late stages should be the most complete; here they are the least.">
+            <SimpleTable
+              head={["Stage", "Deals", "Required fields", "Usable", "Completeness"]}
+              rows={dq.byStage.map((s) => [s.stage, s.deals, s.required, s.ok, pct(s.completeness)])}
+            />
+            <SourceNote>
+              Required: {Object.entries(REQUIRED_BY_STAGE).filter(([, f]) => f.length).map(([s, f]) => `${s.slice(4)} – ${f.length} fields`).join("; ")}.
+            </SourceNote>
+          </Section>
+          <Section title="By field" subtitle="Where reps cut corners.">
+            <SimpleTable head={["Field", "Required", "Usable", "Placeholder", "Blank"]} rows={dq.byField.map((f) => [f.field, f.required, pct(f.ok / Math.max(1, f.required)), f.junk, f.missing])} />
+          </Section>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Section title="How a placeholder is detected" subtitle="A deterministic rule, not a model, so every flag can be explained and disputed.">
+            <p className="text-sm">
+              A value is a placeholder if it is two characters or fewer, or matches a placeholder word or punctuation run (n/a, TBD, none, test, asdf, ???, …). Most common values found:
+            </p>
+            <SimpleTable head={["Value", "Times"]} rows={junkValues.map(([v, n]) => [<code key={v}>{v}</code>, n])} />
+            <SourceNote>A model can catch subtler junk (&quot;champion is the champion&quot;); here a rule keeps the score reproducible. The next step would be an AI pass that proposes flags for a human to confirm.</SourceNote>
+          </Section>
+          <Section title="AI governance" subtitle="How the leadership summary on the WBR is kept honest.">
+            <ul className="list-disc space-y-2 pl-5 text-sm">
+              <li><span className="font-medium">Governed input.</span> The server builds one payload from the same functions that draw the WBR. The browser sends nothing to the model. &quot;View inputs&quot; shows the payload.</li>
+              <li><span className="font-medium">Structured output with citations.</span> The model returns a headline, bullets and one decision, and each bullet lists the payload fields it used.</li>
+              <li><span className="font-medium">Number check.</span> Every $, % and x figure in the summary is matched against the payload. Anything that doesn&apos;t match is shown in red.</li>
+              <li><span className="font-medium">Human in the loop.</span> Accept or reject is recorded in the browser. Nothing the model writes changes a number in the app.</li>
+              <li><span className="font-medium">Works without AI.</span> With no API key on the deployment, a rule-based template summary is shown and labeled as such.</li>
+            </ul>
+          </Section>
+        </div>
+      </div>
+    </>
+  );
+}

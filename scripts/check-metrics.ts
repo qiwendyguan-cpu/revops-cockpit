@@ -5,6 +5,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseWorkbook } from "../src/lib/dataset";
+import { applyDealFilters, parseDealFilters } from "../src/lib/dealQuery";
+import { computeRisks } from "../src/lib/risks";
+import { buildWbr } from "../src/lib/wbr";
 import {
   companyForecast,
   conversion,
@@ -70,6 +73,25 @@ expect("A06 flagged Loose qualification", flagged("A06", "Loose qualification"),
 expect("A10 flagged Behind ramp", flagged("A10", "Behind ramp"), "");
 expect("Only A06 flagged Loose qualification",
   reps.filter((r) => r.flags.includes("Loose qualification")).length === 1, "");
+
+// ---------- drill totals equal the clicked number ----------
+{
+  const w = buildWbr(ds);
+  const total = (href: string) => {
+    const sp = Object.fromEntries(new URL(href, "http://x").searchParams);
+    return applyDealFilters(ds, parseDealFilters(sp)).reduce((a, o) => a + o.amount, 0);
+  };
+  const near = (a: number, b: number) => Math.abs(a - b) < 1;
+  expect("Drill: open pipeline tile = deal list total", near(total("/deals?status=open&type=New+Logo&quarter=current"), w.openPipeline.now), "");
+  expect("Drill: closed won tile = deal list total", near(total("/deals?status=won&type=New+Logo&quarter=current"), w.won.now), "");
+  for (const s of w.segments) {
+    expect(`Drill: ${s.segment} open pipeline = deal list total`, near(total(`/deals?segment=${s.segment}&status=open&type=New+Logo&quarter=current`), s.openPipeline), "");
+  }
+  const slipRisk = computeRisks(ds).find((r) => r.id.includes("slip"));
+  const slipped = applyDealFilters(ds, parseDealFilters({ slipped: "1" })).length;
+  expect("Drill: slipped risk count = slipped deal list", !slipRisk || slipRisk.title.startsWith(String(slipped)), `${slipped} deals`);
+  expect("Waterfall reconciles", w.waterfall.reconciles, "");
+}
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");
 process.exit(failures ? 1 : 0);

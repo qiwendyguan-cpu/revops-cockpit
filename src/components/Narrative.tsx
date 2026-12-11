@@ -1,0 +1,122 @@
+"use client";
+import { useEffect, useState } from "react";
+import { checkNumbers, type NarrativeResult } from "@/lib/narrative";
+import type { Wbr } from "@/lib/wbr";
+import { Pill } from "./ui";
+
+type Review = "accepted" | "rejected" | null;
+const KEY = (asOf: string) => `wbr-narrative-review:${asOf}`;
+
+/** AI summary card: governed inputs, citations, number check, human accept/reject (kept in this browser). */
+export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResult }) {
+  const [result, setResult] = useState<NarrativeResult>(fallback);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [review, setReview] = useState<Review>(null);
+  const [showInputs, setShowInputs] = useState(false);
+  const check = checkNumbers(result.body, wbr);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(KEY(wbr.asOf));
+      if (saved) {
+        const s = JSON.parse(saved) as { result: NarrativeResult; review: Review };
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restore from browser storage after hydration
+        setResult(s.result);
+        setReview(s.review);
+      }
+    } catch {
+      /* ignore bad storage */
+    }
+  }, [wbr.asOf]);
+
+  const save = (r: NarrativeResult, rv: Review) => localStorage.setItem(KEY(wbr.asOf), JSON.stringify({ result: r, review: rv }));
+
+  async function generate() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/narrative", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+      setResult(data.result);
+      setReview(null);
+      save(data.result, null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function decide(rv: Review) {
+    setReview(rv);
+    save(result, rv);
+  }
+
+  return (
+    <section aria-labelledby="ai-summary" className="h-full rounded-lg border border-black/10 bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="ai-summary" className="text-base font-semibold">
+          Summary for leadership
+        </h2>
+        <span className="text-[11px] text-ink-2">
+          {result.source === "claude" ? `Written by Claude (${result.model})` : "Template summary, no AI"}
+        </span>
+      </div>
+
+      <p className="mt-3 text-sm font-medium">{result.body.headline}</p>
+      <ul className="mt-2 space-y-1.5">
+        {result.body.bullets.map((b, k) => (
+          <li key={k} className="text-sm">
+            {b.text}{" "}
+            <span className="whitespace-nowrap text-[11px] text-ink-2">[{b.cites.join(", ")}]</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm">
+        <span className="font-medium">Decision needed: </span>
+        {result.body.ask}
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {check.ok ? (
+          <Pill tone="good">All {check.checks.length} figures match the data</Pill>
+        ) : (
+          <Pill tone="bad">
+            Not in the data: {check.checks.filter((c) => !c.found).map((c) => c.token).join(", ")}
+          </Pill>
+        )}
+        {review && <Pill tone={review === "accepted" ? "good" : "neutral"}>{review === "accepted" ? "Accepted by you" : "Rejected by you"}</Pill>}
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={generate} disabled={loading} className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+          {loading ? "Writing…" : result.source === "claude" ? "Regenerate with Claude" : "Write with Claude"}
+        </button>
+        <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
+          Accept
+        </button>
+        <button type="button" onClick={() => decide("rejected")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
+          Reject
+        </button>
+        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md px-2 py-1.5 text-xs font-medium text-series-1">
+          {showInputs ? "Hide inputs" : "View inputs"}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-[#a32020]">
+          {error} Showing the {result.source === "claude" ? "last saved" : "template"} summary instead.
+        </p>
+      )}
+      {showInputs && (
+        <div className="mt-3">
+          <p className="text-[11px] text-ink-2">
+            The exact payload sent to the model. It is built on the server from the dataset; nothing else is sent. Every $, % and x figure in the summary is checked against it.
+          </p>
+          <pre className="mt-1 max-h-64 overflow-auto rounded bg-black/[.03] p-2 text-[10px] leading-snug">{JSON.stringify(wbr, null, 2)}</pre>
+        </div>
+      )}
+    </section>
+  );
+}

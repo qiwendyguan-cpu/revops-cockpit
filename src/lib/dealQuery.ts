@@ -1,0 +1,52 @@
+/** Applies URL deal filters. The drill page and every link that points at it share this, so totals match. */
+import type { Dataset, Opportunity } from "./dataset";
+import { dealQuality } from "./dataQuality";
+import type { DealFilters } from "./links";
+import { CURRENT_QUARTER, quarterOf } from "./metrics";
+import { dealFlags, stageAgeP75 } from "./risks";
+
+export function parseDealFilters(sp: Record<string, string | string[] | undefined>): DealFilters {
+  const one = (k: string) => {
+    const v = sp[k];
+    return Array.isArray(v) ? v[0] : v || undefined;
+  };
+  return {
+    segment: one("segment"),
+    owner: one("owner"),
+    source: one("source"),
+    stage: one("stage"),
+    type: one("type") as DealFilters["type"],
+    status: one("status") as DealFilters["status"],
+    quarter: one("quarter") === "current" ? "current" : undefined,
+    slipped: one("slipped") === "1" ? "1" : undefined,
+    flag: one("flag"),
+    dq: one("dq") === "issues" ? "issues" : undefined,
+    ids: one("ids")?.split(",").filter(Boolean),
+    title: one("title"),
+  };
+}
+
+export function applyDealFilters(ds: Dataset, f: DealFilters): Opportunity[] {
+  const p75 = stageAgeP75(ds);
+  const ids = f.ids ? new Set(f.ids) : null;
+  return ds.opportunities.filter((o) => {
+    if (ids && !ids.has(o.oppId)) return false;
+    if (f.segment && o.segment !== f.segment) return false;
+    if (f.owner && o.ownerId !== f.owner) return false;
+    if (f.source && o.source !== f.source) return false;
+    if (f.stage && o.stage !== f.stage) return false;
+    if (f.type && o.type !== f.type) return false;
+    if (f.status === "open" && !(o.isSqo && !o.isClosed)) return false;
+    if (f.status === "won" && !o.isWon) return false;
+    if (f.status === "lost" && !(o.isClosed && !o.isWon)) return false;
+    if (f.status === "closed" && !o.isClosed) return false;
+    if (f.quarter === "current" && quarterOf(o.closeDate) !== CURRENT_QUARTER) return false;
+    if (f.slipped === "1" && !(o.prev && !o.isClosed && quarterOf(o.prev.closeDate) === CURRENT_QUARTER && quarterOf(o.closeDate) !== CURRENT_QUARTER)) return false;
+    if (f.flag && !dealFlags(o, p75).some((x) => x.code === f.flag)) return false;
+    if (f.dq === "issues") {
+      const q = dealQuality(o);
+      if (q.junk + q.missing === 0) return false;
+    }
+    return true;
+  });
+}

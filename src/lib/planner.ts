@@ -47,6 +47,7 @@ export interface SegmentPlan {
   hires: number;
   hiresByQuarter: number[];
   capacityByQuarter: number[];
+  existingByQuarter: number[];
   neededByQuarter: number[];
   endHeadcount: number;
   newLogos: number;
@@ -132,6 +133,7 @@ export function runPlan(i: PlannerInputs, existing: ExistingAe[], existingCustom
       hires,
       hiresByQuarter: quarterSums(hiresByMonth),
       capacityByQuarter: quarterSums(cap),
+      existingByQuarter: quarterSums(base),
       neededByQuarter: [0, 1, 2, 3].map(() => quotaNeeded / 4),
       endHeadcount: existingCount + hires,
       newLogos: (newLogoNeeded * i.mix[seg]) / i.acv[seg] + existingCustomers[seg],
