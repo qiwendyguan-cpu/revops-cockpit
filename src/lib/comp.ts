@@ -1,0 +1,157 @@
+/**
+ * Comp plan modeler. Pure functions; every payout returns a "show the math" trace.
+ * Plan design follows the mentor's notes: quota as a multiple of OTE, 2x accelerator above 100%,
+ * kickers for multi-product and multi-year, rolling (cumulative) quota instead of isolated quarters,
+ * and a draw tied to certification + qualified opportunities.
+ */
+export interface CompInputs {
+  ote: number;
+  baseShare: number; // share of OTE paid as base salary (0.5 = 50/50)
+  quotaMultiple: number;
+  acceleratorMultiple: number; // rate above 100% = base rate × this
+  rollingAcceleratorMultiple: number; // rate on $ above cumulative quota during the year
+  multiProductKicker: number; // extra % of ACV
+  multiYearKicker: number; // extra % of total contract value beyond year 1
+}
+
+export const DEFAULT_COMP: CompInputs = {
+  ote: 270_000,
+  baseShare: 0.5,
+  quotaMultiple: 4,
+  acceleratorMultiple: 2,
+  rollingAcceleratorMultiple: 1.5,
+  multiProductKicker: 0.02,
+  multiYearKicker: 0.03,
+};
+
+export interface MathLine {
+  label: string;
+  formula: string;
+  value: number;
+}
+
+export function planBasics(c: CompInputs) {
+  const variable = c.ote * (1 - c.baseShare);
+  const quota = c.ote * c.quotaMultiple;
+  const baseRate = variable / quota;
+  return { variable, base: c.ote - variable, quota, baseRate, accelRate: baseRate * c.acceleratorMultiple };
+}
+
+/** Annual commission at a given attainment (1 = 100%). */
+export function payoutAt(c: CompInputs, attainment: number): { commission: number; math: MathLine[] } {
+  const { quota, baseRate, accelRate } = planBasics(c);
+  const booked = attainment * quota;
+  const upTo = Math.min(booked, quota);
+  const over = Math.max(0, booked - quota);
+  const math: MathLine[] = [
+    { label: "Bookings", formula: `${(attainment * 100).toFixed(0)}% × quota`, value: booked },
+    { label: "Commission up to quota", formula: `${fmt(upTo)} × ${(baseRate * 100).toFixed(2)}% base rate`, value: upTo * baseRate },
+  ];
+  if (over > 0) math.push({ label: "Accelerator above quota", formula: `${fmt(over)} × ${(accelRate * 100).toFixed(2)}% (${c.acceleratorMultiple}x base)`, value: over * accelRate });
+  const commission = upTo * baseRate + over * accelRate;
+  math.push({ label: "Total commission", formula: "sum of the lines above", value: commission });
+  return { commission, math };
+}
+
+export function payoutCurve(c: CompInputs) {
+  const { base } = planBasics(c);
+  return Array.from({ length: 21 }, (_, k) => {
+    const att = k * 0.1;
+    const { commission } = payoutAt(c, att);
+    return { attainment: att, commission, totalPay: base + commission };
+  });
+}
+
+/** One deal with kickers: base commission + multi-product kicker on ACV + multi-year kicker on out-year TCV. */
+export function dealPayout(c: CompInputs, acv: number, years: number, multiProduct: boolean) {
+  const { baseRate } = planBasics(c);
+  const math: MathLine[] = [{ label: "Base commission", formula: `${fmt(acv)} ACV × ${(baseRate * 100).toFixed(2)}%`, value: acv * baseRate }];
+  if (multiProduct) math.push({ label: "Multi-product kicker", formula: `${fmt(acv)} × ${(c.multiProductKicker * 100).toFixed(0)}%`, value: acv * c.multiProductKicker });
+  if (years > 1) {
+    const outYears = acv * (years - 1);
+    math.push({ label: "Multi-year kicker", formula: `${fmt(outYears)} out-year TCV × ${(c.multiYearKicker * 100).toFixed(0)}%`, value: outYears * c.multiYearKicker });
+  }
+  return { total: math.reduce((a, l) => a + l.value, 0), math };
+}
+
+export interface QuarterPayout {
+  quarter: string;
+  booked: number;
+  quarterly: number;
+  rolling: number;
+}
+
+/**
+ * Same bookings, two plan designs. Quarterly: each quarter stands alone, $ above that quarter's quota earn the accelerator.
+ * Rolling: $ earn the accelerator only once cumulative bookings pass cumulative quota, so pushing a deal into the next
+ * quarter earns nothing extra.
+ */
+export function rollingVsQuarterly(c: CompInputs, bookings: number[]): { rows: QuarterPayout[]; quarterlyTotal: number; rollingTotal: number; math: MathLine[] } {
+  const { quota, baseRate } = planBasics(c);
+  const qQuota = quota / 4;
+  const accel = baseRate * c.rollingAcceleratorMultiple;
+  let cumBooked = 0;
+  const rows = bookings.map((b, k) => {
+    const quarterly = Math.min(b, qQuota) * baseRate + Math.max(0, b - qQuota) * accel;
+    const cumQuota = qQuota * (k + 1);
+    const before = cumBooked;
+    cumBooked += b;
+    const aboveCum = Math.max(0, cumBooked - Math.max(cumQuota, before));
+    const rolling = (b - aboveCum) * baseRate + aboveCum * accel;
+    return { quarter: `Q${k + 1}`, booked: b, quarterly, rolling };
+  });
+  const quarterlyTotal = rows.reduce((a, r) => a + r.quarterly, 0);
+  const rollingTotal = rows.reduce((a, r) => a + r.rolling, 0);
+  return {
+    rows,
+    quarterlyTotal,
+    rollingTotal,
+    math: [
+      { label: "Quarterly quota", formula: `${fmt(quota)} ÷ 4`, value: qQuota },
+      { label: "Base rate", formula: "variable ÷ annual quota", value: baseRate },
+      { label: "In-year accelerator rate", formula: `base × ${c.rollingAcceleratorMultiple}`, value: accel },
+      { label: "Difference (quarterly − rolling)", formula: "extra paid for the same bookings", value: quarterlyTotal - rollingTotal },
+    ],
+  };
+}
+
+/** Months 1–3 draw. Unconditional pays the monthly variable regardless; conditional ties it to certification and SQOs. */
+export function drawSchedule(c: CompInputs, certified: boolean, sqos: number, sqoTarget: number) {
+  const monthlyVar = (c.ote * (1 - c.baseShare)) / 12;
+  const pool = monthlyVar * 1.5; // months 2 (full) and 3 (half), as in the mentor's example
+  const perSqo = pool / Math.max(1, sqoTarget);
+  const paidSqos = Math.min(sqos, sqoTarget);
+  const conditional = (certified ? monthlyVar : 0) + perSqo * paidSqos;
+  const unconditional = monthlyVar * 2.5;
+  return {
+    unconditional,
+    conditional,
+    math: [
+      { label: "Month 1 (certification)", formula: certified ? "certified by sales management" : "not certified: $0", value: certified ? monthlyVar : 0 },
+      { label: "Months 2–3 pool", formula: "1.5 × monthly variable", value: pool },
+      { label: "Paid per qualified opp", formula: `pool ÷ ${sqoTarget} target SQOs`, value: perSqo },
+      { label: "SQOs paid", formula: `min(${sqos}, ${sqoTarget})`, value: paidSqos },
+      { label: "Conditional draw", formula: "month 1 + per-SQO × SQOs", value: conditional },
+    ] as MathLine[],
+  };
+}
+
+export interface Guardrail {
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+export function guardrails(c: CompInputs, costOfSales: number): Guardrail[] {
+  const { baseRate, accelRate } = planBasics(c);
+  return [
+    { label: "Quota ÷ OTE between 4x and 6x", ok: c.quotaMultiple >= 4 && c.quotaMultiple <= 6, detail: `${c.quotaMultiple.toFixed(1)}x` },
+    { label: "Accelerator ≤ 3x base rate", ok: c.acceleratorMultiple <= 3, detail: `${(accelRate * 100).toFixed(1)}% vs ${(baseRate * 100).toFixed(1)}% base` },
+    { label: "Variable cost of sales ≤ 15% of new ARR", ok: costOfSales <= 0.15, detail: `${(costOfSales * 100).toFixed(1)}%` },
+    { label: "Pay mix between 40/60 and 60/40", ok: c.baseShare >= 0.4 && c.baseShare <= 0.6, detail: `${Math.round(c.baseShare * 100)}/${Math.round((1 - c.baseShare) * 100)}` },
+  ];
+}
+
+function fmt(n: number) {
+  return n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(2)}M` : `$${Math.round(n / 1000)}K`;
+}

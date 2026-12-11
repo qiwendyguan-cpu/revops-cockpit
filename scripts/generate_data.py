@@ -267,9 +267,10 @@ def real_value(field, seg, use_case):
     }[field]
 
 
-def stage_for_open(sqo_date, close_date):
+def stage_for_open(sqo_date, close_date, as_of=None):
+    as_of = as_of or SNAPSHOT
     span = max(1, (close_date - sqo_date).days)
-    frac = (SNAPSHOT - sqo_date).days / span
+    frac = (as_of - sqo_date).days / span
     if frac < 0.25:
         return "1 - Qualified"
     if frac < 0.5:
@@ -451,7 +452,7 @@ def calibrate_open_pipeline(opps, accounts, quotas):
             cyc = CYCLE_DAYS[seg] * (PARTNER_CYCLE_FACTOR if src == "Partner" else 1)
             created = close - timedelta(days=max(14, int(rng.gauss(cyc, cyc * 0.25))))
             created = max(created, REP[owner][4] + timedelta(days=20))
-            created = min(created, SNAPSHOT - timedelta(days=6))
+            created = min(created, SNAPSHOT - timedelta(days=rng.randint(6, 45)))
             sqo_date = min(created + timedelta(days=rng.randint(3, 14)), SNAPSHOT - timedelta(days=1))
             stage = stage_for_open(sqo_date, close)
             early = stage == "1 - Qualified"
@@ -479,6 +480,65 @@ def calibrate_open_pipeline(opps, accounts, quotas):
     for k, o in enumerate(out, start=1):
         o["opp_id"] = f"OPP-{k:04d}"
     return out
+
+
+PRIOR_WEEK = SNAPSHOT - timedelta(days=7)
+STAGE_START_FRAC = {"1 - Qualified": 0.0, "2 - Demo": 0.25, "3 - Validation/POC": 0.5, "4 - Proposal/Negotiation": 0.75}
+
+
+def fc_for(stage, current_fc=None):
+    if stage == "4 - Proposal/Negotiation":
+        return current_fc if current_fc in ("Commit", "Best Case") else "Best Case"
+    if stage == "3 - Validation/POC":
+        return "Best Case"
+    return "Pipeline"
+
+
+def add_prior_week(opps):
+    """Store each deal's values as of one week before the snapshot (a single prior snapshot, not full history).
+    Enables week-over-week deltas, a weekly pipeline waterfall and a slipped-deals list."""
+    for o in opps:
+        o.update(prev_stage=None, prev_amount=None, prev_close_date=None, prev_forecast_category=None,
+                 stage_entered_date=None, close_date_pushes=0)
+        if o["created_date"] > PRIOR_WEEK:
+            continue  # did not exist last week
+        if o["is_closed"] and o["close_date"] <= PRIOR_WEEK:
+            o.update(prev_stage=o["stage"], prev_amount=o["amount"], prev_close_date=o["close_date"],
+                     prev_forecast_category=o["forecast_category"])
+            continue
+        # Open last week (either still open, or closed during the past 7 days)
+        if o["sqo_date"] and o["sqo_date"] <= PRIOR_WEEK:
+            prev_stage = stage_for_open(o["sqo_date"], o["close_date"], PRIOR_WEEK)
+        else:
+            prev_stage = "0 - SQL"
+        prev_amount, prev_close = o["amount"], o["close_date"]
+        if not o["is_closed"]:
+            if prev_stage in ("0 - SQL", "1 - Qualified") and o["stage"] not in ("0 - SQL", "1 - Qualified") \
+                    and o["type"] == "New Logo":
+                prev_amount = DEFAULT_VALUE[o["segment"]]          # amount set after discovery this week
+            elif rng.random() < 0.08:
+                prev_amount = int(round(o["amount"] * rng.uniform(0.8, 1.2), -2))
+            r = rng.random()
+            if quarter_of(o["close_date"]) == "Q1 FY2027" and o["is_sqo"] and r < 0.7:
+                prev_close = d_rand(SNAPSHOT + timedelta(days=5), date(2026, 12, 31))   # slipped out of Q4
+            elif r < 0.12:
+                prev_close = o["close_date"] - timedelta(days=rng.randint(7, 30))      # pushed within/out
+            elif r < 0.16:
+                prev_close = o["close_date"] + timedelta(days=rng.randint(10, 40))     # pulled in
+        else:
+            prev_close = o["close_date"] + timedelta(days=rng.randint(0, 10)) if o["is_won"] else o["close_date"]
+        prev_fc = "Commit" if (o["is_won"] and prev_stage == "4 - Proposal/Negotiation") else \
+            fc_for(prev_stage, o["forecast_category"] if not o["is_closed"] else None)
+        o.update(prev_stage=prev_stage, prev_amount=prev_amount, prev_close_date=prev_close,
+                 prev_forecast_category=prev_fc)
+    for o in opps:
+        if o["stage"] in STAGE_START_FRAC and o["sqo_date"]:
+            span = (o["close_date"] - o["sqo_date"]).days
+            o["stage_entered_date"] = min(SNAPSHOT, o["sqo_date"] + timedelta(days=int(span * STAGE_START_FRAC[o["stage"]])))
+        pushed_now = o["prev_close_date"] is not None and o["prev_close_date"] < o["close_date"] and not o["is_closed"]
+        base = rng.choices([0, 1, 2, 3], weights=[60, 25, 10, 5])[0] if o["is_sqo"] else 0
+        o["close_date_pushes"] = base + (1 if pushed_now else 0)
+    return opps
 
 
 def fill_meddpicc(opps):
@@ -721,7 +781,7 @@ def save(accounts, opps, leads, quotas):
         ["Quotas", "", "Quota per rep per quarter with ramp applied (Q1 FY2026 - Q1 FY2027)."],
         ["Accounts", "", "Customers, prospects, partners and competitors with ICP attributes, score and owner (book of business)."],
         ["Leads", "", "Top of funnel by source. Converted leads link to an opp_id."],
-        ["Opportunities", "", "Pipeline from SQL onward, incl. stage, amounts, forecast category and MEDDPICC fields."],
+        ["Opportunities", "", "Pipeline from SQL onward: stage, amounts, forecast category, MEDDPICC, plus prev_* columns = values as of one week earlier (2026-11-06)."],
         ["Glossary", "", "Standard definitions the app and dashboards use."],
     ])
     ws = wb.create_sheet("Assumptions")
@@ -770,9 +830,10 @@ def save(accounts, opps, leads, quotas):
     ocols = ["opp_id", "account_id", "account_name", "segment", "type", "source", "source_detail", "use_case",
              "owner_id", "owner_name", "sdr_id", "created_date", "sqo_date", "close_date", "stage", "is_sqo",
              "is_closed", "is_won", "amount", "amount_source", "forecast_category", "loss_reason", "competitor",
-             "icp_score"] + ["meddpicc_" + f.lower().replace(" ", "_") for f in MEDDPICC]
-    write_table(wb.create_sheet("Opportunities"), ocols, opps, money=("amount",),
-                dates=("created_date", "sqo_date", "close_date"))
+             "icp_score", "stage_entered_date", "close_date_pushes", "prev_stage", "prev_amount", "prev_close_date",
+             "prev_forecast_category"] + ["meddpicc_" + f.lower().replace(" ", "_") for f in MEDDPICC]
+    write_table(wb.create_sheet("Opportunities"), ocols, opps, money=("amount", "prev_amount"),
+                dates=("created_date", "sqo_date", "close_date", "stage_entered_date", "prev_close_date"))
     gl = [
         ("Account", "A legal entity we could do business with: customer, prospect, partner or competitor."),
         ("Lead", "A person who raised a hand (inbound), responded to outreach (outbound) or was referred (partner)."),
@@ -807,6 +868,7 @@ def main():
     quotas = quota_rows()
     opps = make_opps(accounts)
     opps = calibrate_open_pipeline(opps, accounts, quotas)
+    opps = add_prior_week(opps)
     med = fill_meddpicc(opps)
     set_arr(accounts, opps)
     leads = make_leads(accounts, opps)

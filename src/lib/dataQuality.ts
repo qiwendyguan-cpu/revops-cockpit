@@ -1,0 +1,124 @@
+/** Rule-based CRM data-quality checks on MEDDPICC fields. Deterministic, so every flag can be traced. */
+import { MEDDPICC_FIELDS, type Dataset, type MeddpiccField, type Opportunity } from "./dataset";
+
+export const REQUIRED_BY_STAGE: Record<string, MeddpiccField[]> = {
+  "0 - SQL": [],
+  "1 - Qualified": ["Metrics", "Identify Pain"],
+  "2 - Demo": ["Metrics", "Identify Pain", "Champion", "Economic Buyer"],
+  "3 - Validation/POC": ["Metrics", "Identify Pain", "Champion", "Economic Buyer", "Decision Criteria", "Decision Process"],
+  "4 - Proposal/Negotiation": [...MEDDPICC_FIELDS],
+};
+export const DQ_STAGES = ["1 - Qualified", "2 - Demo", "3 - Validation/POC", "4 - Proposal/Negotiation", "Closed"] as const;
+
+const JUNK_RE = /^(n\/?a|tbd|tba|none|null|test|asdf|qwerty|-+|\.+|\?+|x+|z+)$/i;
+/** Junk = filled only to pass validation. Rule: a placeholder word, punctuation, or ≤ 2 characters. */
+export function isJunk(v: string): boolean {
+  const t = v.trim();
+  return t.length <= 2 || JUNK_RE.test(t);
+}
+
+export type FieldStatus = "ok" | "junk" | "missing";
+export interface DealQuality {
+  required: MeddpiccField[];
+  fields: { field: MeddpiccField; status: FieldStatus; value: string | null }[];
+  ok: number;
+  junk: number;
+  missing: number;
+  completeness: number | null;
+}
+
+export function requiredFor(o: Opportunity): MeddpiccField[] {
+  if (o.isClosed) return o.sqoDate ? [...MEDDPICC_FIELDS] : [];
+  return REQUIRED_BY_STAGE[o.stage] ?? [];
+}
+
+export function dealQuality(o: Opportunity): DealQuality {
+  const required = requiredFor(o);
+  const fields = required.map((field) => {
+    const value = o.meddpicc[field];
+    const status: FieldStatus = value === null ? "missing" : isJunk(value) ? "junk" : "ok";
+    return { field, status, value };
+  });
+  const ok = fields.filter((f) => f.status === "ok").length;
+  const junk = fields.filter((f) => f.status === "junk").length;
+  return {
+    required,
+    fields,
+    ok,
+    junk,
+    missing: fields.length - ok - junk,
+    completeness: required.length ? ok / required.length : null,
+  };
+}
+
+export interface RepQuality {
+  ownerId: string;
+  ownerName: string;
+  deals: number;
+  required: number;
+  ok: number;
+  junk: number;
+  missing: number;
+  junkShare: number; // junk ÷ fields entered (ok + junk)
+  completeness: number;
+  openAtRisk: number; // $ of open stage-3+ pipeline with any junk or missing field
+}
+
+export function dataQualitySummary(ds: Dataset) {
+  const scored = ds.opportunities.map((o) => ({ o, q: dealQuality(o) })).filter(({ q }) => q.required.length > 0);
+  const tot = (xs: { q: DealQuality }[]) => {
+    const required = xs.reduce((a, { q }) => a + q.required.length, 0);
+    const ok = xs.reduce((a, { q }) => a + q.ok, 0);
+    const junk = xs.reduce((a, { q }) => a + q.junk, 0);
+    return { required, ok, junk, missing: required - ok - junk };
+  };
+  const all = tot(scored);
+
+  const owners = [...new Set(scored.map(({ o }) => o.ownerId))].sort();
+  const byRep: RepQuality[] = owners.map((id) => {
+    const mine = scored.filter(({ o }) => o.ownerId === id);
+    const t = tot(mine);
+    return {
+      ownerId: id,
+      ownerName: mine[0].o.ownerName,
+      deals: mine.length,
+      ...t,
+      junkShare: t.ok + t.junk ? t.junk / (t.ok + t.junk) : 0,
+      completeness: t.required ? t.ok / t.required : 1,
+      openAtRisk: mine
+        .filter(({ o, q }) => !o.isClosed && (o.stage.startsWith("3") || o.stage.startsWith("4")) && q.ok < q.required.length)
+        .reduce((a, { o }) => a + o.amount, 0),
+    };
+  });
+
+  const byStage = DQ_STAGES.map((stage) => {
+    const xs = scored.filter(({ o }) => (stage === "Closed" ? o.isClosed : !o.isClosed && o.stage === stage));
+    const t = tot(xs);
+    return { stage, deals: xs.length, ...t, completeness: t.required ? t.ok / t.required : null };
+  });
+
+  const byField = MEDDPICC_FIELDS.map((field) => {
+    let req = 0;
+    let ok = 0;
+    let junk = 0;
+    for (const { q } of scored) {
+      const f = q.fields.find((x) => x.field === field);
+      if (!f) continue;
+      req++;
+      if (f.status === "ok") ok++;
+      if (f.status === "junk") junk++;
+    }
+    return { field, required: req, ok, junk, missing: req - ok - junk };
+  });
+
+  const enteredTotal = all.ok + all.junk;
+  return {
+    ...all,
+    dqScore: all.required ? all.ok / all.required : 1,
+    junkShare: enteredTotal ? all.junk / enteredTotal : 0,
+    byRep,
+    byStage,
+    byField,
+    dealsWithIssues: scored.filter(({ q }) => q.ok < q.required.length).map(({ o }) => o.oppId),
+  };
+}

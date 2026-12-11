@@ -54,13 +54,51 @@ export interface ForecastRollup {
   dealsOpen: number;
 }
 
-function rollup(quota: number, opps: Opportunity[]): ForecastRollup {
-  const q = opps.filter((o) => isNewLogo(o) && inQuarter(o));
-  const won = sum(q.filter((o) => o.isWon).map((o) => o.amount));
-  const open = q.filter(isOpenPipeline);
-  const openPipeline = sum(open.map((o) => o.amount));
-  const commitOpen = sum(open.filter((o) => o.forecastCategory === "Commit").map((o) => o.amount));
-  const bestOpen = sum(open.filter((o) => o.forecastCategory === "Best Case").map((o) => o.amount));
+/** A deal as of one point in time. Lets the same roll-up run on today's values and last week's. */
+export interface DealView {
+  oppId: string;
+  amount: number;
+  stage: string;
+  closeDate: string;
+  forecastCategory: string;
+  isWon: boolean;
+  isOpenSqo: boolean;
+}
+
+export const viewNow = (o: Opportunity): DealView | null =>
+  o.type !== "New Logo"
+    ? null
+    : {
+        oppId: o.oppId,
+        amount: o.amount,
+        stage: o.stage,
+        closeDate: o.closeDate,
+        forecastCategory: o.forecastCategory,
+        isWon: o.isWon,
+        isOpenSqo: isOpenPipeline(o),
+      };
+
+/** The deal as it stood one week before the snapshot (null if it didn't exist). */
+export const viewPrev = (o: Opportunity): DealView | null =>
+  o.type !== "New Logo" || !o.prev
+    ? null
+    : {
+        oppId: o.oppId,
+        amount: o.prev.amount,
+        stage: o.prev.stage,
+        closeDate: o.prev.closeDate,
+        forecastCategory: o.prev.forecastCategory,
+        isWon: o.prev.stage === "Closed Won",
+        isOpenSqo: o.prev.stage in STAGE_PROB && o.prev.stage !== "0 - SQL",
+      };
+
+export function rollupViews(quota: number, views: (DealView | null)[], q = CURRENT_QUARTER): ForecastRollup {
+  const inQ = views.filter((v): v is DealView => v !== null && quarterOf(v.closeDate) === q);
+  const won = sum(inQ.filter((v) => v.isWon).map((v) => v.amount));
+  const open = inQ.filter((v) => v.isOpenSqo);
+  const openPipeline = sum(open.map((v) => v.amount));
+  const commitOpen = sum(open.filter((v) => v.forecastCategory === "Commit").map((v) => v.amount));
+  const bestOpen = sum(open.filter((v) => v.forecastCategory === "Best Case").map((v) => v.amount));
   const gap = Math.max(0, quota - won);
   return {
     quota,
@@ -70,27 +108,44 @@ function rollup(quota: number, opps: Opportunity[]): ForecastRollup {
     coverage: gap > 0 ? openPipeline / gap : null,
     commit: won + commitOpen,
     bestCase: won + commitOpen + bestOpen,
-    expected: won + sum(open.map((o) => o.amount * (STAGE_PROB[o.stage] ?? 0))),
+    expected: won + sum(open.map((v) => v.amount * (STAGE_PROB[v.stage] ?? 0))),
     dealsOpen: open.length,
   };
+}
+
+function rollup(quota: number, opps: Opportunity[], when: "now" | "prev" = "now"): ForecastRollup {
+  return rollupViews(quota, opps.map(when === "now" ? viewNow : viewPrev));
 }
 
 const aeQuota = (ds: Dataset, filter: (q: Dataset["quotas"][number]) => boolean) =>
   sum(ds.quotas.filter((q) => q.role === "AE" && q.quarter === CURRENT_QUARTER && filter(q)).map((q) => q.quota));
 
 /** New-logo forecast for the current quarter, company-wide. */
-export function companyForecast(ds: Dataset): ForecastRollup {
-  return rollup(aeQuota(ds, () => true), ds.opportunities);
+export function companyForecast(ds: Dataset, when: "now" | "prev" = "now"): ForecastRollup {
+  return rollup(aeQuota(ds, () => true), ds.opportunities, when);
 }
 
-export function segmentCoverage(ds: Dataset): (ForecastRollup & { segment: Segment })[] {
-  return SEGMENTS.map((segment) => ({
-    segment,
-    ...rollup(
-      aeQuota(ds, (q) => q.segment === segment),
-      ds.opportunities.filter((o) => o.segment === segment),
-    ),
-  }));
+export interface SegmentRollup extends ForecastRollup {
+  segment: Segment;
+  prev: ForecastRollup;
+  /** Historical SQO win rate for the segment and the coverage it implies (1 / win rate). */
+  winRate: number | null;
+  requiredCoverage: number | null;
+}
+
+export function segmentCoverage(ds: Dataset): SegmentRollup[] {
+  return SEGMENTS.map((segment) => {
+    const opps = ds.opportunities.filter((o) => o.segment === segment);
+    const quota = aeQuota(ds, (q) => q.segment === segment);
+    const winRate = conversion(opps.filter(isNewLogo)).winRate;
+    return {
+      segment,
+      ...rollup(quota, opps),
+      prev: rollup(quota, opps, "prev"),
+      winRate,
+      requiredCoverage: winRate ? 1 / winRate : null,
+    };
+  });
 }
 
 // ---------- conversion ----------

@@ -79,6 +79,12 @@ export interface Opportunity {
   lossReason: string | null;
   competitor: string | null;
   icpScore: number;
+  /** Date the deal entered its current stage (open SQOs only). */
+  stageEnteredDate: string | null;
+  /** How many times the close date has been pushed out. */
+  closeDatePushes: number;
+  /** Values one week before the snapshot (null if the deal didn't exist yet). */
+  prev: { stage: string; amount: number; closeDate: string; forecastCategory: string } | null;
   meddpicc: Record<MeddpiccField, string | null>;
 }
 
@@ -204,6 +210,16 @@ export function parseWorkbook(bytes: Uint8Array | Buffer): Dataset {
     lossReason: strOrNull(r.loss_reason),
     competitor: strOrNull(r.competitor),
     icpScore: num(r.icp_score),
+    stageEnteredDate: excelDate(r.stage_entered_date),
+    closeDatePushes: num(r.close_date_pushes),
+    prev: r.prev_stage
+      ? {
+          stage: str(r.prev_stage),
+          amount: num(r.prev_amount),
+          closeDate: excelDate(r.prev_close_date)!,
+          forecastCategory: str(r.prev_forecast_category),
+        }
+      : null,
     meddpicc: Object.fromEntries(
       MEDDPICC_FIELDS.map((f) => [f, strOrNull(r[meddpiccKey(f)])]),
     ) as Record<MeddpiccField, string | null>,
