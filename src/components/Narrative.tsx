@@ -76,7 +76,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
   }
 
   return (
-    <section aria-labelledby="ai-summary" className="h-full rounded-lg border border-black/10 bg-white p-5">
+    <section aria-labelledby="ai-summary" className="h-full rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="ai-summary" className="text-base font-semibold">
           Summary for leadership

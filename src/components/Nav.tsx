@@ -1,69 +1,219 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState, type ComponentType } from "react";
+import { createPortal } from "react-dom";
+import {
+  BookOpen,
+  Calculator,
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  Gauge,
+  Map as MapIcon,
+  Menu,
+  ShieldCheck,
+  Table2,
+  TrendingUp,
+  Users,
+  X,
+} from "lucide-react";
 
-export const NAV = [
-  { href: "/", label: "Weekly business review", short: "WBR", step: 1 },
-  { href: "/pipeline", label: "Pipeline & forecast", short: "Pipeline", step: 2 },
-  { href: "/deals", label: "Deal inspection", short: "Deals" },
-  { href: "/planner", label: "Capacity & quota plan", short: "Planner", step: 3 },
-  { href: "/comp", label: "Comp plan modeler", short: "Comp" },
-  { href: "/territory", label: "Accounts & territory", short: "Territory" },
-  { href: "/data-quality", label: "Data quality & AI", short: "Data quality" },
-  { href: "/glossary", label: "Glossary", short: "Glossary" },
+type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
+type Item = { href: string; label: string; short: string; icon: Icon; step?: number };
+type Group = { folder: string; items: Item[] };
+
+const WBR: Item = { href: "/", label: "Weekly business review", short: "WBR", icon: Gauge, step: 1 };
+const GROUPS: Group[] = [
+  {
+    folder: "Forecasting",
+    items: [
+      { href: "/pipeline", label: "Pipeline & forecast", short: "Pipeline", icon: TrendingUp, step: 2 },
+      { href: "/deals", label: "Deal inspection", short: "Deals", icon: Table2 },
+    ],
+  },
+  {
+    folder: "Planning",
+    items: [
+      { href: "/planner", label: "Capacity & quota plan", short: "Planner", icon: Users, step: 3 },
+      { href: "/comp", label: "Comp plan modeler", short: "Comp", icon: Calculator },
+      { href: "/territory", label: "Accounts & territory", short: "Territory", icon: MapIcon },
+    ],
+  },
+  {
+    folder: "Data",
+    items: [{ href: "/data-quality", label: "Data quality & AI", short: "Data quality", icon: ShieldCheck }],
+  },
 ];
+const GLOSSARY: Item = { href: "/glossary", label: "Glossary", short: "Glossary", icon: BookOpen };
 
-export function Nav() {
+export const NAV: Item[] = [WBR, ...GROUPS.flatMap((g) => g.items), GLOSSARY];
+const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+
+/** Where the current page sits: folder and page, for the breadcrumb. */
+export function locate(path: string): { folder: string; item: Item } {
+  for (const g of GROUPS) for (const it of g.items) if (isActive(path, it.href)) return { folder: g.folder, item: it };
+  if (isActive(path, GLOSSARY.href)) return { folder: "Reference", item: GLOSSARY };
+  return { folder: "Fieldline RevOps", item: WBR };
+}
+
+/** The workspace's emoji tile, as in the reference: a pastel rounded square. */
+export function WorkspaceTile({ size = 28 }: { size?: number }) {
+  return (
+    <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#fde2ec]" style={{ width: size, height: size, fontSize: size * 0.55 }}>
+      📈
+    </span>
+  );
+}
+
+function Logo() {
+  return (
+    <Link href="/" className="flex items-center gap-2 px-2">
+      <span aria-hidden className="relative inline-block h-5 w-5">
+        <span className="absolute left-0 top-1 h-3 w-3 rotate-45 rounded-[2px] bg-ink" />
+        <span className="absolute left-2 top-1 h-3 w-3 rotate-45 rounded-[2px] border-2 border-ink bg-white" />
+      </span>
+      <span className="text-[17px] font-semibold tracking-tight">RevOps Cockpit</span>
+    </Link>
+  );
+}
+
+function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path: string; indent?: boolean; onNavigate?: () => void }) {
+  const on = isActive(path, item.href);
+  const I = item.icon;
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={on ? "page" : undefined}
+      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 text-[14.5px] ${indent ? "pl-7" : "pl-2"} ${
+        on ? "bg-[#e8eaee] font-medium text-ink" : "text-[#3d4451] hover:bg-black/[.04]"
+      }`}
+    >
+      <I className={`h-[17px] w-[17px] shrink-0 ${on ? "text-ink" : "text-[#6b7280]"}`} strokeWidth={1.75} />
+      <span className="truncate">{item.label}</span>
+      {item.step && (
+        <span className="ml-auto rounded bg-black/[.06] px-1.5 text-[10px] leading-4 text-ink-2" title="Two-minute tour step">
+          {item.step}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function SectionLabel({ children, open, onToggle }: { children: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} className="mt-5 flex w-full items-center gap-1.5 px-2 py-1 text-[13px] text-[#8a909b] hover:text-ink-2">
+      {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+      {children}
+    </button>
+  );
+}
+
+function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const [shared, setShared] = useState(true);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  return (
+    <div className="flex h-full flex-col px-3 py-4">
+      <Logo />
+      <div className="mt-5 space-y-0.5">
+        <NavLink item={GLOSSARY} path={path} onNavigate={onNavigate} />
+      </div>
+
+      <SectionLabel open={shared} onToggle={() => setShared((v) => !v)}>
+        Shared
+      </SectionLabel>
+      {shared && (
+        <div className="mt-1 space-y-0.5">
+          <div className="flex items-center gap-2.5 px-2 py-1.5 text-[15px] font-medium text-ink">
+            <WorkspaceTile />
+            Fieldline RevOps
+          </div>
+          <NavLink item={WBR} path={path} onNavigate={onNavigate} />
+          {GROUPS.map((g) => {
+            const open = !closed[g.folder];
+            return (
+              <div key={g.folder}>
+                <button
+                  type="button"
+                  onClick={() => setClosed((c) => ({ ...c, [g.folder]: open }))}
+                  aria-expanded={open}
+                  className="flex w-full items-center gap-1.5 rounded-md py-1.5 pl-0.5 pr-2 text-[14.5px] text-[#3d4451] hover:bg-black/[.04]"
+                >
+                  {open ? <ChevronDown className="h-3.5 w-3.5 text-[#8a909b]" /> : <ChevronRight className="h-3.5 w-3.5 text-[#8a909b]" />}
+                  <Folder className="h-[17px] w-[17px] text-[#6b7280]" strokeWidth={1.75} />
+                  {g.folder}
+                </button>
+                {open && (
+                  <div className="space-y-0.5">
+                    {g.items.map((it) => (
+                      <NavLink key={it.href} item={it} path={path} indent onNavigate={onNavigate} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <p className="mt-auto px-2 pt-6 text-[11.5px] leading-relaxed text-[#8a909b]">
+        Numbers 1–3 mark the two-minute tour (verdict → why → next year). Fieldline is a fictional company; all data is synthetic.
+      </p>
+    </div>
+  );
+}
+
+/** Desktop: fixed light-grey sidebar. Phone/tablet: a drawer opened from the top bar. */
+export function Nav() {
+  return (
+    <nav aria-label="Modules" className="sticky top-0 hidden h-screen w-[284px] shrink-0 overflow-y-auto border-r border-black/[.06] bg-[#f6f7f9] lg:block">
+      <SidebarBody />
+    </nav>
+  );
+}
+
+export function MobileNav() {
+  const [open, setOpen] = useState(false);
+  const path = usePathname();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close the drawer after navigation
+    setOpen(false);
+  }, [path]);
   return (
     <>
-      <nav aria-label="Modules" className="hidden w-56 shrink-0 border-r border-black/10 bg-white lg:block">
-        <div className="sticky top-0 px-4 py-5">
-          <Link href="/" className="block text-sm font-semibold tracking-tight">
-            RevOps Cockpit
-          </Link>
-          <p className="mt-0.5 text-[11px] text-ink-2">Fieldline · fictional company</p>
-          <ul className="mt-6 space-y-0.5">
-            {NAV.map((n) => (
-              <li key={n.href}>
-                <Link
-                  href={n.href}
-                  aria-current={active(n.href) ? "page" : undefined}
-                  className={`flex items-center justify-between rounded-md px-2.5 py-1.5 text-sm ${
-                    active(n.href) ? "bg-black/[.06] font-medium text-ink" : "text-ink-2 hover:bg-black/[.03] hover:text-ink"
-                  }`}
-                >
-                  {n.label}
-                  {n.step && (
-                    <span className="rounded bg-black/5 px-1 text-[10px] text-ink-2" title="Two-minute tour step">
-                      {n.step}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-6 text-[11px] leading-relaxed text-ink-2">
-            Numbers 1–3 mark the two-minute tour (verdict → why → next year). All data is synthetic.
-          </p>
-        </div>
-      </nav>
-      <nav aria-label="Modules" className="sticky top-0 z-20 overflow-x-auto border-b border-black/10 bg-white lg:hidden">
-        <ul className="flex gap-1 overflow-x-auto px-3 py-2">
-          {NAV.map((n) => (
-            <li key={n.href}>
-              <Link
-                href={n.href}
-                aria-current={active(n.href) ? "page" : undefined}
-                className={`block whitespace-nowrap rounded-md px-2.5 py-1 text-sm ${active(n.href) ? "bg-black/[.06] font-medium" : "text-ink-2"}`}
-              >
-                {n.short}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <button type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="-ml-1 rounded-md p-1.5 text-ink-2 hover:bg-black/5 lg:hidden">
+        <Menu className="h-5 w-5" />
+      </button>
+      {open &&
+        createPortal(
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+          <button type="button" aria-label="Close navigation" className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
+          <nav aria-label="Modules" className="absolute inset-y-0 left-0 w-[280px] overflow-y-auto bg-[#f6f7f9] shadow-xl">
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close navigation" className="absolute right-3 top-4 rounded-md p-1 text-ink-2 hover:bg-black/5">
+              <X className="h-5 w-5" />
+            </button>
+            <SidebarBody onNavigate={() => setOpen(false)} />
+          </nav>
+        </div>,
+          document.body,
+        )}
     </>
   );
 }
+
+/** Top bar breadcrumb: workspace tile · folder › page. */
+export function Breadcrumb() {
+  const path = usePathname();
+  const { folder, item } = locate(path);
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-[15px]">
+      <WorkspaceTile size={26} />
+      <span className="hidden truncate text-[#8a909b] sm:inline">{folder}</span>
+      <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
+      <span className="truncate font-medium text-ink">{item.label}</span>
+    </div>
+  );
+}
+

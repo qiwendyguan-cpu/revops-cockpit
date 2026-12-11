@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { WaterfallChart } from "@/components/charts";
 import { Narrative } from "@/components/Narrative";
-import { ChartLinks, Delta, KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, type Tone } from "@/components/ui";
+import { ChartLinks, Delta, GroupLabel, KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
@@ -30,12 +30,13 @@ export default async function Home() {
       />
 
       {/* 1. Answer first */}
-      <section aria-labelledby="verdict" className="rounded-lg border border-black/10 bg-white p-5">
+      <GroupLabel>Q4 forecast</GroupLabel>
+      <section aria-labelledby="verdict" className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={tone}>Q4 {w.status}</Pill>
           <span className="text-xs text-ink-2">Forecast method: historical win rate (backtest error {pct(w.forecast.backtestMeanAbsErr)} avg, {pct(w.forecast.backtestMaxAbsErr)} worst)</span>
         </div>
-        <h2 id="verdict" className="mt-3 text-xl font-semibold leading-snug tracking-tight sm:text-2xl">
+        <h2 id="verdict" className="mt-3 text-xl font-medium leading-snug tracking-tight sm:text-[24px]">
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
         </h2>
         <p className="mt-1 text-sm">
@@ -57,7 +58,8 @@ export default async function Home() {
       </section>
 
       {/* 2. Tiles with week-over-week change */}
-      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <GroupLabel className="mt-7">Key numbers vs last week</GroupLabel>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <KpiTile metric="quota" value={usd(w.quota)} sub={<span>New logo, all AEs</span>} />
         <KpiTile metric="won" value={usd(w.won.now)} deltaText={delta(w.won.now - w.won.prev)} deltaGood={w.won.now >= w.won.prev} href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })} />
         <KpiTile metric="commit" value={usd(w.commit.now)} deltaText={delta(w.commit.now - w.commit.prev)} deltaGood={w.commit.now >= w.commit.prev} href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })} />
@@ -67,9 +69,10 @@ export default async function Home() {
       </div>
 
       {/* 3. Risks */}
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <GroupLabel className="mt-7">Top risks this quarter</GroupLabel>
+      <div className="grid gap-4 lg:grid-cols-3">
         {quarterRisks.map((r, k) => (
-          <article key={r.id} className="flex flex-col rounded-lg border border-black/10 bg-white p-4">
+          <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1} · this quarter</span>
               <Pill tone="bad">{r.impactLabel.split(" (")[0]}</Pill>
@@ -94,7 +97,8 @@ export default async function Home() {
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-5">
+      <GroupLabel className="mt-7">Pipeline movement and next year</GroupLabel>
+      <div className="grid gap-4 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <Section
             title={`Q4 pipeline ${w.waterfall.end < w.waterfall.start ? "shrank" : "grew"} ${usd(Math.abs(w.waterfall.end - w.waterfall.start))} this week`}

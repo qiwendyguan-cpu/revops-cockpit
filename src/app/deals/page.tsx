@@ -61,7 +61,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       </nav>
       <PageHeader title={f.title ?? "Deal inspection"} lead="Every number in the app drills here. Filters live in the URL, so a view can be shared as a link." />
 
-      <div className="rounded-lg border border-black/10 bg-white p-4">
+      <div className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-4">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-medium text-ink-2">Filters:</span>
           {active.length === 0 && <span className="text-ink-2">none (all deals)</span>}
@@ -95,7 +95,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         </p>
       </div>
 
-      <div className="mt-4 overflow-x-auto rounded-lg border border-black/10 bg-white">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         {deals.length === 0 ? (
           <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals" className="text-series-1 hover:underline">Clear filters</Link></p>
         ) : (

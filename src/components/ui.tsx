@@ -82,12 +82,12 @@ export function KpiTile({
   hrefLabel?: string;
 }) {
   return (
-    <div className="rounded-lg border border-black/10 bg-white p-4">
-      <div className="flex items-center text-xs font-medium text-ink-2">
+    <div className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-4">
+      <div className="flex items-center text-[13px] text-ink-2">
         {label ?? METRICS[metric].label}
         <InfoTip metric={metric} />
       </div>
-      <div className="mt-1 text-2xl font-semibold tracking-tight">{value}</div>
+      <div className="mt-1.5 text-[26px] font-medium tracking-tight">{value}</div>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
         {deltaText !== undefined && (
           <span>
@@ -121,11 +121,11 @@ export function Section({
   actions?: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-20 rounded-lg border border-black/10 bg-white p-5">
+    <section id={id} className="scroll-mt-20 rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-xs text-ink-2">{subtitle}</p>}
+          <h2 className="text-[16px] font-normal leading-snug text-ink">{title}</h2>
+          {subtitle && <p className="mt-1 text-[12.5px] text-ink-2">{subtitle}</p>}
         </div>
         {actions}
       </div>
@@ -143,8 +143,8 @@ export function Section({
 export function PageHeader({ title, lead, children }: { title: string; lead: ReactNode; children?: ReactNode }) {
   return (
     <header className="mb-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-1 max-w-3xl text-sm text-ink-2">{lead}</p>
+      <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
+      {lead && <p className="mt-1 max-w-3xl text-[14px] text-ink-2">{lead}</p>}
       {children}
     </header>
   );
@@ -194,6 +194,11 @@ export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: 
       </table>
     </div>
   );
+}
+
+/** Small grey label above a card or a row of cards, as in the reference product UI. */
+export function GroupLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <h2 className={`mb-2 text-[12.5px] font-medium text-[#5f6672] ${className}`}>{children}</h2>;
 }
 
 export function SourceNote({ children }: { children: ReactNode }) {

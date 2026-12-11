@@ -3,7 +3,7 @@
 /* Light theme only (the app is a fixed-palette analytics surface). Chart colors follow the validated reference palette. */
 :root {
   color-scheme: light;
-  --page: #f9f9f9;
+  --page: #fbfbfc;
   --surface: #ffffff;
   --ink: #191919;
   --ink-2: #666666;
@@ -43,7 +43,7 @@
   --color-series-2: var(--series-2);
   --color-series-3: var(--series-3);
   --color-series-4: var(--series-4);
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
