@@ -33,7 +33,7 @@ export default async function TerritoryPage() {
     <>
       <PageHeader
         title="Accounts & territory"
-        lead="An explainable ICP score (every point traced to a field), how evenly the prospect books are split across AEs, and which account moves would even them out. Change the weights to test a different ICP."
+        lead="Which AE has too many or too few good accounts, and which accounts to move. Every score point traces back to a field."
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading territories…</p>}>
         <TerritoryApp accounts={accounts} aes={aes} />

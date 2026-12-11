@@ -63,9 +63,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       <PageHeader
         title={f.title ?? "Deal inspection"}
         lead={(() => {
-          const counts = { stale: 0, slipped: 0, meddpicc: 0 };
+          const counts = { stale: 0, slipped: 0, moved: 0, meddpicc: 0 };
           for (const o of deals) for (const x of dealFlags(o, p75)) if (x.code in counts) counts[x.code as keyof typeof counts]++;
-          const parts = [counts.stale && `${counts.stale} stale in stage`, counts.slipped && `${counts.slipped} slipped this week`, counts.meddpicc && `${counts.meddpicc} with MEDDPICC gaps`].filter(Boolean);
+          const parts = [counts.stale && `${counts.stale} stale in stage`, counts.slipped && `${counts.slipped} slipped out of Q4 this week`, counts.moved && `${counts.moved} pushed within the quarter this week`, counts.meddpicc && `${counts.meddpicc} with MEDDPICC gaps`].filter(Boolean);
           return `${deals.length} deal${deals.length === 1 ? "" : "s"}, ${usd(total)}${parts.length ? `: ${parts.join(", ")}` : ""}.`;
         })()}
       />
@@ -145,7 +145,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="px-3 py-1.5">{o.isClosed ? (o.isWon ? "Closed won" : "Closed lost") : o.forecastCategory}</td>
                     <td className="px-3 py-1.5">{o.ownerName}</td>
                     <td className="px-3 py-1.5">
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex max-w-[15rem] flex-wrap gap-1">
                         {flags.map((x) => (
                           <Pill key={x.code} tone={x.code === "meddpicc" || x.code === "default-amount" ? "warn" : "bad"} title={x.reason}>{x.label}</Pill>
                         ))}

@@ -72,6 +72,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             <h3 className="text-sm font-semibold">Books today</h3>
             <SimpleTable
               rightFrom={1}
+              mobileHide={[1, 4]}
               head={["AE", { label: "Prospects", metric: "prospects" }, { label: "ICP points", metric: "icpPoints" }, { label: "vs avg", metric: "vsAvg" }, { label: "A / B / C", metric: "icpTier" }]}
               rows={balance.rows
                 .filter((r) => r.segment === segment)
@@ -139,7 +140,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           <div className="lg:col-span-2">
       <Section title={`Top ${segment} prospects by ICP score`} subtitle="Click a row to see why it scores what it does.">
         <div className="overflow-x-auto">
-          <table className="tabular w-full text-sm">
+          <table className="mh-2 mh-3 mh-4 tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>
                 {["Account", "Industry", "Employees", "CRM", "Owner", "Score", "Tier"].map((h, k) => (

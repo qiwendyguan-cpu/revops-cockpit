@@ -3,10 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BacktestChart, CountLine, CoverageChart, SourceStackChart, WaterfallChart } from "@/components/charts";
 import { ManagerCalls } from "@/components/ManagerCalls";
-import { ChartLinks, Disclosure, InfoTip, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, Th } from "@/components/ui";
+import { ChartLinks, Disclosure, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { monthLabel, pct, ratioX, shortDate, usd } from "@/lib/format";
-import { categoryMigration, creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
+import { creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
 import { dealsHref } from "@/lib/links";
 import { funnelBySource, pipelineCreatedByMonth, outboundPace, repScorecard, SEGMENTS, stageFunnel } from "@/lib/metrics";
 import { buildWbr } from "@/lib/wbr";
@@ -26,11 +26,7 @@ function L({ href, children, strong }: { href: string; children: React.ReactNode
 export default function PipelinePage({ searchParams }: PageProps<"/pipeline">) {
   return (
     <>
-      <PageHeader
-        title="Pipeline & forecast"
-        lead="Where Q4 lands, where the gap is, what moved this week, and which reps need attention. Every number opens the deals behind it."
-      />
-      <Suspense fallback={<p className="text-sm text-ink-2">Loading pipeline…</p>}>
+      <Suspense fallback={<><PageHeader title="Pipeline & forecast" lead="" /><p className="text-sm text-ink-2">Loading pipeline…</p></>}>
         <PipelineBody searchParams={searchParams} />
       </Suspense>
     </>
@@ -57,7 +53,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const slipped = slippedDeals(ds);
   const funnel = funnelBySource(ds);
   const reps = repScorecard(ds);
-  const mig = categoryMigration(ds);
   const zOf = (vals: (number | null)[]) => {
     const xs = vals.filter((v): v is number => v !== null);
     const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -94,14 +89,22 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
 
   return (
     <div className="space-y-4">
+      <PageHeader
+        title="Pipeline & forecast"
+        lead={(() => {
+          const need = reps.filter((r) => r.flags.includes("Loose qualification") || r.flags.includes("Behind ramp")).map((r) => r.repName.split(" ")[0]);
+          const worstSeg = [...w.segments].sort((a, b) => (b.quota - b.winRateForecast) - (a.quota - a.winRateForecast))[0];
+          return `Q4 lands ${usd(w.shortfall)} short; ${segName(worstSeg.segment)} is the gap${need.length ? `, and ${need.join(" and ")} need attention` : ""}.`;
+        })()}
+      />
       {/* Forecast */}
       <Section
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        subtitle={`Forecast = won + open deals × each segment's historical win rate. Off by ${pct(w.forecast.backtestMeanAbsErr)} on average in Q1–Q3.`}
+        subtitle={`Forecast = won + open deals × each segment's historical win rate (off by ${pct(w.forecast.backtestMeanAbsErr)} on average in Q1–Q3). It sits ${usd(Math.abs(w.forecast.value - w.commit.now))} ${w.forecast.value >= w.commit.now ? "above" : "below"} managers' Commit because it also counts Best Case and Pipeline deals at their expected value.`}
       >
         <div className="overflow-x-auto">
-          <table className="tabular w-full min-w-max text-sm">
+          <table className="mh-2 mh-3 mh-4 tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Segment</Th>
@@ -198,7 +201,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           hrefs={Object.fromEntries(w.segments.map((s) => [s.segment, dealsHref({ segment: s.segment, status: "open", type: "New Logo", quarter: "current", title: `${s.segment} open Q4 pipeline` })]))}
         />
         <div className="mt-3 overflow-x-auto">
-          <table className="tabular w-full min-w-max text-sm">
+          <table className="mh-2 mh-3 mh-6 tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Segment</Th>
@@ -249,6 +252,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         <div className="overflow-x-auto">
           <SimpleTable
             rightFrom={2}
+            mobileHide={[1, 4, 5]}
             head={["Deal", "Owner", { label: "Amount", metric: "amount" }, { label: "Close date moved (Nov 6 → 13)", metric: "slipped" }, { label: "Days pushed", metric: "daysPushed" }, { label: "Times pushed", metric: "timesPushed" }]}
             rows={slipped.filter((s) => s.leftQuarter).map((s) => [
               <Link key={s.opp.oppId} className="text-series-1 hover:underline" href={`/deals/${s.opp.oppId}`}>{s.opp.accountName}</Link>,
@@ -260,7 +264,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             ])}
           />
         </div>
-        <p className="mt-2 text-xs text-ink-2">{slipped.length - slipped.filter((s) => s.leftQuarter).length} more deals pushed their close date but stayed in Q4. <Link className="text-series-1 hover:underline" href={dealsHref({ flag: "slipped", title: "Deals whose close date moved later this week" })}>See all pushes →</Link></p>
+        <p className="mt-2 text-xs text-ink-2">{slipped.length - slipped.filter((s) => s.leftQuarter).length} more deals pushed their close date but stayed in Q4. <Link className="text-series-1 hover:underline" href={dealsHref({ flag: "moved", title: "Deals pushed within the quarter this week" })}>See all pushes →</Link></p>
       </Section>
 
       <Disclosure summary={`How the pipeline moved this week: ${usd(wf.start)} → ${usd(wf.end)}`}>
@@ -319,54 +323,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       </Section>
       </Disclosure>
 
-      {/* Category migration */}
-      <Disclosure id="migration-detail" summary="How forecast categories changed this week">
-      <Section
-        id="migration"
-        title={`${(mig.cells.get("Commit→Left Q4")?.ids.length ?? 0) + (mig.cells.get("Commit→Lost")?.ids.length ?? 0)} Commit deals fell out of the quarter this week`}
-        subtitle="Q4 new-logo deals by forecast category last week (rows) → today (columns), valued at last week's amount. Click a cell for the deals."
-      >
-        <div className="overflow-x-auto">
-          <table className="tabular w-full min-w-max text-sm">
-            <caption className="sr-only">Forecast category last week versus today</caption>
-            <thead className="border-b border-black/10">
-              <tr>
-                <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-ink-2">
-                  Last week ↓ / Today → <InfoTip metric="categoryMigration" />
-                </th>
-                {mig.cols.map((c) => (
-                  <th key={c} scope="col" className="px-3 py-2 text-right text-xs font-medium text-ink-2">{c}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {mig.rows.map((r) => (
-                <tr key={r} className="border-b border-black/5">
-                  <th scope="row" className="px-3 py-1.5 text-left font-medium">{r}</th>
-                  {mig.cols.map((c) => {
-                    const cell = mig.cells.get(`${r}→${c}`);
-                    const bad = (r === "Commit" || r === "Best Case") && (c === "Lost" || c === "Left Q4");
-                    const good = c === "Won" || (r !== "Commit" && c === "Commit");
-                    return (
-                      <td key={c} className={`px-3 py-1.5 text-right ${cell && bad ? "bg-[#fde8e8]" : cell && good ? "bg-[#e7f6ea]" : ""}`}>
-                        {cell ? (
-                          <Link className="text-series-1 hover:underline" href={dealsHref({ ids: cell.ids, title: `${r} last week → ${c} today` })}>
-                            {cell.ids.length} · {usd(cell.amount)}
-                          </Link>
-                        ) : (
-                          <span className="text-ink-2">–</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <SourceNote>Red = deals that leadership was counting on and lost or pushed; green = upgrades and wins. The diagonal is deals that didn&apos;t change category.</SourceNote>
-      </Section>
-      </Disclosure>
 
       <Disclosure id="funnel-detail" summary="Where pipeline comes from and where deals are lost">
       {/* Sources */}
@@ -510,7 +466,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         })()}
       >
         <div className="overflow-x-auto">
-          <table className="tabular w-full min-w-max text-sm">
+          <table className="mh-2 mh-3 mh-4 mh-5 tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>AE</Th>

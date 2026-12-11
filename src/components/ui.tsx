@@ -161,7 +161,10 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; empty?: string; wrap?: boolean }) {
+/** Tailwind class that hides a secondary column below 640px so the key number stays on screen. */
+export const MOBILE_HIDE = "hidden sm:table-cell";
+
+export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap, mobileHide = [] }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; empty?: string; wrap?: boolean; /** Column indexes to hide below 640px. */ mobileHide?: number[] }) {
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
     <div className="overflow-x-auto">
@@ -171,7 +174,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: 
             {head.map((h, k) => {
               const label = typeof h === "string" ? h : h.label;
               return (
-                <th key={`${label}-${k}`} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= rightFrom ? "text-right" : "text-left"}`}>
+                <th key={`${label}-${k}`} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= rightFrom ? "text-right" : "text-left"} ${mobileHide.includes(k) ? MOBILE_HIDE : ""}`}>
                   {label}
                   {typeof h !== "string" && <InfoTip metric={h.metric} />}
                 </th>
@@ -183,7 +186,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: 
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-black/5 last:border-0">
               {r.map((c, k) => (
-                <td key={k} className={`px-3 py-1.5 ${k >= rightFrom ? "text-right" : "text-left"}`}>
+                <td key={k} className={`px-3 py-1.5 ${k >= rightFrom ? "text-right" : "text-left"} ${mobileHide.includes(k) ? MOBILE_HIDE : ""}`}>
                   {c}
                 </td>
               ))}

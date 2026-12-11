@@ -35,7 +35,7 @@ export default async function DataQualityPage() {
     <>
       <PageHeader
         title="Data quality"
-        lead="Which qualification fields the forecast can't trust, and who to coach."
+        lead={`${usd(atRisk)} of late-stage pipeline rests on placeholder qualification data from ${worst.length} reps: coach ${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} before the next forecast call.`}
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <KpiTile metric="dqScore" value={pct(dq.dqScore)} sub={<span>{dq.ok.toLocaleString()} of {dq.required.toLocaleString()} required fields usable</span>} />
@@ -50,7 +50,7 @@ export default async function DataQualityPage() {
           takeaway="Fix it at the source: make the fields required at stage entry with a picklist where possible, coach these three reps, and reject placeholders at save. Until then, their stage 3–4 deals get a manual inspection in forecast calls."
         >
           <div className="overflow-x-auto">
-            <table className="tabular w-full min-w-max text-sm">
+            <table className="mh-2 mh-3 mh-5 mh-7 tabular w-full min-w-max text-sm">
               <thead className="border-b border-black/10">
                 <tr>
                   <Th>Owner</Th>

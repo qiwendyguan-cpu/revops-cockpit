@@ -102,7 +102,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
               <tr>
                 <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-ink-2">Driver / output</th>
                 {SCENARIOS.map((n) => (
-                  <th key={n} scope="col" className={`px-3 py-2 text-right text-xs font-medium ${n === scenario ? "text-ink" : "text-ink-2"}`}>
+                  <th key={n} scope="col" className={`px-3 py-2 text-right text-xs font-medium ${n === scenario ? "text-ink" : "text-ink-2 hidden sm:table-cell"}`}>
                   {n}
                   {n !== "Base" && <span className="font-normal"> (Δ vs Base)</span>}
                 </th>
@@ -130,7 +130,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
                     const d = f(n) - f("Base");
                     const pctLike = fmt(1).endsWith("%");
                     return (
-                      <td key={n} className={`px-3 py-1.5 text-right ${n === scenario ? "font-semibold" : ""}`}>
+                      <td key={n} className={`px-3 py-1.5 text-right ${n === scenario ? "font-semibold" : "hidden sm:table-cell"}`}>
                         {fmt(f(n))}
                         {n !== "Base" && (
                           <span className={`ml-1.5 text-[11px] font-normal ${Math.abs(d) < 1e-9 ? "text-ink-2" : "text-ink"}`}>
@@ -181,6 +181,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
         >
           <SimpleTable
             rightFrom={1}
+            mobileHide={[1, 2]}
             head={["Segment", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }, "AE hires", "Start · offer by"]}
             rows={plan.segments.map((s) => [
               s.segment,
@@ -197,12 +198,14 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
         </div>
       </div>
 
-      <Section
-        title={(() => {
+      <Disclosure summary={(() => {
           const met = triggers.filter((t) => t.status === "met");
           const near = triggers.filter((t) => t.status === "near");
-          return `${met.length} trigger${met.length === 1 ? "" : "s"} fired${met.length ? ` (${met.map((t) => t.label).join(", ")})` : ""}${near.length ? `; ${near.length} within 10%: ${near.map((t) => `${t.scenario} ${t.label}`).join(", ")}` : ""}`;
-        })()}
+          if (met.length) return `Switch signal fired: ${met.map((t) => t.label).join(", ")}`;
+          return near.length ? `Stay on Base for now; ${near.length} switch signal${near.length === 1 ? " is" : "s are"} close` : "Stay on Base: no switch signal is close";
+        })()}>
+      <Section
+        title="When to switch scenario"
         subtitle="Triggers agreed before the year starts, checked against today's actuals."
       >
         <div className="overflow-x-auto">
@@ -234,6 +237,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
         </div>
         <SourceNote>Coverage is near the Conservative trigger: watch it in the next two WBRs before committing the Base hiring plan.</SourceNote>
       </Section>
+      </Disclosure>
 
       <Disclosure summary="How the plan adds up: ARR bridge and capacity by quarter">
           <Section

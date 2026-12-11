@@ -34,13 +34,11 @@ export default async function Home() {
           We land Q4 at about {usd(w.forecast.value)}, {usd(w.shortfall)} short of the {usd(w.quota)} quota.
         </h2>
         <p className="mt-1 text-sm text-ink-2">
-          Likely range {usd(w.forecast.low)}–{usd(w.forecast.high)} · {SEG_NAME[worstSeg.segment]} is the biggest gap
+          {SEG_NAME[worstSeg.segment]} is the biggest gap.
         </p>
         <nav aria-label="Behind the forecast" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium">
-          <Link className="text-series-1 hover:underline" href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>Closed won →</Link>
-          <Link className="text-series-1 hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })}>Commit deals →</Link>
-          <Link className="text-series-1 hover:underline" href="/pipeline#coverage">Coverage by segment →</Link>
           <Link className="text-series-1 hover:underline" href="/pipeline#forecast">Forecast by segment →</Link>
+          <Link className="text-series-1 hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })}>Commit deals →</Link>
         </nav>
       </section>
 
@@ -51,7 +49,9 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-lg border border-black/10 bg-white p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">{k + 1}</span>
-              <Pill tone="bad">{r.impactLabel.split(" (")[0]}</Pill>
+              <span title={r.impactLabel}>
+                <Pill tone="bad">{k === 0 ? `${r.tag}: ${r.impactLabel.split(" expected")[0]}` : r.tag}</Pill>
+              </span>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
             <p className="mt-2 text-sm">
@@ -67,6 +67,7 @@ export default async function Home() {
               </Link>
               <details className="mt-2 text-ink-2">
                 <summary className="cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden">Why flagged, and the full plan ▸</summary>
+                <p className="mt-1 text-[12px] font-medium text-ink">At stake: {r.impactLabel.split(" (")[0]}</p>
                 <p className="mt-1 text-[12px]">{r.finding}</p>
                 <p className="mt-1 text-[12px] text-ink">{r.recommendation}</p>
                 <p className="mt-1 text-[11px]">Rule: {r.rule}</p>
@@ -80,8 +81,8 @@ export default async function Home() {
       <div className="mt-6 space-y-3">
         <Disclosure summary="How the forecast is built">
           <p className="text-sm text-ink-2">
-            Forecast = closed won + each open Q4 opportunity × its segment&apos;s historical win rate. In Q1–Q3 this method was off by {pct(w.forecast.backtestMeanAbsErr)} on average ({pct(w.forecast.backtestMaxAbsErr)} worst); the CRM&apos;s stage-probability
-            forecast ({usd(w.stageForecast.value)} today) ran {pct(w.stageForecast.backtestMeanErr)} high, so we don&apos;t lead with it. Last week this forecast was {usd(w.forecast.prev)} ({w.forecast.change >= 0 ? "up" : "down"} {usd(Math.abs(w.forecast.change))}); {usd(w.won.now - w.won.prev)} closed this week. Closed won is {usd(w.won.now)}, Commit (including won) {usd(w.commit.now)}, and open pipeline covers the remaining gap {ratioX(w.coverage.now)}.
+            Likely range {usd(w.forecast.low)}–{usd(w.forecast.high)}. Forecast = closed won + each open Q4 opportunity × its segment&apos;s historical win rate. In Q1–Q3 this method was off by {pct(w.forecast.backtestMeanAbsErr)} on average ({pct(w.forecast.backtestMaxAbsErr)} worst); the CRM&apos;s stage-probability
+            forecast ({usd(w.stageForecast.value)} today) ran {pct(w.stageForecast.backtestMeanErr)} high, so we don&apos;t lead with it. Last week this forecast was {usd(w.forecast.prev)} ({w.forecast.change >= 0 ? "up" : "down"} {usd(Math.abs(w.forecast.change))}); {usd(w.won.now - w.won.prev)} closed this week. Closed won is {usd(w.won.now)}, Commit (including won) {usd(w.commit.now)}, and open pipeline covers the remaining gap {ratioX(w.coverage.now)}. Why the forecast sits {usd(Math.abs(w.forecast.value - w.commit.now))} {w.forecast.value >= w.commit.now ? "above" : "below"} Commit: the model counts every open deal at its segment&apos;s win rate, so Best Case and Pipeline deals add expected value that Commit leaves out, while Commit deals are discounted to what such deals have historically closed.
           </p>
           <Link href="/pipeline#forecast" className="text-sm font-medium text-series-1 hover:underline">
             Forecast by segment and its track record →
