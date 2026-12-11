@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { ScrollToHash } from "@/components/ScrollToHash";
-import { TourBar } from "@/components/TourBar";
 import { Nav } from "@/components/Nav";
 import { CURRENT_QUARTER, weekOfQuarter } from "@/lib/metrics";
 import { shortDate } from "@/lib/format";
@@ -31,7 +30,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span className="font-medium text-ink">As of {shortDate(SNAPSHOT)}</span> · week {weekOfQuarter()} of {CURRENT_QUARTER} ·
               <span className="rounded bg-[#fff4d6] px-1.5 py-0.5 font-medium text-[#7a5300]">Synthetic data, fictional company</span>
             </div>
-            <TourBar />
             <Suspense fallback={null}>
               <ScrollToHash />
             </Suspense>

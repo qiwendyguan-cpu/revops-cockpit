@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { WaterfallChart } from "@/components/charts";
 import { Narrative } from "@/components/Narrative";
-import { ChartLinks, Delta, Disclosure, KpiTile, PageHeader, Pill, type Tone } from "@/components/ui";
+import { ChartLinks, Disclosure, PageHeader, Pill, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { delta, pct, ratioX, usd } from "@/lib/format";
+import { pct, ratioX, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { buildWbr } from "@/lib/wbr";
 import { templateNarrative } from "@/lib/narrative";
@@ -34,16 +34,15 @@ export default async function Home() {
           We land Q4 at about {usd(w.forecast.value)}, {usd(w.shortfall)} short of the {usd(w.quota)} quota.
         </h2>
         <p className="mt-1 text-sm text-ink-2">
-          <Delta text={delta(w.forecast.change)} good={w.forecast.change >= 0} /> vs last week · likely {usd(w.forecast.low)}–{usd(w.forecast.high)} · {SEG_NAME[worstSeg.segment]} is the biggest gap
+          Likely range {usd(w.forecast.low)}–{usd(w.forecast.high)} · {SEG_NAME[worstSeg.segment]} is the biggest gap
         </p>
+        <nav aria-label="Behind the forecast" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium">
+          <Link className="text-series-1 hover:underline" href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>Closed won →</Link>
+          <Link className="text-series-1 hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })}>Commit deals →</Link>
+          <Link className="text-series-1 hover:underline" href="/pipeline#coverage">Coverage by segment →</Link>
+          <Link className="text-series-1 hover:underline" href="/pipeline#forecast">Forecast by segment →</Link>
+        </nav>
       </section>
-
-      {/* 2. Three tiles */}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiTile metric="won" value={usd(w.won.now)} sub={<span>closed so far</span>} href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })} />
-        <KpiTile metric="commit" label="Commit (incl. won)" value={usd(w.commit.now)} sub={<span>what managers call</span>} href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })} />
-        <KpiTile metric="coverage" value={ratioX(w.coverage.now)} sub={<span>of the remaining gap · target 3x</span>} href="/pipeline#coverage" hrefLabel="By segment" />
-      </div>
 
       {/* 3. Three things to do this week */}
       <h2 className="mt-6 text-base font-semibold">This week</h2>
@@ -55,21 +54,22 @@ export default async function Home() {
               <Pill tone="bad">{r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
-            <p className="mt-1 text-sm text-ink-2">{r.finding}</p>
-            <p className="mt-3 text-sm">
+            <p className="mt-2 text-sm">
               <span className="font-medium">Do: </span>
-              {r.recommendation}
+              {r.action}
             </p>
             <p className="mt-1 text-xs text-ink-2">
               {r.owner} · {r.timing}
             </p>
-            <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs">
+            <div className="mt-auto pt-3 text-xs">
               <Link href={r.evidenceHref} className="font-medium text-series-1 hover:underline">
                 See the deals →
               </Link>
-              <details className="text-right text-ink-2">
-                <summary className="cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden">Why flagged?</summary>
-                <p className="mt-1 max-w-xs text-left text-[11px]">{r.rule}</p>
+              <details className="mt-2 text-ink-2">
+                <summary className="cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden">Why flagged, and the full plan ▸</summary>
+                <p className="mt-1 text-[12px]">{r.finding}</p>
+                <p className="mt-1 text-[12px] text-ink">{r.recommendation}</p>
+                <p className="mt-1 text-[11px]">Rule: {r.rule}</p>
               </details>
             </div>
           </article>
@@ -81,13 +81,13 @@ export default async function Home() {
         <Disclosure summary="How the forecast is built">
           <p className="text-sm text-ink-2">
             Forecast = closed won + each open Q4 opportunity × its segment&apos;s historical win rate. In Q1–Q3 this method was off by {pct(w.forecast.backtestMeanAbsErr)} on average ({pct(w.forecast.backtestMaxAbsErr)} worst); the CRM&apos;s stage-probability
-            forecast ({usd(w.stageForecast.value)} today) ran {pct(w.stageForecast.backtestMeanErr)} high, so we don&apos;t lead with it. Last week this forecast was {usd(w.forecast.prev)}; {usd(w.won.now - w.won.prev)} closed this week.
+            forecast ({usd(w.stageForecast.value)} today) ran {pct(w.stageForecast.backtestMeanErr)} high, so we don&apos;t lead with it. Last week this forecast was {usd(w.forecast.prev)} ({w.forecast.change >= 0 ? "up" : "down"} {usd(Math.abs(w.forecast.change))}); {usd(w.won.now - w.won.prev)} closed this week. Closed won is {usd(w.won.now)}, Commit (including won) {usd(w.commit.now)}, and open pipeline covers the remaining gap {ratioX(w.coverage.now)}.
           </p>
           <Link href="/pipeline#forecast" className="text-sm font-medium text-series-1 hover:underline">
             Forecast by segment and its track record →
           </Link>
         </Disclosure>
-        <Disclosure summary={<>What moved this week: Q4 pipeline {w.waterfall.end < w.waterfall.start ? "shrank" : "grew"} {usd(Math.abs(w.waterfall.end - w.waterfall.start))}</>}>
+        <Disclosure summary="What moved in the pipeline this week">
           <p className="text-sm text-ink-2">
             {pushed.deals} deals ({usd(pushed.amount)} at last week&apos;s amounts) moved their close date into next quarter; the rest is deals closing, won or lost, which is normal this late in the quarter.
           </p>

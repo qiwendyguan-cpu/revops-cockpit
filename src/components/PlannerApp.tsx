@@ -17,6 +17,7 @@ import {
 } from "@/lib/planner";
 import { CapacityChart, TornadoChart, WaterfallChart } from "./charts";
 import { ASSUMPTIONS } from "@/lib/assumptions";
+import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { Disclosure, InfoTip, Pill, Section, SimpleTable, SourceNote, TableView } from "./ui";
 
 interface Pace {
@@ -83,8 +84,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
     <div className="space-y-4">
       {/* Scenario comparison */}
       <Section
-        title={`${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
-        subtitle="Three scenarios side by side. Conservative and Stretch move a few drivers from Base; the triggers below say which one to switch to."
+        title={`${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}${plan.hireBy.length ? `; first offers out by ${shortDate(plan.hireBy[0].offerBy)}` : ""}`}
+        subtitle={plan.hireBy.length && daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) <= 14 ? `That is ${daysBetween(SNAPSHOT, plan.hireBy[0].offerBy)} days away: open the reqs this week or the January start slips. Conservative and Stretch move a few drivers from Base; the triggers below say when to switch.` : "Conservative and Stretch move a few drivers from Base; the triggers below say when to switch."}
         actions={
           <div role="tablist" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (

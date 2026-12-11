@@ -52,7 +52,11 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
     <div className="space-y-4">
       <Section
         title={`${segment} books are ${pct(segCv.cv)} uneven today; ${moves.length} suggested move${moves.length === 1 ? "" : "s"} bring${moves.length === 1 ? "s" : ""} that to ${pct(after.cv)}`}
-        subtitle="Unevenness = how much each AE's total ICP points differ from the segment average (coefficient of variation). Lower is fairer."
+        subtitle="How far each AE's book of prospects (total ICP points) sits from the segment average. Lower is fairer."
+        takeaway={(() => {
+          const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
+          return A > B && B > C ? undefined : "The score doesn't yet separate B from C accounts (below), so re-weight it before acting on these moves.";
+        })()}
         actions={
           <div role="tablist" aria-label="Segment" className="flex gap-1 text-xs">
             {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
@@ -91,12 +95,12 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 rows={moves.map((m) => [m.accountName, name(m.from), name(m.to), m.points.toFixed(0)])}
               />
             )}
-            <SourceNote>Greedy: repeatedly moves the prospect that best halves the gap between the richest and poorest book. Prospects only; customers stay with their owner.</SourceNote>
+            <SourceNote>Each move takes a prospect from the richest book to the poorest. Prospects only; customers stay with their owner.</SourceNote>
           </div>
         </div>
       </Section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <Section
           title={(() => {
             const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
@@ -128,28 +132,11 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           </Disclosure>
         </Section>
 
-        <Section title={`Why ${sel?.a.accountName ?? "this account"} scores ${sel?.s.total.toFixed(0) ?? "–"}`} subtitle="Pick an account in the table below to see its breakdown.">
-          {sel && (
-            <>
-              <SimpleTable
-                rightFrom={2}
-                head={["Component", "Value", { label: "Points", metric: "icpScore" }]}
-                rows={[
-                  ["Base", "", sel.s.base.toFixed(0)],
-                  ["Industry", sel.a.industry, sel.s.industry.toFixed(1)],
-                  ["CRM", sel.a.crm, sel.s.crm.toFixed(1)],
-                  ["Size", `${sel.a.employees.toLocaleString("en-US")} employees`, sel.s.size.toFixed(1)],
-                  ["Funding", sel.a.recentFunding ? "Raised recently" : "No", sel.s.funding.toFixed(1)],
-                  ["Layoffs", sel.a.recentLayoffs ? "Recent layoffs" : "No", sel.s.layoffs.toFixed(1)],
-                  [<strong key="t">Total</strong>, <Pill key="p" tone={sel.s.tier === "A" ? "good" : sel.s.tier === "B" ? "warn" : "neutral"}>Tier {sel.s.tier}</Pill>, <strong key="v">{sel.s.total.toFixed(0)}</strong>],
-                ]}
-              />
-              <p className="mt-2 text-xs text-ink-2">Owner: {sel.a.ownerId ? name(sel.a.ownerId) : "unassigned"}</p>
-            </>
-          )}
-        </Section>
       </div>
 
+      <Disclosure summary={`Score any ${segment} prospect: top prospects and why each scores what it does`}>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="lg:col-span-2">
       <Section title={`Top ${segment} prospects by ICP score`} subtitle="Click a row to see why it scores what it does.">
         <div className="overflow-x-auto">
           <table className="tabular w-full text-sm">
@@ -181,6 +168,29 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           {showAll ? "Show top 10" : "Show top 60"}
         </button>
       </Section>
+          </div>
+        <Section title={`Why ${sel?.a.accountName ?? "this account"} scores ${sel?.s.total.toFixed(0) ?? "–"}`} subtitle="Pick an account in the table below to see its breakdown.">
+          {sel && (
+            <>
+              <SimpleTable
+                rightFrom={2}
+                head={["Component", "Value", { label: "Points", metric: "icpScore" }]}
+                rows={[
+                  ["Base", "", sel.s.base.toFixed(0)],
+                  ["Industry", sel.a.industry, sel.s.industry.toFixed(1)],
+                  ["CRM", sel.a.crm, sel.s.crm.toFixed(1)],
+                  ["Size", `${sel.a.employees.toLocaleString("en-US")} employees`, sel.s.size.toFixed(1)],
+                  ["Funding", sel.a.recentFunding ? "Raised recently" : "No", sel.s.funding.toFixed(1)],
+                  ["Layoffs", sel.a.recentLayoffs ? "Recent layoffs" : "No", sel.s.layoffs.toFixed(1)],
+                  [<strong key="t">Total</strong>, <Pill key="p" tone={sel.s.tier === "A" ? "good" : sel.s.tier === "B" ? "warn" : "neutral"}>Tier {sel.s.tier}</Pill>, <strong key="v">{sel.s.total.toFixed(0)}</strong>],
+                ]}
+              />
+              <p className="mt-2 text-xs text-ink-2">Owner: {sel.a.ownerId ? name(sel.a.ownerId) : "unassigned"}</p>
+            </>
+          )}
+        </Section>
+        </div>
+      </Disclosure>
     </div>
   );
 }

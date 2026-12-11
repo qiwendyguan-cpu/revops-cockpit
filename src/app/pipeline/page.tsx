@@ -159,16 +159,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </span>{" "}
             Q4 quota ({usd(w.quota)}) is {pct(w.quota / w.reach.bestQuarter.won - 1)} above our best quarter ({w.reach.bestQuarter.quarter}, {usd(w.reach.bestQuarter.won)}): an input for next year&apos;s quota setting, not a Q4 action.
           </p>
-          <SimpleTable
-            head={["Week ending", { label: "Won to date", metric: "won" }, { label: "Needed / week after", metric: "closingsNeeded" }, { label: "Best pace ever, same stretch", metric: "bestPaceEver" }, "Reachable?"]}
-            rows={w.reach.byWeek.map((b) => [
-              `W${b.week} · ${shortDate(b.end)}`,
-              usd(b.wonBy),
-              usd(b.neededPerWeek),
-              usd(b.bestPace),
-              <Pill key={b.week} tone={b.reachable ? "good" : "bad"}>{b.reachable ? "Yes" : "No"}</Pill>,
-            ])}
-          />
         </div>
 
         <h3 className="mt-6 text-sm font-semibold">Backtest: the stage-probability method ran {pct(w.stageForecast.backtestMeanErr)} high on average; the win-rate method missed by {pct(w.forecast.backtestMeanAbsErr)} (worst {pct(w.forecast.backtestMaxAbsErr)})</h3>
@@ -250,7 +240,30 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         </div>
       </Section>
 
-      {/* Waterfall */}
+      {/* Slipped */}
+      <Section
+        id="slipped"
+        title={`${slipped.filter((s) => s.leftQuarter).length} deals slipped out of Q4 this week`}
+        subtitle="Owner, how far the close date moved, and how often it has moved before."
+      >
+        <div className="overflow-x-auto">
+          <SimpleTable
+            rightFrom={2}
+            head={["Deal", "Owner", { label: "Amount", metric: "amount" }, { label: "Close date moved (Nov 6 → 13)", metric: "slipped" }, { label: "Days pushed", metric: "daysPushed" }, { label: "Times pushed", metric: "timesPushed" }]}
+            rows={slipped.filter((s) => s.leftQuarter).map((s) => [
+              <Link key={s.opp.oppId} className="text-series-1 hover:underline" href={`/deals/${s.opp.oppId}`}>{s.opp.accountName}</Link>,
+              s.opp.ownerName,
+              usd(s.opp.amount),
+              <span key="d" className={s.leftQuarter ? "font-medium text-[#a32020]" : ""}>{shortDate(s.fromDate)} → {shortDate(s.toDate)}</span>,
+              s.daysPushed,
+              s.opp.closeDatePushes,
+            ])}
+          />
+        </div>
+        <p className="mt-2 text-xs text-ink-2">{slipped.length - slipped.filter((s) => s.leftQuarter).length} more deals pushed their close date but stayed in Q4. <Link className="text-series-1 hover:underline" href={dealsHref({ flag: "slipped", title: "Deals whose close date moved later this week" })}>See all pushes →</Link></p>
+      </Section>
+
+      <Disclosure summary={`How the pipeline moved this week: ${usd(wf.start)} → ${usd(wf.end)}`}>
       <Section
         id="waterfall"
         title={`What moved this week${seg ? ` (${seg})` : ""}: ${usd(wf.start)} → ${usd(wf.end)}`}
@@ -303,23 +316,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </Link>
           </div>
         )}
-        <h3 id="slipped" className="mt-6 scroll-mt-20 text-sm font-semibold">{slipped.filter((s) => s.leftQuarter).length} deals slipped out of Q4 this week</h3>
-        <div className="overflow-x-auto">
-          <SimpleTable
-            rightFrom={2}
-            head={["Deal", "Owner", { label: "Amount", metric: "amount" }, { label: "Close date moved (Nov 6 → 13)", metric: "slipped" }, { label: "Days pushed", metric: "daysPushed" }, { label: "Times pushed", metric: "timesPushed" }]}
-            rows={slipped.filter((s) => s.leftQuarter).map((s) => [
-              <Link key={s.opp.oppId} className="text-series-1 hover:underline" href={`/deals/${s.opp.oppId}`}>{s.opp.accountName}</Link>,
-              s.opp.ownerName,
-              usd(s.opp.amount),
-              <span key="d" className={s.leftQuarter ? "font-medium text-[#a32020]" : ""}>{shortDate(s.fromDate)} → {shortDate(s.toDate)}</span>,
-              s.daysPushed,
-              s.opp.closeDatePushes,
-            ])}
-          />
-        </div>
-        <p className="mt-2 text-xs text-ink-2">{slipped.length - slipped.filter((s) => s.leftQuarter).length} more deals pushed their close date but stayed in Q4. <Link className="text-series-1 hover:underline" href={dealsHref({ flag: "slipped", title: "Deals whose close date moved later this week" })}>See all pushes →</Link></p>
       </Section>
+      </Disclosure>
 
       {/* Category migration */}
       <Disclosure id="migration-detail" summary="How forecast categories changed this week">
@@ -536,13 +534,17 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="px-3 py-1.5 text-right">{usd(r.quota)}</td>
                   <td className="px-3 py-1.5 text-right"><L href={dealsHref({ owner: r.repId, status: "won", type: "New Logo", quarter: "current", title: `${r.repName}: won this quarter` })}>{usd(r.won)}</L></td>
                   <td className="px-3 py-1.5 text-right">
-                    <Link href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })} className="hover:opacity-80">
-                      <Pill tone={(r.coverage ?? 0) >= 3 ? "good" : (r.coverage ?? 0) >= 2 ? "warn" : "bad"}>{ratioX(r.coverage)}</Pill>
-                    </Link>
+                    <L href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })}>{ratioX(r.coverage)}</L>
                   </td>
                   <td className="px-3 py-1.5 text-right">{usd(r.winRateForecast)}</td>
                   <td className="px-3 py-1.5 text-right">
-                    <Pill tone={(r.projectedAttainment ?? 0) >= 0.97 ? "good" : (r.projectedAttainment ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.projectedAttainment)}</Pill>
+                    {r.flags.includes("Loose qualification") ? (
+                      <span title="Forecast uses the team win rate; this rep wins far less, so the real figure is lower.">
+                        <Pill tone="warn">{pct(r.projectedAttainment)} · overstated</Pill>
+                      </span>
+                    ) : (
+                      <Pill tone={(r.projectedAttainment ?? 0) >= 0.97 ? "good" : (r.projectedAttainment ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.projectedAttainment)}</Pill>
+                    )}
                   </td>
                   <td className="px-3 py-1.5">
                     <div className="flex flex-wrap gap-1">

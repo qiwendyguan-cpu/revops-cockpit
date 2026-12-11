@@ -32,5 +32,6 @@ export function dealsHref(f: DealFilters): string {
     p.set(k, Array.isArray(v) ? v.join(",") : String(v));
   }
   const q = p.toString();
-  return q ? `/deals?${q}` : "/deals";
+  // A bare /deals opens on open Q4 new-logo deals; "all" asks for every deal.
+  return q ? `/deals?${q}` : "/deals?all=1";
 }

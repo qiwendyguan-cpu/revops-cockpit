@@ -11,7 +11,12 @@ export function ScrollToHash() {
   const params = useSearchParams();
   useEffect(() => {
     const id = decodeURIComponent(window.location.hash.slice(1));
-    if (!id) return;
+    if (!id) {
+      // A drill into a new list should start at its top, not at the previous page's scroll depth.
+      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      if (nav?.type !== "back_forward") window.scrollTo(0, 0);
+      return;
+    }
     let tries = 0;
     const t = window.setInterval(() => {
       const el = document.getElementById(id);

@@ -74,10 +74,10 @@ export function templateNarrative(w: Wbr): NarrativeResult {
       bullets: [
         { text: `We closed ${usd(wonDelta)} this week, taking won to ${usd(w.won.now)}.`, cites: ["won.now", "won.prev"] },
         { text: `Enterprise coverage is ${ratioX(w.segments[ent].coverage)} against a 3x target; its forecast is ${usd(w.segments[ent].winRateForecast)} on a ${usd(w.segments[ent].quota)} quota.`, cites: [`segments[${ent}].coverage`, `segments[${ent}].winRateForecast`] },
-        { text: `Enterprise needs ${usd(w.segments[ent].pace.requiredPerWeek)} of new SQO pipeline a week to reach 3x; it created ${usd(w.segments[ent].pace.runRate)} a week over the last four.`, cites: [`segments[${ent}].pace`] },
+        { text: `Enterprise created ${usd(w.segments[ent].pace.runRate)} a week of new pipeline over the last four weeks, so Q4 rests on its late-stage deals; outbound is a Q1 fix.`, cites: [`segments[${ent}].pace`] },
         ...qr.slice(0, 3).map((r) => ({ text: `${r.title}: ${r.impactLabel}.`, cites: [`risks[${w.risks.indexOf(r)}]`] })),
       ],
-      ask: `${qr[0]?.recommendation ?? "No action needed."}`,
+      ask: qr[0] ? `${qr[0].action} (${qr[0].owner}, ${qr[0].timing}).` : "No action needed.",
     },
   };
 }

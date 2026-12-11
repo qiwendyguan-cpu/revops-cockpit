@@ -104,6 +104,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-3">
+        <div className="order-2 lg:order-1">
         <Section title="Plan design" subtitle="Changes are kept in the URL.">
           <label htmlFor="rep" className="text-xs font-medium">AE (sets OTE and bookings)</label>
           <select id="rep" value={rep.repId} onChange={(e) => set("rep", e.target.value)} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1.5 text-sm">
@@ -137,8 +138,9 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <dd className="text-right">{pct(b.accelRate, 2)}</dd>
           </dl>
         </Section>
+        </div>
 
-        <div className="space-y-4 lg:col-span-2">
+        <div className="order-1 space-y-4 lg:order-2 lg:col-span-2">
           <Section
             title={`At ${pct(att)} of quota, ${rep.repName.split(" ")[0]} earns ${usd(b.base + at.commission)}`}
             subtitle="Total pay and commission across 0–200% attainment. Drag the slider to see the math at any point."
@@ -154,6 +156,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
       </div>
 
+      <Disclosure summary={`What the plan costs: ${pct(costOfSales, 1)} of new ARR in variable pay, with guardrail checks`}>
       <Section title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR`} subtitle="Every AE on this plan design, paid on FY26 bookings to date (annualized quota, so ramping AEs look low).">
         <div className="mb-4 flex flex-wrap gap-2">
           {rails.map((g) => (
@@ -165,6 +168,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         <SimpleTable rightFrom={2} head={["AE", "Segment", { label: "Booked FY26", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, t.r.segment, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
         <SourceNote>Cost of sales here is AE variable pay only. Fully loaded cost of sales also includes base pay, SDRs, SEs and managers.</SourceNote>
       </Section>
+      </Disclosure>
       <Disclosure summary="Plan design choices: quarterly vs rolling quota, deal kickers, new-hire draws, plan options">
       <div className="grid gap-4 lg:grid-cols-2">
         <Section

@@ -83,13 +83,7 @@ export default async function DataQualityPage() {
           </div>
         </Section>
 
-        <Section
-          id="ai-review"
-          title="Second opinion: fields that pass the rule but contradict the deal"
-          subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one. Shown apart from the rule flags above on purpose."
-        >
-          <DqReview />
-        </Section>
+        <Disclosure id="trend-detail" summary="Is it getting better? Score by month">
         <Section
           id="trend"
           title={`Data-quality score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} for deals that became SQOs in ${monthLabel(trend[0]?.month ?? "2025-12")}–${monthLabel(firstQ.at(-1)?.month ?? "2026-02")}, ${pct(avg(lastQ))} for the last three months`}
@@ -100,6 +94,16 @@ export default async function DataQualityPage() {
             <SimpleTable head={["SQO month", { label: "Deals", metric: "dqDeals" }, { label: "Score", metric: "usable" }, { label: "Placeholder share", metric: "placeholderShare" }]} rows={trend.map((r) => [monthLabel(r.month), r.deals, pct(r.score), pct(r.junkShare)])} />
           </TableView>
         </Section>
+        </Disclosure>
+        <Disclosure id="ai-review-detail" summary="Second opinion: fields that pass the rule but contradict the deal">
+        <Section
+          id="ai-review"
+          title="Second opinion: fields that pass the rule but contradict the deal"
+          subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one. Shown apart from the rule flags above on purpose."
+        >
+          <DqReview />
+        </Section>
+        </Disclosure>
         <Disclosure summary="Where the gaps are: by stage and by field">
         <div className="grid gap-4 lg:grid-cols-2">
           <Section title="Completeness by stage" subtitle="Required fields grow with stage. Late stages should be the most complete; here they are the least.">

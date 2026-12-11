@@ -77,7 +77,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             rows={
               o.prev
                 ? [
-                    row("Stage", o.prev.stage, o.isClosed ? status : o.stage),
+                    row("Stage", o.prev.stage, o.stage),
                     row("Amount", usd(o.prev.amount, { exact: true }), usd(o.amount, { exact: true })),
                     row("Close date", shortDate(o.prev.closeDate), shortDate(o.closeDate)),
                     row("Forecast category", o.prev.forecastCategory, o.forecastCategory),
