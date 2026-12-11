@@ -4,7 +4,7 @@ import { useState } from "react";
 import { dealPayout, DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
 import { pct, usd } from "@/lib/format";
 import { GroupedBars, PayoutChart } from "./charts";
-import { InfoTip, Pill, Section, SimpleTable, SourceNote, TableView } from "./ui";
+import { InfoTip, Pill, Section, SimpleTable, SourceNote, TableView, Disclosure } from "./ui";
 
 export interface CompRep {
   repId: string;
@@ -154,6 +154,18 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
       </div>
 
+      <Section title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR`} subtitle="Every AE on this plan design, paid on FY26 bookings to date (annualized quota, so ramping AEs look low).">
+        <div className="mb-4 flex flex-wrap gap-2">
+          {rails.map((g) => (
+            <Pill key={g.label} tone={g.ok ? "good" : "bad"}>
+              {g.label}: {g.detail}
+            </Pill>
+          ))}
+        </div>
+        <SimpleTable rightFrom={2} head={["AE", "Segment", { label: "Booked FY26", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, t.r.segment, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
+        <SourceNote>Cost of sales here is AE variable pay only. Fully loaded cost of sales also includes base pay, SDRs, SEs and managers.</SourceNote>
+      </Section>
+      <Disclosure summary="Plan design choices: quarterly vs rolling quota, deal kickers, new-hire draws, plan options">
       <div className="grid gap-4 lg:grid-cols-2">
         <Section
           title={
@@ -234,17 +246,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </Section>
       </div>
 
-      <Section title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR`} subtitle="Every AE on this plan design, paid on FY26 bookings to date (annualized quota, so ramping AEs look low).">
-        <div className="mb-4 flex flex-wrap gap-2">
-          {rails.map((g) => (
-            <Pill key={g.label} tone={g.ok ? "good" : "bad"}>
-              {g.label}: {g.detail}
-            </Pill>
-          ))}
-        </div>
-        <SimpleTable rightFrom={2} head={["AE", "Segment", { label: "Booked FY26", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, t.r.segment, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
-        <SourceNote>Cost of sales here is AE variable pay only. Fully loaded cost of sales also includes base pay, SDRs, SEs and managers.</SourceNote>
-      </Section>
+      </Disclosure>
     </div>
   );
 }

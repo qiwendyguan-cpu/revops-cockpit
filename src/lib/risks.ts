@@ -17,7 +17,7 @@ import {
   repScorecard,
   segmentCoverage,
   SNAPSHOT,
-  weekOfQuarter, outboundPace } from "./metrics";
+  weekOfQuarter, outboundPace, segmentWinRates } from "./metrics";
 
 export interface Risk {
   id: string;
@@ -58,6 +58,9 @@ export function computeRisks(ds: Dataset): Risk[] {
     const pace = creationPace(ds, s.gap, s.openPipeline, 3, s.segment);
     const shortBy = Math.max(0, s.quota - winRateForecast(ds, s.segment));
     const { before, after } = outboundPace(ds, s.segment);
+    const late = newLogo.filter(
+      (o) => o.segment === s.segment && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER && (o.stage.startsWith("3") || o.stage.startsWith("4")),
+    );
     risks.push({
       id: `coverage-${s.segment}`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
@@ -65,11 +68,11 @@ export function computeRisks(ds: Dataset): Risk[] {
       horizon: "quarter",
       impact: shortBy,
       impactLabel: `${usd(shortBy)} expected short of quota (win-rate method)`,
-      finding: `${s.segment} coverage is ${s.coverage.toFixed(1)}x on a ${usd(s.gap)} gap, ${usd(pace.shortfall)} of pipeline short of 3x (target 3x; historical win rate implies ${s.requiredCoverage?.toFixed(1)}x). ${s.segment} outbound fell from ${before.toFixed(1)} to ${after.toFixed(1)} new opps a month after mid-July.`,
+      finding: `${s.segment} coverage is ${s.coverage.toFixed(1)}x on a ${usd(s.gap)} gap (target 3x). ${s.segment} outbound fell from ${before.toFixed(1)} to ${after.toFixed(1)} new opps a month after mid-July.`,
       rule: `Fires when a segment's coverage < ${RULES.coverage.threshold}x from week ${RULES.coverage.fromWeek} (now week ${week}).`,
-      recommendation: `Restart ${s.segment} outbound to ICP-A accounts and pull Q1 deals forward where possible: create ${usd(pace.requiredPerWeek)} of SQO pipeline per week through week 9 (current pace ${usd(pace.runRate)}/week).`,
-      owner: `${s.segment} sales manager + SDR lead`,
-      timing: "Start this week; checkpoint at week 9 (Nov 27)",
+      recommendation: `This quarter: inspect the ${late.length} late-stage ${s.segment} deals (${usd(sum(late.map((o) => o.amount)))}) deal by deal, put an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so restart ${s.segment} outbound now for Q1 (it has created ${usd(pace.runRate)}/week of SQOs over the last 4 weeks).`,
+      owner: `${s.segment} sales manager (deals) + SDR lead (outbound)`,
+      timing: "Deal reviews this week; checkpoint Nov 27",
       evidenceHref: dealsHref({ segment: s.segment, status: "open", type: "New Logo", quarter: "current", title: `${s.segment} open new-logo pipeline closing this quarter` }),
       evidenceLabel: `${s.dealsOpen} open ${s.segment} deals`,
     });
@@ -128,7 +131,9 @@ export function computeRisks(ds: Dataset): Risk[] {
   // 4. Slipped deals
   const slipped = slippedDeals(ds).filter((s) => s.leftQuarter);
   const slippedTotal = sum(slipped.map((s) => s.opp.amount));
-  const slippedEv = sum(slipped.map((s) => s.opp.prev!.amount * (STAGE_PROB[s.opp.prev!.stage] ?? 0)));
+  const wrAll = segmentWinRates(ds);
+  const slippedPrev = sum(slipped.map((s) => s.opp.prev!.amount));
+  const slippedEv = sum(slipped.map((s) => s.opp.prev!.amount * wrAll[s.opp.segment]));
   if (slippedTotal >= RULES.slip.minTotal) {
     risks.push({
       id: "slipped",
@@ -136,8 +141,8 @@ export function computeRisks(ds: Dataset): Risk[] {
       scope: "All segments",
       horizon: "quarter",
       impact: slippedEv,
-      impactLabel: `${usd(slippedEv)} out of Q4 expected value (${usd(slippedTotal)} total)`,
-      finding: `${slipped.length} open deals moved their close date out of Q4 in the last 7 days; ${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} have now been pushed 2+ times.`,
+      impactLabel: `${usd(slippedEv)} out of the Q4 forecast`,
+      finding: `${slipped.length} deals worth ${usd(slippedPrev)} last week (${usd(slippedTotal)} today) moved their close date out of Q4; ${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} have now been pushed 2+ times. At our win rates that takes ${usd(slippedEv)} out of the forecast.`,
       rule: `Fires when deals worth ≥ ${usd(RULES.slip.minTotal)} move out of the quarter in one week.`,
       recommendation: "In Thursday's forecast call, each owner gives the reason and a dated next step; managers join the next customer call on any deal pushed 2+ times.",
       owner: "Sales managers",

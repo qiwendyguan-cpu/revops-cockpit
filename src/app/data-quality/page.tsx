@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountLine } from "@/components/charts";
-import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, Th } from "@/components/ui";
+import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, Th, Disclosure } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { DqReview } from "@/components/DqReview";
 import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk, REQUIRED_BY_STAGE } from "@/lib/dataQuality";
@@ -34,57 +34,14 @@ export default async function DataQualityPage() {
   return (
     <>
       <PageHeader
-        title="Data quality & AI governance"
-        lead="Forecast inspection is only as good as the fields behind it. MEDDPICC completeness by stage, who enters placeholders, and the rules the AI summary must follow."
+        title="Data quality"
+        lead="Which qualification fields the forecast can't trust, and who to coach."
       />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <KpiTile metric="dqScore" value={pct(dq.dqScore)} sub={<span>{dq.ok.toLocaleString()} of {dq.required.toLocaleString()} required fields usable</span>} />
         <KpiTile metric="placeholderShare" label="Placeholder share" value={pct(dq.junkShare)} sub={<span>of fields that were filled in</span>} />
         <KpiTile metric="stageAtRisk" label="Pipeline at risk" value={usd(atRisk)} sub={<span>open stage 3–4 pipeline of the {worst.length} placeholder-heavy reps</span>} href={dealsHref({ ids: atRiskIds, title: `Open stage 3–4 deals with MEDDPICC gaps (${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")})` })} hrefLabel={`See the ${atRiskIds.length} deals`} />
-        <KpiTile metric="completeness" label="Deals with gaps" value={String(dq.dealsWithIssues.length)} sub={<span>missing or placeholder required fields</span>} href={dealsHref({ dq: "issues", title: "All deals with MEDDPICC gaps" })} />
       </div>
-
-      <Section
-        id="trend"
-        title={`Data-quality score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} for deals that became SQOs in ${monthLabel(trend[0]?.month ?? "2025-12")}–${monthLabel(firstQ.at(-1)?.month ?? "2026-02")}, ${pct(avg(lastQ))} for the last three months`}
-        subtitle="Score = usable required MEDDPICC fields ÷ required fields, by the month the deal became an SQO. The CRM keeps no field history, so the SQO month stands in for when the data was entered."
-      >
-        <CountLine label="Data-quality score by SQO month" name="Score (%)" data={trend.map((r) => ({ label: monthLabel(r.month), value: Math.round(r.score * 100) }))} />
-        <TableView>
-          <SimpleTable head={["SQO month", { label: "Deals", metric: "dqDeals" }, { label: "Score", metric: "usable" }, { label: "Placeholder share", metric: "placeholderShare" }]} rows={trend.map((r) => [monthLabel(r.month), r.deals, pct(r.score), pct(r.junkShare)])} />
-        </TableView>
-      </Section>
-
-      <Section
-        id="hygiene"
-        title={`${hy.pastDue} open deals have a close date in the past; ${hy.junkAmount} late-stage deals still carry a default amount`}
-        subtitle="Two hygiene rules outside MEDDPICC that distort the forecast directly. Click a count for the deals."
-      >
-        <SimpleTable
-          empty="No open deal has a past-due close date or a placeholder amount. Both rules run on every refresh."
-          head={["AE", "Open deals", { label: "Past-due close date", metric: "pastDue" }, "Value", { label: "Junk amount", metric: "junkAmount" }, "Value"]}
-          rows={hy.byRep
-            .filter((r) => r.pastDue + r.junkAmount > 0)
-            .sort((a, b) => b.pastDue + b.junkAmount - (a.pastDue + a.junkAmount))
-            .map((r) => [
-              r.ownerName,
-              r.open,
-              r.pastDue ? <Link key="p" className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, hygiene: "pastdue", title: `${r.ownerName}: open deals with a past close date` })}>{r.pastDue}</Link> : "–",
-              r.pastDue ? usd(r.pastDueAmount) : "–",
-              r.junkAmount ? <Link key="j" className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, hygiene: "amount", title: `${r.ownerName}: late-stage deals on a default amount` })}>{r.junkAmount}</Link> : "–",
-              r.junkAmount ? usd(r.junkAmountValue) : "–",
-            ])}
-        />
-        <SourceNote>Rules: past-due = open and close date before Nov 13, 2026. Junk amount = open SQO past stage 1 with a segment-default amount or under $1,000.</SourceNote>
-      </Section>
-
-      <Section
-        id="ai-review"
-        title="Second opinion: fields that pass the rule but contradict the deal"
-        subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one. Shown apart from the rule flags above on purpose."
-      >
-        <DqReview />
-      </Section>
 
       <div className="mt-4 space-y-4">
         <Section
@@ -126,6 +83,24 @@ export default async function DataQualityPage() {
           </div>
         </Section>
 
+        <Section
+          id="ai-review"
+          title="Second opinion: fields that pass the rule but contradict the deal"
+          subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one. Shown apart from the rule flags above on purpose."
+        >
+          <DqReview />
+        </Section>
+        <Section
+          id="trend"
+          title={`Data-quality score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} for deals that became SQOs in ${monthLabel(trend[0]?.month ?? "2025-12")}–${monthLabel(firstQ.at(-1)?.month ?? "2026-02")}, ${pct(avg(lastQ))} for the last three months`}
+          subtitle="Score = usable required MEDDPICC fields ÷ required fields, by the month the deal became an SQO. The CRM keeps no field history, so the SQO month stands in for when the data was entered."
+        >
+          <CountLine label="Data-quality score by SQO month" name="Score (%)" data={trend.map((r) => ({ label: monthLabel(r.month), value: Math.round(r.score * 100) }))} />
+          <TableView>
+            <SimpleTable head={["SQO month", { label: "Deals", metric: "dqDeals" }, { label: "Score", metric: "usable" }, { label: "Placeholder share", metric: "placeholderShare" }]} rows={trend.map((r) => [monthLabel(r.month), r.deals, pct(r.score), pct(r.junkShare)])} />
+          </TableView>
+        </Section>
+        <Disclosure summary="Where the gaps are: by stage and by field">
         <div className="grid gap-4 lg:grid-cols-2">
           <Section title="Completeness by stage" subtitle="Required fields grow with stage. Late stages should be the most complete; here they are the least.">
             <SimpleTable
@@ -141,6 +116,32 @@ export default async function DataQualityPage() {
           </Section>
         </div>
 
+        </Disclosure>
+        <Disclosure summary={`Close-date and amount hygiene (${hy.pastDue + hy.junkAmount} issues)`}>
+      <Section
+        id="hygiene"
+        title={`${hy.pastDue} open deals have a close date in the past; ${hy.junkAmount} late-stage deals still carry a default amount`}
+        subtitle="Two hygiene rules outside MEDDPICC that distort the forecast directly. Click a count for the deals."
+      >
+        <SimpleTable
+          empty="No open deal has a past-due close date or a placeholder amount. Both rules run on every refresh."
+          head={["AE", "Open deals", { label: "Past-due close date", metric: "pastDue" }, "Value", { label: "Junk amount", metric: "junkAmount" }, "Value"]}
+          rows={hy.byRep
+            .filter((r) => r.pastDue + r.junkAmount > 0)
+            .sort((a, b) => b.pastDue + b.junkAmount - (a.pastDue + a.junkAmount))
+            .map((r) => [
+              r.ownerName,
+              r.open,
+              r.pastDue ? <Link key="p" className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, hygiene: "pastdue", title: `${r.ownerName}: open deals with a past close date` })}>{r.pastDue}</Link> : "–",
+              r.pastDue ? usd(r.pastDueAmount) : "–",
+              r.junkAmount ? <Link key="j" className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, hygiene: "amount", title: `${r.ownerName}: late-stage deals on a default amount` })}>{r.junkAmount}</Link> : "–",
+              r.junkAmount ? usd(r.junkAmountValue) : "–",
+            ])}
+        />
+        <SourceNote>Rules: past-due = open and close date before Nov 13, 2026. Junk amount = open SQO past stage 1 with a segment-default amount or under $1,000.</SourceNote>
+      </Section>
+        </Disclosure>
+        <Disclosure summary="How placeholders are detected, and how the AI summary is governed">
         <div className="grid gap-4 lg:grid-cols-2">
           <Section title="How a placeholder is detected" subtitle="A deterministic rule, not a model, so every flag can be explained and disputed.">
             <p className="text-sm">
@@ -159,6 +160,7 @@ export default async function DataQualityPage() {
             </ul>
           </Section>
         </div>
+        </Disclosure>
       </div>
     </>
   );

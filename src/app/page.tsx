@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { WaterfallChart } from "@/components/charts";
 import { Narrative } from "@/components/Narrative";
-import { ChartLinks, Delta, KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, type Tone } from "@/components/ui";
+import { ChartLinks, Delta, Disclosure, KpiTile, PageHeader, Pill, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
+import { delta, pct, ratioX, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { buildWbr } from "@/lib/wbr";
 import { templateNarrative } from "@/lib/narrative";
@@ -19,59 +19,39 @@ export default async function Home() {
     ...w.waterfall.steps.map((s) => ({ name: s.step, value: ["Created", "Pulled in", "Increased"].includes(s.step) ? s.amount : -s.amount, kind: (["Created", "Pulled in", "Increased"].includes(s.step) ? "in" : "out") as "in" | "out" })),
     { name: "Today", value: w.waterfall.end, kind: "total" as const },
   ];
-  const ent = w.segments.find((s) => s.segment === "ENT")!;
+  const SEG_NAME: Record<string, string> = { SMB: "SMB", MM: "Mid-Market", ENT: "Enterprise" };
+  const worstSeg = [...w.segments].sort((a, b) => b.quota - b.winRateForecast - (a.quota - a.winRateForecast))[0];
   const pushed = w.waterfall.steps.find((x) => x.step === "Pushed out")!;
 
   return (
     <>
-      <PageHeader
-        title="Weekly business review"
-        lead={`${w.quarter}, week ${w.week} of 13 (${w.weeksLeft} weeks left). New-logo bookings only; expansion is tracked against the account managers' quota.`}
-      />
+      <PageHeader title="Weekly business review" lead={`${w.quarter}, week ${w.week} of 13 · new-logo bookings`} />
 
-      {/* 1. Answer first */}
+      {/* 1. Answer first: one sentence, one line */}
       <section aria-labelledby="verdict" className="rounded-lg border border-black/10 bg-white p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Pill tone={tone}>Q4 {w.status}</Pill>
-          <span className="text-xs text-ink-2">Forecast method: historical win rate (backtest error {pct(w.forecast.backtestMeanAbsErr)} avg, {pct(w.forecast.backtestMaxAbsErr)} worst)</span>
-        </div>
+        <Pill tone={tone}>Q4 {w.status}</Pill>
         <h2 id="verdict" className="mt-3 text-xl font-semibold leading-snug tracking-tight sm:text-2xl">
-          We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
+          We land Q4 at about {usd(w.forecast.value)}, {usd(w.shortfall)} short of the {usd(w.quota)} quota.
         </h2>
-        <p className="mt-1 text-sm">
-          <Delta text={delta(w.forecast.change)} good={w.forecast.change >= 0} /> <span className="text-ink-2">vs last week&apos;s forecast of {usd(w.forecast.prev)}. {usd(w.won.now - w.won.prev)} closed this week; deals already in the forecast move from win-rate weight to 100%.</span>{" "}
-          <span className="text-ink-2">
-            {w.reach.unreachableSince
-              ? `Quota has been out of reach since week ${w.reach.unreachableSince.week} (${shortDate(w.reach.unreachableSince.end)}): it needed ${usd(w.reach.unreachableSince.neededPerWeek)}/week against a best-ever ${usd(w.reach.unreachableSince.bestPace)}/week over the same stretch, and now needs ${usd(w.reach.neededPerWeek)}/week. Q4 quota is ${pct(w.quota / w.reach.bestQuarter.won - 1)} above our best quarter.`
-              : `Quota is still reachable at our best pace: it needs ${usd(w.reach.neededPerWeek)}/week for ${w.weeksLeft} weeks.`}
-          </span>
-        </p>
-        <p className="mt-2 max-w-3xl text-sm text-ink-2">
-          Likely range {usd(w.forecast.low)}–{usd(w.forecast.high)}. The CRM&apos;s stage-probability forecast says {usd(w.stageForecast.value)}, but it ran{" "}
-          {pct(w.stageForecast.backtestMeanErr)} high on average in Q1–Q3, so we don&apos;t lead with it. The biggest single driver is Enterprise:{" "}
-          {ratioX(ent.coverage)} coverage against the 3x target.{" "}
-          <Link href="/pipeline#forecast" className="font-medium text-series-1 hover:underline">
-            How the forecast is built →
-          </Link>
+        <p className="mt-1 text-sm text-ink-2">
+          <Delta text={delta(w.forecast.change)} good={w.forecast.change >= 0} /> vs last week · likely {usd(w.forecast.low)}–{usd(w.forecast.high)} · {SEG_NAME[worstSeg.segment]} is the biggest gap
         </p>
       </section>
 
-      {/* 2. Tiles with week-over-week change */}
-      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <KpiTile metric="quota" value={usd(w.quota)} sub={<span>New logo, all AEs</span>} />
-        <KpiTile metric="won" value={usd(w.won.now)} deltaText={delta(w.won.now - w.won.prev)} deltaGood={w.won.now >= w.won.prev} href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })} />
-        <KpiTile metric="commit" value={usd(w.commit.now)} deltaText={delta(w.commit.now - w.commit.prev)} deltaGood={w.commit.now >= w.commit.prev} href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })} />
-        <KpiTile metric="openPipeline" value={usd(w.openPipeline.now)} deltaText={delta(w.openPipeline.now - w.openPipeline.prev)} deltaGood={w.openPipeline.now >= w.openPipeline.prev} href={dealsHref({ status: "open", type: "New Logo", quarter: "current", title: "Open Q4 new-logo pipeline" })} />
-        <KpiTile metric="gap" value={usd(w.gap.now)} deltaText={delta(w.gap.now - w.gap.prev)} deltaGood={w.gap.now <= w.gap.prev} href="/pipeline#coverage" hrefLabel="Gap by segment" />
-        <KpiTile metric="coverage" value={ratioX(w.coverage.now)} deltaText={delta((w.coverage.now ?? 0) - (w.coverage.prev ?? 0), "x")} deltaGood={(w.coverage.now ?? 0) >= (w.coverage.prev ?? 0)} sub={<span>target 3.0x</span>} href="/pipeline#coverage" hrefLabel="Coverage by segment" />
+      {/* 2. Three tiles */}
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <KpiTile metric="won" value={usd(w.won.now)} sub={<span>closed so far</span>} href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })} />
+        <KpiTile metric="commit" label="Commit (incl. won)" value={usd(w.commit.now)} sub={<span>what managers call</span>} href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })} />
+        <KpiTile metric="coverage" value={ratioX(w.coverage.now)} sub={<span>of the remaining gap · target 3x</span>} href="/pipeline#coverage" hrefLabel="By segment" />
       </div>
 
-      {/* 3. Risks */}
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      {/* 3. Three things to do this week */}
+      <h2 className="mt-6 text-base font-semibold">This week</h2>
+      <div className="mt-2 grid gap-4 lg:grid-cols-3">
         {quarterRisks.map((r, k) => (
           <article key={r.id} className="flex flex-col rounded-lg border border-black/10 bg-white p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-ink-2">Risk {k + 1} · this quarter</span>
+              <span className="text-xs font-medium text-ink-2">{k + 1}</span>
               <Pill tone="bad">{r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
@@ -81,75 +61,65 @@ export default async function Home() {
               {r.recommendation}
             </p>
             <p className="mt-1 text-xs text-ink-2">
-              Owner: {r.owner} · By: {r.timing}
+              {r.owner} · {r.timing}
             </p>
-            <p className="mt-2 rounded bg-black/[.03] px-2 py-1 text-[11px] text-ink-2">
-              <span className="font-medium text-ink">Why it fired: </span>
-              {r.rule}
-            </p>
-            <Link href={r.evidenceHref} className="mt-auto pt-3 text-xs font-medium text-series-1 hover:underline">
-              See the deals →
-            </Link>
+            <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs">
+              <Link href={r.evidenceHref} className="font-medium text-series-1 hover:underline">
+                See the deals →
+              </Link>
+              <details className="text-right text-ink-2">
+                <summary className="cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden">Why flagged?</summary>
+                <p className="mt-1 max-w-xs text-left text-[11px]">{r.rule}</p>
+              </details>
+            </div>
           </article>
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <Section
-            title={`Q4 pipeline ${w.waterfall.end < w.waterfall.start ? "shrank" : "grew"} ${usd(Math.abs(w.waterfall.end - w.waterfall.start))} this week`}
-            subtitle={`New-logo SQO pipeline closing in Q4, ${shortDate("2026-11-06")} → ${shortDate(w.asOf)}`}
-            takeaway={`Won and lost deals leaving the pipeline is normal late in the quarter. The worry is "Pushed out": ${pushed.deals} deals (${usd(pushed.amount)}) moved their close date into next quarter. Click a bar to see its deals.`}
-          >
-            <WaterfallChart data={wfData} label="Waterfall of Q4 pipeline change from last week to today" hrefs={Object.fromEntries(w.waterfall.steps.map((x) => [x.step, `/pipeline?step=${encodeURIComponent(x.step)}#waterfall`]))} />
-            <ChartLinks label="Deals behind" links={w.waterfall.steps.filter((x) => x.deals > 0).map((x) => ({ label: `${x.step} (${x.deals})`, href: `/pipeline?step=${encodeURIComponent(x.step)}#waterfall` }))} />
-            <TableView>
-              <SimpleTable
-                head={["Step", "Amount", "Deals", ""]}
-                rows={[
-                  ["Last week", usd(w.waterfall.start, { exact: true }), "", ""],
-                  ...w.waterfall.steps.map((s) => [
-                    s.step,
-                    usd(s.amount, { exact: true }),
-                    s.deals,
-                    s.deals ? <Link key={s.step} className="text-series-1 hover:underline" href={`/pipeline?step=${encodeURIComponent(s.step)}#waterfall`}>deals</Link> : "",
-                  ]),
-                  ["Today", usd(w.waterfall.end, { exact: true }), "", ""],
-                ]}
-              />
-              <SourceNote>Reconciles to the dollar: {w.waterfall.reconciles ? "yes" : "no"}.</SourceNote>
-            </TableView>
-          </Section>
-        </div>
-        <div className="lg:col-span-2">
+      {/* 4. Everything else, one click away */}
+      <div className="mt-6 space-y-3">
+        <Disclosure summary="How the forecast is built">
+          <p className="text-sm text-ink-2">
+            Forecast = closed won + each open Q4 opportunity × its segment&apos;s historical win rate. In Q1–Q3 this method was off by {pct(w.forecast.backtestMeanAbsErr)} on average ({pct(w.forecast.backtestMaxAbsErr)} worst); the CRM&apos;s stage-probability
+            forecast ({usd(w.stageForecast.value)} today) ran {pct(w.stageForecast.backtestMeanErr)} high, so we don&apos;t lead with it. Last week this forecast was {usd(w.forecast.prev)}; {usd(w.won.now - w.won.prev)} closed this week.
+          </p>
+          <Link href="/pipeline#forecast" className="text-sm font-medium text-series-1 hover:underline">
+            Forecast by segment and its track record →
+          </Link>
+        </Disclosure>
+        <Disclosure summary={<>What moved this week: Q4 pipeline {w.waterfall.end < w.waterfall.start ? "shrank" : "grew"} {usd(Math.abs(w.waterfall.end - w.waterfall.start))}</>}>
+          <p className="text-sm text-ink-2">
+            {pushed.deals} deals ({usd(pushed.amount)} at last week&apos;s amounts) moved their close date into next quarter; the rest is deals closing, won or lost, which is normal this late in the quarter.
+          </p>
+          <WaterfallChart data={wfData} label="Waterfall of Q4 pipeline change from last week to today" hrefs={Object.fromEntries(w.waterfall.steps.map((x) => [x.step, `/pipeline?step=${encodeURIComponent(x.step)}#waterfall`]))} />
+          <ChartLinks label="Deals behind" links={w.waterfall.steps.filter((x) => x.deals > 0).map((x) => ({ label: `${x.step} (${x.deals})`, href: `/pipeline?step=${encodeURIComponent(x.step)}#waterfall` }))} />
+        </Disclosure>
+        <Disclosure summary={`Fix in next year's plan (${structural.length})`}>
+          <ul className="divide-y divide-black/5">
+            {structural.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0">
+                <div className="max-w-3xl">
+                  <p className="text-sm font-medium">{r.title}</p>
+                  <p className="mt-0.5 text-sm text-ink-2">{r.finding}</p>
+                  <p className="mt-1 text-sm">
+                    <span className="font-medium">Do: </span>
+                    {r.recommendation} <span className="text-xs text-ink-2">({r.owner}, {r.timing})</span>
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className="text-sm font-semibold">{r.impactLabel}</div>
+                  <Link href={r.evidenceHref} className="text-xs font-medium text-series-1 hover:underline">
+                    Evidence →
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+        <Disclosure summary="Summary for leadership (to paste into an email)">
           <Narrative wbr={w} fallback={templateNarrative(w)} />
-        </div>
+        </Disclosure>
       </div>
-
-      <div className="mt-4" />
-      <Section title="Fix in the plan, not this quarter" subtitle="Structural issues: they won't move Q4, but they shape next year's plan and the comp/territory design." >
-        <ul className="divide-y divide-black/5">
-          {structural.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-              <div className="max-w-3xl">
-                <p className="text-sm font-medium">{r.title}</p>
-                <p className="mt-0.5 text-sm text-ink-2">{r.finding}</p>
-                <p className="mt-1 text-sm">
-                  <span className="font-medium">Do: </span>
-                  {r.recommendation} <span className="text-xs text-ink-2">({r.owner}, {r.timing})</span>
-                </p>
-                <p className="mt-1 text-[11px] text-ink-2">Why it fired: {r.rule}</p>
-              </div>
-              <div className="text-right">
-                <div className="text-sm font-semibold">{r.impactLabel}</div>
-                <Link href={r.evidenceHref} className="text-xs font-medium text-series-1 hover:underline">
-                  Evidence →
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Section>
     </>
   );
 }

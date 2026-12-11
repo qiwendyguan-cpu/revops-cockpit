@@ -29,7 +29,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="min-w-0 flex-1">
             <div className="border-b border-black/10 bg-white px-4 py-2 text-xs text-ink-2 sm:px-8">
               <span className="font-medium text-ink">As of {shortDate(SNAPSHOT)}</span> · week {weekOfQuarter()} of {CURRENT_QUARTER} ·
-              source: data/revops_dataset.xlsx ·{" "}
               <span className="rounded bg-[#fff4d6] px-1.5 py-0.5 font-medium text-[#7a5300]">Synthetic data, fictional company</span>
             </div>
             <TourBar />

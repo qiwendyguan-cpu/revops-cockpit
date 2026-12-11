@@ -104,14 +104,11 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Account</Th>
-                <Th>Owner</Th>
-                <Th>Seg.</Th>
-                <Th>Source</Th>
-                <Th metric="stage">Stage</Th>
                 <Th right metric="amount">Amount</Th>
-                <Th right metric="priorWeek">Amount Nov 6</Th>
+                <Th metric="stage">Stage</Th>
                 <Th right metric="closeDate">Close date</Th>
                 <Th metric="forecastCategory">Category</Th>
+                <Th>Owner</Th>
                 <Th metric="dealFlags">Flags</Th>
               </tr>
             </thead>
@@ -124,23 +121,23 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                   <tr key={o.oppId} className="border-b border-black/5 hover:bg-black/[.02]">
                     <td className="px-3 py-1.5">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-series-1 hover:underline">{o.accountName}</Link>
-                      <div className="text-[11px] text-ink-2">{o.oppId} · {o.type}</div>
+                      <div className="text-[11px] text-ink-2">{o.segment} · {o.source} · {o.type}</div>
                     </td>
-                    <td className="px-3 py-1.5">{o.ownerName}</td>
-                    <td className="px-3 py-1.5">{o.segment}</td>
-                    <td className="px-3 py-1.5">{o.source}</td>
+                    <td className="px-3 py-1.5 text-right">
+                      {usd(o.amount, { exact: true })}
+                      {amtChanged && <div className="text-[11px] text-ink-2">was {usd(o.prev!.amount, { exact: true })} Nov 6</div>}
+                      {!o.prev && <div className="text-[11px] text-ink-2">new this week</div>}
+                    </td>
                     <td className="px-3 py-1.5">
                       {o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage}
                       {o.prev && o.prev.stage !== o.stage && <div className="text-[11px] text-ink-2">was {o.prev.stage} (changed Nov 6–13)</div>}
-                      {!o.prev && <div className="text-[11px] text-ink-2">created {shortDate(o.createdDate)}</div>}
                     </td>
-                    <td className="px-3 py-1.5 text-right">{usd(o.amount, { exact: true })}</td>
-                    <td className={`px-3 py-1.5 text-right ${amtChanged ? "font-medium" : "text-ink-2"}`}>{o.prev ? usd(o.prev.amount, { exact: true }) : "new"}</td>
                     <td className="px-3 py-1.5 text-right">
                       {shortDate(o.closeDate)}
                       {dateChanged && <div className="text-[11px] text-[#a32020]">was {shortDate(o.prev!.closeDate)} (moved Nov 6–13)</div>}
                     </td>
                     <td className="px-3 py-1.5">{o.forecastCategory}</td>
+                    <td className="px-3 py-1.5">{o.ownerName}</td>
                     <td className="px-3 py-1.5">
                       <div className="flex flex-wrap gap-1">
                         {flags.map((x) => (

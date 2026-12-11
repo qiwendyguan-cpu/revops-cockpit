@@ -21,7 +21,6 @@ export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: st
       >
         {def && <span className="mb-1 block font-semibold">{def.label}</span>}
         {body}
-        {def && <span className="mt-2 block text-[11px] text-ink-2">Source: {def.source}</span>}
       </span>
     </span>
   );
@@ -211,5 +210,18 @@ export function ChartLinks({ label = "Drill into", links }: { label?: string; li
         </a>
       ))}
     </nav>
+  );
+}
+
+/** Supporting detail, closed by default. Section links (#id) inside it open it (see ScrollToHash). */
+export function Disclosure({ summary, children, id, className = "" }: { summary: ReactNode; children: ReactNode; id?: string; className?: string }) {
+  return (
+    <details id={id} className={`group scroll-mt-20 rounded-lg border border-black/10 bg-white ${className}`}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm font-medium hover:bg-black/[.02] [&::-webkit-details-marker]:hidden">
+        <span>{summary}</span>
+        <span aria-hidden className="text-xs text-ink-2 transition-transform group-open:rotate-90">▶</span>
+      </summary>
+      <div className="space-y-4 border-t border-black/5 p-5">{children}</div>
+    </details>
   );
 }

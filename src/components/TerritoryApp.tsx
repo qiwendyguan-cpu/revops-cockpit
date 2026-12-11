@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { pct } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { bookBalance, DEFAULT_WEIGHTS, scoreAccount, suggestRebalance, winRateByTier, type ScoredInput, type Seg, type Weights } from "@/lib/territory";
-import { Pill, Section, SimpleTable, SourceNote } from "./ui";
+import { Pill, Section, SimpleTable, SourceNote, Disclosure } from "./ui";
 
 const W: { key: keyof Weights; label: string }[] = [
   { key: "industry", label: "Industry fit" },
@@ -35,6 +35,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
   };
   const [segment, setSegment] = useState<Seg>("MM");
   const [selected, setSelected] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   const name = (id: string) => aes.find((a) => a.repId === id)?.repName ?? id;
   const aeList = useMemo(() => aes.map(({ repId, segment }) => ({ repId, segment })), [aes]);
@@ -49,65 +50,9 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Section title="ICP weights" subtitle="1.0 = the default model. Kept in the URL.">
-          <div className="space-y-4">
-            {W.map(({ key, label }) => (
-              <div key={key}>
-                <div className="flex justify-between text-xs">
-                  <label htmlFor={`w-${key}`} className="font-medium">{label}</label>
-                  <span className="tabular">{w[key].toFixed(1)}x</span>
-                </div>
-                <input id={`w-${key}`} type="range" min={0} max={2} step={0.1} value={w[key]} onChange={(e) => set(`w_${key}`, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
-              </div>
-            ))}
-          </div>
-          <SourceNote>Score = 20 base + industry + CRM + size + funding − layoffs, capped 0–100. Tier A ≥ 70, B ≥ 45, C below.</SourceNote>
-        </Section>
-
-        <Section
-          title={(() => {
-            const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
-            const spread = `A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
-            if (A > B && B > C && A - C >= 0.08) return `The score predicts outcomes: ${spread}`;
-            if (A > C) return `The score only partly predicts outcomes: ${spread}. Tier A wins most, but ${B < C ? "B does no better than C" : "the spread is narrow"}, so these weights need tuning`;
-            return `These weights don't predict outcomes: ${spread}`;
-          })()}
-          subtitle="Closed new-logo SQOs at accounts in each tier, scored with the weights above. Move a weight and watch the spread: the best weights widen it."
-          takeaway="This is an out-of-sample test. In the generator, wins depend on a hidden fit signal (the account's data-team maturity, plus industry and funding at different weights) that the ICP formula never sees. A clean A > B > C ladder with a wide spread would mean the formula picks good accounts; a flat or inverted ladder means re-weighting, which you can try with the sliders."
-        >
-          <SimpleTable
-            rightFrom={1}
-            head={[{ label: "Tier", metric: "icpTier" }, "Accounts", { label: "Closed SQOs", metric: "closedSqos" }, { label: "Win rate", metric: "winRate" }]}
-            rows={tiers.map((t) => [t.tier, t.accounts, t.closed, <span key={t.tier}>{pct(t.winRate)}{t.closed < 30 && <span className="ml-1 text-[11px] text-ink-2">(small n)</span>}</span>])}
-          />
-        </Section>
-
-        <Section title={`Why ${sel?.a.accountName ?? "this account"} scores ${sel?.s.total.toFixed(0) ?? "–"}`} subtitle="Pick an account in the table below to see its breakdown.">
-          {sel && (
-            <>
-              <SimpleTable
-                rightFrom={2}
-                head={["Component", "Value", { label: "Points", metric: "icpScore" }]}
-                rows={[
-                  ["Base", "", sel.s.base.toFixed(0)],
-                  ["Industry", sel.a.industry, sel.s.industry.toFixed(1)],
-                  ["CRM", sel.a.crm, sel.s.crm.toFixed(1)],
-                  ["Size", `${sel.a.employees.toLocaleString("en-US")} employees`, sel.s.size.toFixed(1)],
-                  ["Funding", sel.a.recentFunding ? "Raised recently" : "No", sel.s.funding.toFixed(1)],
-                  ["Layoffs", sel.a.recentLayoffs ? "Recent layoffs" : "No", sel.s.layoffs.toFixed(1)],
-                  [<strong key="t">Total</strong>, <Pill key="p" tone={sel.s.tier === "A" ? "good" : sel.s.tier === "B" ? "warn" : "neutral"}>Tier {sel.s.tier}</Pill>, <strong key="v">{sel.s.total.toFixed(0)}</strong>],
-                ]}
-              />
-              <p className="mt-2 text-xs text-ink-2">Owner: {sel.a.ownerId ? name(sel.a.ownerId) : "unassigned"}</p>
-            </>
-          )}
-        </Section>
-      </div>
-
       <Section
-        title={`${segment} books: CV ${pct(segCv.cv)} today, ${pct(after.cv)} after ${moves.length} suggested move${moves.length === 1 ? "" : "s"}`}
-        subtitle="Book balance = spread of total ICP points across AEs in a segment (coefficient of variation). Lower is fairer."
+        title={`${segment} books are ${pct(segCv.cv)} uneven today; ${moves.length} suggested move${moves.length === 1 ? "" : "s"} bring${moves.length === 1 ? "s" : ""} that to ${pct(after.cv)}`}
+        subtitle="Unevenness = how much each AE's total ICP points differ from the segment average (coefficient of variation). Lower is fairer."
         actions={
           <div role="tablist" aria-label="Segment" className="flex gap-1 text-xs">
             {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
@@ -151,8 +96,62 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         </div>
       </Section>
 
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section
+          title={(() => {
+            const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
+            const spread = `A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
+            if (A > B && B > C && A - C >= 0.08) return `The score predicts outcomes: ${spread}`;
+            if (A > C) return `${B < C ? "B accounts win no better than C" : "The tiers barely separate"} (${spread}): re-weight before the FY27 territory carve`;
+            return `These weights don't predict outcomes: ${spread}`;
+          })()}
+          subtitle="Win rate of closed new-logo SQOs at accounts in each tier. A good score gives a clean A > B > C ladder."
+        >
+          <SimpleTable
+            rightFrom={1}
+            head={[{ label: "Tier", metric: "icpTier" }, "Accounts", { label: "Closed SQOs", metric: "closedSqos" }, { label: "Win rate", metric: "winRate" }]}
+            rows={tiers.map((t) => [t.tier, t.accounts, t.closed, <span key={t.tier}>{pct(t.winRate)}{t.closed < 30 && <span className="ml-1 text-[11px] text-ink-2">(small n)</span>}</span>])}
+          />
+          <Disclosure summary="Tune the scoring weights" className="mt-4">
+          <div className="space-y-4">
+            {W.map(({ key, label }) => (
+              <div key={key}>
+                <div className="flex justify-between text-xs">
+                  <label htmlFor={`w-${key}`} className="font-medium">{label}</label>
+                  <span className="tabular">{w[key].toFixed(1)}x</span>
+                </div>
+                <input id={`w-${key}`} type="range" min={0} max={2} step={0.1} value={w[key]} onChange={(e) => set(`w_${key}`, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
+              </div>
+            ))}
+          </div>
+          <SourceNote>Score = 20 base + industry + CRM + size + funding − layoffs, capped 0–100. Tier A ≥ 70, B ≥ 45, C below.</SourceNote>
+          </Disclosure>
+        </Section>
+
+        <Section title={`Why ${sel?.a.accountName ?? "this account"} scores ${sel?.s.total.toFixed(0) ?? "–"}`} subtitle="Pick an account in the table below to see its breakdown.">
+          {sel && (
+            <>
+              <SimpleTable
+                rightFrom={2}
+                head={["Component", "Value", { label: "Points", metric: "icpScore" }]}
+                rows={[
+                  ["Base", "", sel.s.base.toFixed(0)],
+                  ["Industry", sel.a.industry, sel.s.industry.toFixed(1)],
+                  ["CRM", sel.a.crm, sel.s.crm.toFixed(1)],
+                  ["Size", `${sel.a.employees.toLocaleString("en-US")} employees`, sel.s.size.toFixed(1)],
+                  ["Funding", sel.a.recentFunding ? "Raised recently" : "No", sel.s.funding.toFixed(1)],
+                  ["Layoffs", sel.a.recentLayoffs ? "Recent layoffs" : "No", sel.s.layoffs.toFixed(1)],
+                  [<strong key="t">Total</strong>, <Pill key="p" tone={sel.s.tier === "A" ? "good" : sel.s.tier === "B" ? "warn" : "neutral"}>Tier {sel.s.tier}</Pill>, <strong key="v">{sel.s.total.toFixed(0)}</strong>],
+                ]}
+              />
+              <p className="mt-2 text-xs text-ink-2">Owner: {sel.a.ownerId ? name(sel.a.ownerId) : "unassigned"}</p>
+            </>
+          )}
+        </Section>
+      </div>
+
       <Section title={`Top ${segment} prospects by ICP score`} subtitle="Click a row to see why it scores what it does.">
-        <div className="max-h-96 overflow-auto">
+        <div className="overflow-x-auto">
           <table className="tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>
@@ -162,7 +161,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
               </tr>
             </thead>
             <tbody>
-              {prospects.slice(0, 60).map(({ a, s }) => (
+              {prospects.slice(0, showAll ? 60 : 10).map(({ a, s }) => (
                 <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
                   <td className="px-3 py-1.5">
                     <button type="button" onClick={() => setSelected(a.accountId)} className="text-left font-medium text-series-1 hover:underline">{a.accountName}</button>
@@ -178,6 +177,9 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             </tbody>
           </table>
         </div>
+        <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-2 text-xs font-medium text-series-1 hover:underline">
+          {showAll ? "Show top 10" : "Show top 60"}
+        </button>
       </Section>
     </div>
   );

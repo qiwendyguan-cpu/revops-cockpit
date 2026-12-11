@@ -17,6 +17,12 @@ export function ScrollToHash() {
       const el = document.getElementById(id);
       if (el || ++tries > 20) {
         window.clearInterval(t);
+        let d = el?.closest("details");
+        while (d) {
+          d.open = true;
+          d = d.parentElement?.closest("details") ?? null;
+        }
+        if (el instanceof HTMLDetailsElement) el.open = true;
         el?.scrollIntoView({ block: "start" });
       }
     }, 100);

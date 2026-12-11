@@ -52,7 +52,7 @@ export const METRICS = {
   },
   expected: {
     label: "Expected value",
-    definition: "Closed won + Σ (open amount × stage probability). Stage probabilities: SQL 5%, Qualified 10%, Demo 25%, Validation/POC 50%, Proposal 75%.",
+    definition: "Closed won + the sum of each open deal's amount × its stage probability. Stage probabilities: SQL 5%, Qualified 10%, Demo 25%, Validation/POC 50%, Proposal 75%.",
     source: "metrics.ts STAGE_PROB, rollup()",
   },
   forecastRange: {
