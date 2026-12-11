@@ -30,12 +30,12 @@ export default async function Home() {
       />
 
       {/* 1. Answer first */}
-      <section aria-labelledby="verdict" className="rounded-lg border border-black/10 bg-white p-5">
+      <section aria-labelledby="verdict" className="rounded-xl border border-black/[.08] bg-white p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={tone}>Q4 {w.status}</Pill>
           <span className="text-xs text-ink-2">Forecast method: historical win rate (backtest error {pct(w.forecast.backtestMeanAbsErr)} avg, {pct(w.forecast.backtestMaxAbsErr)} worst)</span>
         </div>
-        <h2 id="verdict" className="mt-3 text-xl font-semibold leading-snug tracking-tight sm:text-2xl">
+        <h2 id="verdict" className="font-display mt-3 text-2xl font-light leading-snug sm:text-[30px]">
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
         </h2>
         <p className="mt-1 text-sm">
@@ -69,7 +69,7 @@ export default async function Home() {
       {/* 3. Risks */}
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {quarterRisks.map((r, k) => (
-          <article key={r.id} className="flex flex-col rounded-lg border border-black/10 bg-white p-4">
+          <article key={r.id} className="flex flex-col rounded-xl border border-black/[.08] bg-white p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1} · this quarter</span>
               <Pill tone="bad">{r.impactLabel.split(" (")[0]}</Pill>

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { METRICS, type MetricKey } from "@/lib/definitions";
+import { PageTags } from "./Nav";
 
 export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: string; label?: string }) {
   const def = metric ? METRICS[metric] : null;
@@ -82,12 +83,12 @@ export function KpiTile({
   hrefLabel?: string;
 }) {
   return (
-    <div className="rounded-lg border border-black/10 bg-white p-4">
+    <div className="rounded-xl border border-black/[.08] bg-white p-5">
       <div className="flex items-center text-xs font-medium text-ink-2">
         {label ?? METRICS[metric].label}
         <InfoTip metric={metric} />
       </div>
-      <div className="mt-1 text-2xl font-semibold tracking-tight">{value}</div>
+      <div className="font-display mt-2 text-[26px] font-normal leading-tight">{value}</div>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
         {deltaText !== undefined && (
           <span>
@@ -121,11 +122,11 @@ export function Section({
   actions?: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-20 rounded-lg border border-black/10 bg-white p-5">
+    <section id={id} className="scroll-mt-28 rounded-xl border border-black/[.08] bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-xs text-ink-2">{subtitle}</p>}
+          <h2 className="font-display text-[19px] font-normal leading-snug">{title}</h2>
+          {subtitle && <p className="mt-1 text-[13px] text-ink-2">{subtitle}</p>}
         </div>
         {actions}
       </div>
@@ -142,9 +143,10 @@ export function Section({
 
 export function PageHeader({ title, lead, children }: { title: string; lead: ReactNode; children?: ReactNode }) {
   return (
-    <header className="mb-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-1 max-w-3xl text-sm text-ink-2">{lead}</p>
+    <header className="mb-10">
+      <PageTags />
+      <h1 className="font-display text-[32px] font-light leading-[1.2] sm:text-[44px]">{title}</h1>
+      {lead && <p className="mt-4 max-w-3xl text-base font-medium leading-relaxed text-ink/70 sm:text-lg">{lead}</p>}
       {children}
     </header>
   );

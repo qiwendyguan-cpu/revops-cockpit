@@ -43,7 +43,8 @@
   --color-series-2: var(--series-2);
   --color-series-3: var(--series-3);
   --color-series-4: var(--series-4);
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-archivo), var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
@@ -51,6 +52,11 @@ body {
   background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
+}
+
+/* Wide display face for titles and headline numbers (Archivo at its widest). */
+.font-display {
+  font-stretch: 125%;
 }
 
 .tabular {

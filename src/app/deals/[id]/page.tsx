@@ -44,13 +44,13 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       </nav>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{o.accountName}</h1>
+          <h1 className="font-display text-[32px] font-light leading-tight sm:text-[40px]">{o.accountName}</h1>
           <p className="mt-1 text-sm text-ink-2">
             {o.oppId} · {o.type} · {o.segment} · {o.source} ({o.sourceDetail}) · {o.useCase} · owner {o.ownerName}
           </p>
         </div>
         <div className="text-right">
-          <div className="tabular text-2xl font-semibold">{usd(o.amount, { exact: true })}</div>
+          <div className="font-display tabular text-[28px] font-normal">{usd(o.amount, { exact: true })}</div>
           <Pill tone={o.isWon ? "good" : o.isClosed ? "neutral" : "warn"}>{status}</Pill>
         </div>
       </header>

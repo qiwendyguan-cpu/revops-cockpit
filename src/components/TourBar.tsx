@@ -22,8 +22,8 @@ export function TourBar() {
   if (hidden || i < 0) return null;
   const next = STEPS[i + 1];
   return (
-    <div role="region" aria-label="Two-minute tour" className="border-b border-black/10 bg-[#eef5fd] px-4 py-2 text-xs sm:px-8">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-3 gap-y-1">
+    <div role="region" aria-label="Two-minute tour" className="mx-auto mt-4 max-w-[1440px] px-4 text-xs sm:px-8 lg:px-16">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-[#eef5fd] px-4 py-2.5">
         <span className="font-semibold text-ink">
           Start here · step {i + 1} of {STEPS.length}: {STEPS[i].title}
         </span>
