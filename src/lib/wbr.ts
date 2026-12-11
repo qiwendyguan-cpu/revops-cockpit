@@ -58,7 +58,7 @@ export function buildWbr(ds: Dataset) {
     waterfall: { start: wf.start, end: wf.end, steps: wf.steps.map((s) => ({ step: s.step, amount: s.amount, deals: s.oppIds.length })), reconciles: wf.reconciles },
     slipped: { count: slipped.length, leftQuarter: slipped.filter((s) => s.leftQuarter).length, leftQuarterAmount: slipped.filter((s) => s.leftQuarter).reduce((a, s) => a + s.opp.amount, 0) },
     backtest: bt.map((r) => ({ quarter: r.quarter, stageForecast: r.forecastAtWeek7, winRateForecast: r.winRateForecastAtWeek7, actual: r.actual, stageError: r.error, winRateError: r.winRateError })),
-    risks: risks.map((r) => ({ id: r.id, title: r.title, rule: r.rule, horizon: r.horizon, impact: r.impact, impactLabel: r.impactLabel, tag: r.tag, finding: r.finding, recommendation: r.recommendation, action: r.action, owner: r.owner, timing: r.timing, evidenceHref: r.evidenceHref, evidenceLabel: r.evidenceLabel })),
+    risks: risks.map((r) => ({ id: r.id, title: r.title, rule: r.rule, horizon: r.horizon, impact: r.impact, impactLabel: r.impactLabel, finding: r.finding, recommendation: r.recommendation, owner: r.owner, timing: r.timing, evidenceHref: r.evidenceHref })),
   };
 }
 

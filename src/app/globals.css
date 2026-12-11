@@ -97,14 +97,3 @@ main .flex > * {
 .overflow-auto {
   position: relative;
 }
-
-/* Below 640px, hide a table's secondary columns so its key number stays on screen. mh-N hides column N (1-based). */
-@media (max-width: 639px) {
-  .mh-2 tr > :nth-child(2) { display: none; }
-  .mh-3 tr > :nth-child(3) { display: none; }
-  .mh-4 tr > :nth-child(4) { display: none; }
-  .mh-5 tr > :nth-child(5) { display: none; }
-  .mh-6 tr > :nth-child(6) { display: none; }
-  .mh-7 tr > :nth-child(7) { display: none; }
-  .mh-8 tr > :nth-child(8) { display: none; }
-}

@@ -76,7 +76,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
   }
 
   return (
-    <section aria-labelledby="ai-summary">
+    <section aria-labelledby="ai-summary" className="h-full rounded-lg border border-black/10 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="ai-summary" className="text-base font-semibold">
           Summary for leadership
@@ -91,11 +91,18 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
         {result.body.bullets.map((b, k) => (
           <li key={k} className="text-sm">
             {b.text}{" "}
-            {b.cites.map((c, i) => (
-              <Link key={c} href={citeHref(c, wbr)} className="ml-0.5 align-super text-[10px] text-series-1 hover:underline" aria-label={`Source ${i + 1} for this point`}>
-                [{i + 1}]
-              </Link>
-            ))}
+            <span className="text-[11px] text-ink-2">
+              [
+              {b.cites.map((c, i) => (
+                <span key={c}>
+                  {i > 0 && ", "}
+                  <Link href={citeHref(c, wbr)} className="text-series-1 hover:underline" title={`Source: ${c}`}>
+                    {c}
+                  </Link>
+                </span>
+              ))}
+              ]
+            </span>
           </li>
         ))}
       </ul>

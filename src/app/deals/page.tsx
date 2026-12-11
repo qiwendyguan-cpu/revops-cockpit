@@ -42,13 +42,12 @@ const LABELS: Partial<Record<keyof DealFilters, string>> = {
 };
 
 async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["searchParams"] }) {
-  const raw = await searchParams;
-  const isDefault = Object.keys(raw).length === 0;
-  const f = parseDealFilters(isDefault ? { status: "open", quarter: "current", type: "New Logo", title: "Open new-logo deals closing this quarter" } : raw);
+  const f = parseDealFilters(await searchParams);
   const ds = await getDataset();
   const deals = applyDealFilters(ds, f).sort((a, b) => b.amount - a.amount);
   const p75 = stageAgeP75(ds);
   const total = deals.reduce((a, o) => a + o.amount, 0);
+  const prevTotal = deals.reduce((a, o) => a + (o.prev?.amount ?? 0), 0);
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
   const active = (Object.keys(LABELS) as (keyof DealFilters)[]).filter((k) => f[k] !== undefined);
   const without = (k: keyof DealFilters) => dealsHref({ ...f, [k]: undefined, title: undefined });
@@ -58,17 +57,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
-        <BackLink fallback="/pipeline" />
+        <BackLink fallback="/pipeline" /> · <Link href="/" className="hover:underline">WBR</Link> / <Link href="/pipeline" className="hover:underline">Pipeline</Link> / <span className="text-ink">Deals</span>
       </nav>
-      <PageHeader
-        title={f.title ?? "Deal inspection"}
-        lead={(() => {
-          const counts = { stale: 0, slipped: 0, moved: 0, meddpicc: 0 };
-          for (const o of deals) for (const x of dealFlags(o, p75)) if (x.code in counts) counts[x.code as keyof typeof counts]++;
-          const parts = [counts.stale && `${counts.stale} stale in stage`, counts.slipped && `${counts.slipped} slipped out of Q4 this week`, counts.moved && `${counts.moved} pushed within the quarter this week`, counts.meddpicc && `${counts.meddpicc} with MEDDPICC gaps`].filter(Boolean);
-          return `${deals.length} deal${deals.length === 1 ? "" : "s"}, ${usd(total)}${parts.length ? `: ${parts.join(", ")}` : ""}.`;
-        })()}
-      />
+      <PageHeader title={f.title ?? "Deal inspection"} lead="Every number in the app drills here. Filters live in the URL, so a view can be shared as a link." />
 
       <div className="rounded-lg border border-black/10 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -80,8 +71,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             </Link>
           ))}
           {active.length > 0 && (
-            <Link href="/deals?all=1" className="text-series-1 hover:underline">
-              Show all deals
+            <Link href="/deals" className="text-series-1 hover:underline">
+              Clear all
             </Link>
           )}
         </div>
@@ -98,23 +89,29 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         </div>
         <p className="tabular mt-4 text-sm">
           <span className="text-2xl font-semibold">{usd(total)}</span> <span className="text-ink-2">across {deals.length} deals</span>
+          <span className="ml-2 text-xs text-ink-2">
+            (these same deals were worth {usd(prevTotal)} on Nov 6; a tile&apos;s &quot;vs last week&quot; compares different deal sets, e.g. deals that have since closed)
+          </span>
         </p>
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-lg border border-black/10 bg-white">
         {deals.length === 0 ? (
-          <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals?all=1" className="text-series-1 hover:underline">Show all deals</Link></p>
+          <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals" className="text-series-1 hover:underline">Clear filters</Link></p>
         ) : (
           <table className="tabular w-full min-w-max text-sm">
             <caption className="sr-only">Deals matching the filters, largest first</caption>
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Account</Th>
-                <Th right metric="amount">Amount</Th>
+                <Th>Owner</Th>
+                <Th>Seg.</Th>
+                <Th>Source</Th>
                 <Th metric="stage">Stage</Th>
+                <Th right metric="amount">Amount</Th>
+                <Th right metric="priorWeek">Amount Nov 6</Th>
                 <Th right metric="closeDate">Close date</Th>
                 <Th metric="forecastCategory">Category</Th>
-                <Th>Owner</Th>
                 <Th metric="dealFlags">Flags</Th>
               </tr>
             </thead>
@@ -127,25 +124,25 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                   <tr key={o.oppId} className="border-b border-black/5 hover:bg-black/[.02]">
                     <td className="px-3 py-1.5">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-series-1 hover:underline">{o.accountName}</Link>
-                      <div className="text-[11px] text-ink-2">{o.segment} · {o.source} · {o.type}</div>
+                      <div className="text-[11px] text-ink-2">{o.oppId} · {o.type}</div>
                     </td>
-                    <td className="px-3 py-1.5 text-right">
-                      {usd(o.amount, { exact: true })}
-                      {amtChanged && <div className="text-[11px] text-ink-2">was {usd(o.prev!.amount, { exact: true })} Nov 6</div>}
-                      {!o.prev && <div className="text-[11px] text-ink-2">new this week</div>}
-                    </td>
+                    <td className="px-3 py-1.5">{o.ownerName}</td>
+                    <td className="px-3 py-1.5">{o.segment}</td>
+                    <td className="px-3 py-1.5">{o.source}</td>
                     <td className="px-3 py-1.5">
                       {o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage}
                       {o.prev && o.prev.stage !== o.stage && <div className="text-[11px] text-ink-2">was {o.prev.stage} (changed Nov 6–13)</div>}
+                      {!o.prev && <div className="text-[11px] text-ink-2">created {shortDate(o.createdDate)}</div>}
                     </td>
+                    <td className="px-3 py-1.5 text-right">{usd(o.amount, { exact: true })}</td>
+                    <td className={`px-3 py-1.5 text-right ${amtChanged ? "font-medium" : "text-ink-2"}`}>{o.prev ? usd(o.prev.amount, { exact: true }) : "new"}</td>
                     <td className="px-3 py-1.5 text-right">
                       {shortDate(o.closeDate)}
                       {dateChanged && <div className="text-[11px] text-[#a32020]">was {shortDate(o.prev!.closeDate)} (moved Nov 6–13)</div>}
                     </td>
-                    <td className="px-3 py-1.5">{o.isClosed ? (o.isWon ? "Closed won" : "Closed lost") : o.forecastCategory}</td>
-                    <td className="px-3 py-1.5">{o.ownerName}</td>
+                    <td className="px-3 py-1.5">{o.forecastCategory}</td>
                     <td className="px-3 py-1.5">
-                      <div className="flex max-w-[15rem] flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1">
                         {flags.map((x) => (
                           <Pill key={x.code} tone={x.code === "meddpicc" || x.code === "default-amount" ? "warn" : "bad"} title={x.reason}>{x.label}</Pill>
                         ))}

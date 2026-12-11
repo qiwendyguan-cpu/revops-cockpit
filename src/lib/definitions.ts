@@ -45,6 +45,16 @@ export const METRICS = {
     definition: "Closed won + open deals the rep has put in the Commit category (expects to close this quarter).",
     source: "metrics.ts rollup()",
   },
+  bestCase: {
+    label: "Best case",
+    definition: "Commit + open deals in Best Case (could close this quarter with help).",
+    source: "metrics.ts rollup()",
+  },
+  expected: {
+    label: "Expected value",
+    definition: "Closed won + Σ (open amount × stage probability). Stage probabilities: SQL 5%, Qualified 10%, Demo 25%, Validation/POC 50%, Proposal 75%.",
+    source: "metrics.ts STAGE_PROB, rollup()",
+  },
   forecastRange: {
     label: "Forecast range",
     definition: "The win-rate forecast (won + open Q4 SQOs × segment win rate), widened by that method's best and worst week-7 errors in Q1–Q3 (reconstructed backtest). The headline uses this method; the stage-probability forecast is shown for comparison.",
@@ -100,6 +110,11 @@ export const METRICS = {
     definition: "Days since the deal entered its current stage. Flagged when above the 75th percentile for that stage.",
     source: "risks.ts dealFlags()",
   },
+  junkValue: {
+    label: "Junk value",
+    definition: "A required field filled only to pass validation: 'N/A', 'tbd', '-', single characters, keyboard mashes.",
+    source: "dataQuality.ts isJunk()",
+  },
   completeness: {
     label: "MEDDPICC completeness",
     definition: "Required fields for the deal's stage holding a real value ÷ required fields. Stage 1: Metrics, Pain. Stage 2: + Champion, Economic Buyer. Stage 3: + Decision Criteria, Decision Process. Stage 4: all eight.",
@@ -114,6 +129,11 @@ export const METRICS = {
     label: "ICP score",
     definition: "0–100 fit score: base 20 + industry fit + CRM fit + size fit + recent funding (+10) − recent layoffs (−15). A ≥ 70, B ≥ 45, C < 45.",
     source: "territory.ts scoreAccount()",
+  },
+  bookBalance: {
+    label: "Book balance (CV)",
+    definition: "Coefficient of variation of total ICP points per AE within a segment. Lower is fairer; above 20% suggests rebalancing.",
+    source: "territory.ts bookBalance()",
   },
   nrr: {
     label: "Net dollar retention",
@@ -130,6 +150,11 @@ export const METRICS = {
     definition: "Share of allocated quota the team is expected to close. Quota to allocate = new-logo ARR needed ÷ this factor, so the plan doesn't assume every rep hits 100%.",
     source: "planner.ts",
   },
+  overallocation: {
+    label: "Quota over-allocation",
+    definition: "Total quota allocated ÷ new-logo ARR the company needs. Typically 1.2–1.4x.",
+    source: "planner.ts",
+  },
   quotaMultiple: {
     label: "Quota ÷ OTE",
     definition: "Annual quota as a multiple of on-target earnings. 4–6x is typical: closer to 4 early-stage, 6 once product-market fit is proven.",
@@ -139,6 +164,16 @@ export const METRICS = {
     label: "Variable cost of sales",
     definition: "Total commissions paid ÷ new ARR booked. Shows what each dollar of bookings costs in variable comp.",
     source: "comp.ts",
+  },
+  priorWeek: {
+    label: "Last week",
+    definition: "The same measure computed on every deal's values as of Nov 6, 2026 (one week before the snapshot). Deals created this week count as zero.",
+    source: "Opportunities prev_* columns · metrics.ts viewPrev()",
+  },
+  neededPerWeek: {
+    label: "Pipeline needed / week",
+    definition: "Pipeline short of 3x coverage ÷ weeks left until week 9. After week 9, newly created pipeline rarely closes in-quarter.",
+    source: "history.ts creationPace()",
   },
   createdPerWeek: {
     label: "Created / week",
@@ -184,6 +219,11 @@ export const METRICS = {
     label: "Flags",
     definition: "Rule-based warnings on a deal: stale in stage (older than 75% of deals at that stage), pushed 2+ times, slipped this week, default amount after discovery, missing or placeholder MEDDPICC fields. Hover a flag for its reason.",
     source: "risks.ts dealFlags()",
+  },
+  categoryMigration: {
+    label: "Forecast-category migration",
+    definition: "Q4 new-logo deals by their forecast category last week (rows) and today (columns), valued at last week's amount. Healthy weeks move down-and-right into Won; Commit → Lost or Left Q4 is the warning sign.",
+    source: "history.ts categoryMigration()",
   },
   managerCall: {
     label: "Manager call",
@@ -269,6 +309,16 @@ export const METRICS = {
     label: "Win-rate forecast",
     definition: "Closed won this quarter + each open Q4 SQO × the segment's historical SQO win rate. The range applies the method's best and worst Q1–Q3 backtest errors.",
     source: "metrics.ts repScorecard()",
+  },
+  closingsNeeded: {
+    label: "Needed / week after",
+    definition: "Bookings still needed to hit quota after that week (quota − closed won to date) ÷ weeks left in the quarter. This is closed-won dollars, not pipeline.",
+    source: "history.ts reachability()",
+  },
+  bestPaceEver: {
+    label: "Best pace ever, same stretch",
+    definition: "The highest weekly bookings any of Q1–Q3 sustained over its final N weeks, where N is the weeks left at that point in Q4.",
+    source: "history.ts reachability()",
   },
   callMinusModel: {
     label: "Call − model",

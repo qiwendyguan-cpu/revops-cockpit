@@ -21,6 +21,7 @@ export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: st
       >
         {def && <span className="mb-1 block font-semibold">{def.label}</span>}
         {body}
+        {def && <span className="mt-2 block text-[11px] text-ink-2">Source: {def.source}</span>}
       </span>
     </span>
   );
@@ -161,10 +162,7 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-/** Tailwind class that hides a secondary column below 640px so the key number stays on screen. */
-export const MOBILE_HIDE = "hidden sm:table-cell";
-
-export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap, mobileHide = [] }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; empty?: string; wrap?: boolean; /** Column indexes to hide below 640px. */ mobileHide?: number[] }) {
+export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; empty?: string; wrap?: boolean }) {
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
     <div className="overflow-x-auto">
@@ -174,7 +172,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap, mobileHide
             {head.map((h, k) => {
               const label = typeof h === "string" ? h : h.label;
               return (
-                <th key={`${label}-${k}`} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= rightFrom ? "text-right" : "text-left"} ${mobileHide.includes(k) ? MOBILE_HIDE : ""}`}>
+                <th key={`${label}-${k}`} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= rightFrom ? "text-right" : "text-left"}`}>
                   {label}
                   {typeof h !== "string" && <InfoTip metric={h.metric} />}
                 </th>
@@ -186,7 +184,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap, mobileHide
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-black/5 last:border-0">
               {r.map((c, k) => (
-                <td key={k} className={`px-3 py-1.5 ${k >= rightFrom ? "text-right" : "text-left"} ${mobileHide.includes(k) ? MOBILE_HIDE : ""}`}>
+                <td key={k} className={`px-3 py-1.5 ${k >= rightFrom ? "text-right" : "text-left"}`}>
                   {c}
                 </td>
               ))}
@@ -213,18 +211,5 @@ export function ChartLinks({ label = "Drill into", links }: { label?: string; li
         </a>
       ))}
     </nav>
-  );
-}
-
-/** Supporting detail, closed by default. Section links (#id) inside it open it (see ScrollToHash). */
-export function Disclosure({ summary, children, id, className = "" }: { summary: ReactNode; children: ReactNode; id?: string; className?: string }) {
-  return (
-    <details id={id} className={`group scroll-mt-20 rounded-lg border border-black/10 bg-white ${className}`}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm font-medium hover:bg-black/[.02] [&::-webkit-details-marker]:hidden">
-        <span>{summary}</span>
-        <span aria-hidden className="text-xs text-ink-2 transition-transform group-open:rotate-90">▶</span>
-      </summary>
-      <div className="space-y-4 border-t border-black/5 p-5">{children}</div>
-    </details>
   );
 }

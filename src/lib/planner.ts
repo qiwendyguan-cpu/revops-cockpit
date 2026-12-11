@@ -43,8 +43,6 @@ export interface SegmentPlan {
   quotaNeeded: number;
   quotaPerAe: number;
   existingCapacity: number;
-  /** Quota today's AEs can't carry: what the hires are for. */
-  gap: number;
   capacity: number;
   hiresByMonth: number[];
   hires: number;
@@ -131,7 +129,6 @@ export function runPlan(i: PlannerInputs, existing: ExistingAe[], existingCustom
       quotaNeeded,
       quotaPerAe,
       existingCapacity: base.reduce((a, b) => a + b, 0),
-      gap: Math.max(0, quotaNeeded - base.reduce((a, b) => a + b, 0)),
       capacity: total(),
       hiresByMonth,
       hires,

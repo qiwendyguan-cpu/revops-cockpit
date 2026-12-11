@@ -12,7 +12,7 @@ export default function CompPage({ searchParams }: PageProps<"/comp">) {
     <>
       <PageHeader
         title="Comp plan modeler"
-        lead="What the FY2027 AE plan pays, what it costs, and the math behind both."
+        lead="Design the FY2027 AE plan and see what it pays, with the math shown: payout curve, deal kickers, rolling vs quarterly quota on real bookings, recoverable vs non-recoverable draws for new hires, and guardrails on cost of sales."
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading comp model…</p>}>
         <CompBody searchParams={searchParams} />

@@ -34,42 +34,13 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   const others = ds.opportunities.filter((x) => x.accountId === o.accountId && x.oppId !== o.oppId);
   const age = o.stageEnteredDate ? daysBetween(o.stageEnteredDate, SNAPSHOT) : null;
   const status = o.isWon ? "Won" : o.isClosed ? "Lost" : o.isSqo ? "Open SQO" : "SQL (not qualified)";
-  // Questions a manager asks in the forecast call: one per flag, then one per unusable MEDDPICC field.
-  const FIELD_Q: Record<string, string> = {
-    Metrics: "What number will the buyer measure success by?",
-    "Economic Buyer": "Who signs, and have we met them?",
-    "Decision Criteria": "What will they compare us on, in their words?",
-    "Decision Process": "What are the steps from here to signature, with dates?",
-    "Paper Process": "Who handles legal, security and procurement, and how long do they take?",
-    "Identify Pain": "What breaks for them if they do nothing this quarter?",
-    Champion: "Who is selling this for us inside the account, and what do they gain?",
-    Competition: "Who else are they evaluating, including doing nothing?",
-  };
-  const questions: { q: string; why: string }[] = [
-    ...flags.flatMap((f) => {
-      switch (f.code) {
-        case "stale": return [{ q: `What has to happen for this to leave ${o.stage.slice(4)}, and by what date?`, why: f.reason }];
-        case "pushed": return [{ q: "What is different about the new close date, given the earlier ones slipped?", why: f.reason }];
-        case "slipped":
-        case "moved": return [{ q: "What happened this week that moved the close date?", why: f.reason }];
-        case "default-amount": return [{ q: "What price has the buyer actually seen?", why: f.reason }];
-        default: return [];
-      }
-    }),
-    ...q.fields.filter((x) => x.status !== "ok").map((x) => ({ q: FIELD_Q[x.field] ?? `What do we know about ${x.field}?`, why: `${x.field} is ${x.status === "junk" ? `a placeholder ("${x.value}")` : "blank"}` })),
-  ];
-  const lastChange = o.prev && (o.prev.stage !== o.stage || o.prev.closeDate !== o.closeDate || o.prev.amount !== o.amount || o.prev.forecastCategory !== o.forecastCategory)
-    ? "this week (see the table below)"
-    : o.stageEnteredDate
-      ? `entered ${o.stage.slice(4)} on ${shortDate(o.stageEnteredDate)} (${age} days ago)`
-      : `created ${shortDate(o.createdDate)}`;
   const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "font-semibold" : ""}>{now}</span>];
 
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
-        <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back to list" /> ·{" "}
-        <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hover:underline">All of {o.ownerName}&apos;s deals</Link>
+        <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back to list" /> · <Link href="/" className="hover:underline">WBR</Link> / <Link href="/deals" className="hover:underline">Deals</Link> /{" "}
+        <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hover:underline">{o.ownerName}</Link> / <span className="text-ink">{o.oppId}</span>
       </nav>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -84,21 +55,16 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
         </div>
       </header>
 
-      {!o.isClosed && (
-        <div className={`mb-4 rounded-lg border p-4 ${flags.length ? "border-[#f18a59]/50 bg-[#fff6f1]" : "border-black/10 bg-white"}`}>
-          <h2 className="text-sm font-semibold">{questions.length ? `${questions.length} question${questions.length === 1 ? "" : "s"} for ${o.ownerName.split(" ")[0]} before the forecast call` : "Nothing flagged on this deal"}</h2>
-          <p className="mt-0.5 text-xs text-ink-2">
-            Last recorded change: {lastChange}. The CRM extract has no activity log, so stage moves and field edits are the activity signal.
-          </p>
-          {questions.length > 0 && (
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-              {questions.map((x) => (
-                <li key={x.q}>
-                  {x.q} <span className="text-xs text-ink-2">({x.why})</span>
-                </li>
-              ))}
-            </ol>
-          )}
+      {flags.length > 0 && (
+        <div className="mb-4 rounded-lg border border-[#f18a59]/50 bg-[#fff6f1] p-4">
+          <h2 className="text-sm font-semibold">Why this deal is flagged</h2>
+          <ul className="mt-1 list-disc pl-5 text-sm">
+            {flags.map((f) => (
+              <li key={f.code}>
+                <span className="font-medium">{f.label}:</span> {f.reason}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -111,7 +77,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             rows={
               o.prev
                 ? [
-                    row("Stage", o.prev.stage, o.stage),
+                    row("Stage", o.prev.stage, o.isClosed ? status : o.stage),
                     row("Amount", usd(o.prev.amount, { exact: true }), usd(o.amount, { exact: true })),
                     row("Close date", shortDate(o.prev.closeDate), shortDate(o.closeDate)),
                     row("Forecast category", o.prev.forecastCategory, o.forecastCategory),

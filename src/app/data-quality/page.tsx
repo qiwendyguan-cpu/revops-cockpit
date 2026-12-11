@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountLine } from "@/components/charts";
-import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, Th, Disclosure } from "@/components/ui";
+import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { DqReview } from "@/components/DqReview";
 import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk, REQUIRED_BY_STAGE } from "@/lib/dataQuality";
@@ -9,7 +9,7 @@ import { MEDDPICC_FIELDS } from "@/lib/dataset";
 import { monthLabel, pct, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 
-export const metadata: Metadata = { title: "Data quality" };
+export const metadata: Metadata = { title: "Data quality & AI" };
 
 export default async function DataQualityPage() {
   const ds = await getDataset();
@@ -34,100 +34,27 @@ export default async function DataQualityPage() {
   return (
     <>
       <PageHeader
-        title="Data quality"
-        lead={`${usd(atRisk)} of late-stage pipeline rests on placeholder qualification data from ${worst.length} reps: coach ${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} before the next forecast call.`}
+        title="Data quality & AI governance"
+        lead="Forecast inspection is only as good as the fields behind it. MEDDPICC completeness by stage, who enters placeholders, and the rules the AI summary must follow."
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiTile metric="dqScore" value={pct(dq.dqScore)} sub={<span>{dq.ok.toLocaleString()} of {dq.required.toLocaleString()} required fields usable</span>} />
         <KpiTile metric="placeholderShare" label="Placeholder share" value={pct(dq.junkShare)} sub={<span>of fields that were filled in</span>} />
         <KpiTile metric="stageAtRisk" label="Pipeline at risk" value={usd(atRisk)} sub={<span>open stage 3–4 pipeline of the {worst.length} placeholder-heavy reps</span>} href={dealsHref({ ids: atRiskIds, title: `Open stage 3–4 deals with MEDDPICC gaps (${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")})` })} hrefLabel={`See the ${atRiskIds.length} deals`} />
+        <KpiTile metric="completeness" label="Deals with gaps" value={String(dq.dealsWithIssues.length)} sub={<span>missing or placeholder required fields</span>} href={dealsHref({ dq: "issues", title: "All deals with MEDDPICC gaps" })} />
       </div>
 
-      <div className="mt-4 space-y-4">
-        <Section
-          title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} enter placeholders in ${worst.map((r) => pct(r.junkShare)).join(" / ")} of fields`}
-          subtitle={`Placeholder share = placeholder values ÷ fields filled in. Everyone else stays at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}, so this is habit, not the form.`}
-          takeaway="Fix it at the source: make the fields required at stage entry with a picklist where possible, coach these three reps, and reject placeholders at save. Until then, their stage 3–4 deals get a manual inspection in forecast calls."
-        >
-          <div className="overflow-x-auto">
-            <table className="mh-2 mh-3 mh-5 mh-7 tabular w-full min-w-max text-sm">
-              <thead className="border-b border-black/10">
-                <tr>
-                  <Th>Owner</Th>
-                  <Th right metric="dqDeals">Deals</Th>
-                  <Th right metric="completeness">Completeness</Th>
-                  <Th right metric="placeholderShare">Placeholder share</Th>
-                  <Th right metric="blankRequired">Blank</Th>
-                  <Th right metric="stageAtRisk">Open stage 3–4 at risk</Th>
-                  <Th>Drill</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {reps.map((r) => (
-                  <tr key={r.ownerId} className="border-b border-black/5">
-                    <td className="px-3 py-1.5 font-medium">
-                      {r.ownerName}
-                      {(() => {
-                        const role = ds.reps.find((x) => x.repId === r.ownerId)?.role;
-                        return role && role !== "AE" ? <span className="ml-1 text-[11px] font-normal text-ink-2">{role === "AM" ? "account manager (expansion)" : role}</span> : null;
-                      })()}
-                    </td>
-                    <td className="px-3 py-1.5 text-right">{r.deals}</td>
-                    <td className="px-3 py-1.5 text-right">{pct(r.completeness)}</td>
-                    <td className="px-3 py-1.5 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
-                    <td className="px-3 py-1.5 text-right">{r.missing}</td>
-                    <td className="px-3 py-1.5 text-right">{usd(r.openAtRisk)}</td>
-                    <td className="px-3 py-1.5">
-                      <Link className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>
-                        deals
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
+      <Section
+        id="trend"
+        title={`Data-quality score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} for deals that became SQOs in ${monthLabel(trend[0]?.month ?? "2025-12")}–${monthLabel(firstQ.at(-1)?.month ?? "2026-02")}, ${pct(avg(lastQ))} for the last three months`}
+        subtitle="Score = usable required MEDDPICC fields ÷ required fields, by the month the deal became an SQO. The CRM keeps no field history, so the SQO month stands in for when the data was entered."
+      >
+        <CountLine label="Data-quality score by SQO month" name="Score (%)" data={trend.map((r) => ({ label: monthLabel(r.month), value: Math.round(r.score * 100) }))} />
+        <TableView>
+          <SimpleTable head={["SQO month", { label: "Deals", metric: "dqDeals" }, { label: "Score", metric: "usable" }, { label: "Placeholder share", metric: "placeholderShare" }]} rows={trend.map((r) => [monthLabel(r.month), r.deals, pct(r.score), pct(r.junkShare)])} />
+        </TableView>
+      </Section>
 
-        <Disclosure id="trend-detail" summary="Is it getting better? Score by month">
-        <Section
-          id="trend"
-          title={`Data-quality score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} for deals that became SQOs in ${monthLabel(trend[0]?.month ?? "2025-12")}–${monthLabel(firstQ.at(-1)?.month ?? "2026-02")}, ${pct(avg(lastQ))} for the last three months`}
-          subtitle="Score = usable required MEDDPICC fields ÷ required fields, by the month the deal became an SQO. The CRM keeps no field history, so the SQO month stands in for when the data was entered."
-        >
-          <CountLine label="Data-quality score by SQO month" name="Score (%)" data={trend.map((r) => ({ label: monthLabel(r.month), value: Math.round(r.score * 100) }))} />
-          <TableView>
-            <SimpleTable head={["SQO month", { label: "Deals", metric: "dqDeals" }, { label: "Score", metric: "usable" }, { label: "Placeholder share", metric: "placeholderShare" }]} rows={trend.map((r) => [monthLabel(r.month), r.deals, pct(r.score), pct(r.junkShare)])} />
-          </TableView>
-        </Section>
-        </Disclosure>
-        <Disclosure id="ai-review-detail" summary="Second opinion: fields that pass the rule but contradict the deal">
-        <Section
-          id="ai-review"
-          title="Second opinion: fields that pass the rule but contradict the deal"
-          subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one. Shown apart from the rule flags above on purpose."
-        >
-          <DqReview />
-        </Section>
-        </Disclosure>
-        <Disclosure summary="Where the gaps are: by stage and by field">
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Section title="Completeness by stage" subtitle="Required fields grow with stage. Late stages should be the most complete; here they are the least.">
-            <SimpleTable
-              head={["Stage", { label: "Deals", metric: "dqDeals" }, "Required fields", { label: "Usable", metric: "usable" }, { label: "Completeness", metric: "completeness" }]}
-              rows={dq.byStage.map((s) => [s.stage, s.deals, s.required, s.ok, pct(s.completeness)])}
-            />
-            <SourceNote>
-              Required: {Object.entries(REQUIRED_BY_STAGE).filter(([, f]) => f.length).map(([s, f]) => `${s.slice(4)} – ${f.length} fields`).join("; ")}.
-            </SourceNote>
-          </Section>
-          <Section title="By field" subtitle="Where reps cut corners.">
-            <SimpleTable head={["Field", "Required", { label: "Usable", metric: "usable" }, { label: "Placeholder", metric: "placeholderShare" }, { label: "Blank", metric: "blankRequired" }]} rows={dq.byField.map((f) => [f.field, f.required, pct(f.ok / Math.max(1, f.required)), f.junk, f.missing])} />
-          </Section>
-        </div>
-
-        </Disclosure>
-        <Disclosure summary={`Close-date and amount hygiene (${hy.pastDue + hy.junkAmount} issues)`}>
       <Section
         id="hygiene"
         title={`${hy.pastDue} open deals have a close date in the past; ${hy.junkAmount} late-stage deals still carry a default amount`}
@@ -150,8 +77,70 @@ export default async function DataQualityPage() {
         />
         <SourceNote>Rules: past-due = open and close date before Nov 13, 2026. Junk amount = open SQO past stage 1 with a segment-default amount or under $1,000.</SourceNote>
       </Section>
-        </Disclosure>
-        <Disclosure summary="How placeholders are detected, and how the AI summary is governed">
+
+      <Section
+        id="ai-review"
+        title="Second opinion: fields that pass the rule but contradict the deal"
+        subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one. Shown apart from the rule flags above on purpose."
+      >
+        <DqReview />
+      </Section>
+
+      <div className="mt-4 space-y-4">
+        <Section
+          title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} enter placeholders in ${worst.map((r) => pct(r.junkShare)).join(" / ")} of fields`}
+          subtitle={`Placeholder share = placeholder values ÷ fields filled in. Everyone else stays at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}, so this is habit, not the form.`}
+          takeaway="Fix it at the source: make the fields required at stage entry with a picklist where possible, coach these three reps, and reject placeholders at save. Until then, their stage 3–4 deals get a manual inspection in forecast calls."
+        >
+          <div className="overflow-x-auto">
+            <table className="tabular w-full min-w-max text-sm">
+              <thead className="border-b border-black/10">
+                <tr>
+                  <Th>Owner</Th>
+                  <Th right metric="dqDeals">Deals</Th>
+                  <Th right metric="completeness">Completeness</Th>
+                  <Th right metric="placeholderShare">Placeholder share</Th>
+                  <Th right metric="blankRequired">Blank</Th>
+                  <Th right metric="stageAtRisk">Open stage 3–4 at risk</Th>
+                  <Th>Drill</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {reps.map((r) => (
+                  <tr key={r.ownerId} className="border-b border-black/5">
+                    <td className="px-3 py-1.5 font-medium">{r.ownerName}</td>
+                    <td className="px-3 py-1.5 text-right">{r.deals}</td>
+                    <td className="px-3 py-1.5 text-right">{pct(r.completeness)}</td>
+                    <td className="px-3 py-1.5 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
+                    <td className="px-3 py-1.5 text-right">{r.missing}</td>
+                    <td className="px-3 py-1.5 text-right">{usd(r.openAtRisk)}</td>
+                    <td className="px-3 py-1.5">
+                      <Link className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>
+                        deals
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Section title="Completeness by stage" subtitle="Required fields grow with stage. Late stages should be the most complete; here they are the least.">
+            <SimpleTable
+              head={["Stage", { label: "Deals", metric: "dqDeals" }, "Required fields", { label: "Usable", metric: "usable" }, { label: "Completeness", metric: "completeness" }]}
+              rows={dq.byStage.map((s) => [s.stage, s.deals, s.required, s.ok, pct(s.completeness)])}
+            />
+            <SourceNote>
+              Required: {Object.entries(REQUIRED_BY_STAGE).filter(([, f]) => f.length).map(([s, f]) => `${s.slice(4)} – ${f.length} fields`).join("; ")}.
+            </SourceNote>
+          </Section>
+          <Section title="By field" subtitle="Where reps cut corners.">
+            <SimpleTable head={["Field", "Required", { label: "Usable", metric: "usable" }, { label: "Placeholder", metric: "placeholderShare" }, { label: "Blank", metric: "blankRequired" }]} rows={dq.byField.map((f) => [f.field, f.required, pct(f.ok / Math.max(1, f.required)), f.junk, f.missing])} />
+          </Section>
+        </div>
+
         <div className="grid gap-4 lg:grid-cols-2">
           <Section title="How a placeholder is detected" subtitle="A deterministic rule, not a model, so every flag can be explained and disputed.">
             <p className="text-sm">
@@ -170,7 +159,6 @@ export default async function DataQualityPage() {
             </ul>
           </Section>
         </div>
-        </Disclosure>
       </div>
     </>
   );

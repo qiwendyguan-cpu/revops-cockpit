@@ -9,7 +9,7 @@ export const NAV = [
   { href: "/planner", label: "Capacity & quota plan", short: "Planner", step: 3 },
   { href: "/comp", label: "Comp plan modeler", short: "Comp" },
   { href: "/territory", label: "Accounts & territory", short: "Territory" },
-  { href: "/data-quality", label: "Data quality", short: "Data quality" },
+  { href: "/data-quality", label: "Data quality & AI", short: "Data quality" },
   { href: "/glossary", label: "Glossary", short: "Glossary" },
 ];
 
@@ -49,9 +49,8 @@ export function Nav() {
           </p>
         </div>
       </nav>
-      <nav aria-label="Modules" className="sticky top-0 z-20 border-b border-black/10 bg-white lg:hidden">
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-white to-transparent" />
-        <ul className="flex gap-1 overflow-x-auto px-3 py-2 pr-8">
+      <nav aria-label="Modules" className="sticky top-0 z-20 overflow-x-auto border-b border-black/10 bg-white lg:hidden">
+        <ul className="flex gap-1 overflow-x-auto px-3 py-2">
           {NAV.map((n) => (
             <li key={n.href}>
               <Link

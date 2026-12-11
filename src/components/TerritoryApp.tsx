@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { pct } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { bookBalance, DEFAULT_WEIGHTS, scoreAccount, suggestRebalance, winRateByTier, type ScoredInput, type Seg, type Weights } from "@/lib/territory";
-import { Pill, Section, SimpleTable, SourceNote, Disclosure } from "./ui";
+import { Pill, Section, SimpleTable, SourceNote } from "./ui";
 
 const W: { key: keyof Weights; label: string }[] = [
   { key: "industry", label: "Industry fit" },
@@ -35,7 +35,6 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
   };
   const [segment, setSegment] = useState<Seg>("MM");
   const [selected, setSelected] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
 
   const name = (id: string) => aes.find((a) => a.repId === id)?.repName ?? id;
   const aeList = useMemo(() => aes.map(({ repId, segment }) => ({ repId, segment })), [aes]);
@@ -50,73 +49,8 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
 
   return (
     <div className="space-y-4">
-      <Section
-        title={`${segment} books are ${pct(segCv.cv)} uneven today; ${moves.length} suggested move${moves.length === 1 ? "" : "s"} bring${moves.length === 1 ? "s" : ""} that to ${pct(after.cv)}`}
-        subtitle="How far each AE's book of prospects (total ICP points) sits from the segment average. Lower is fairer."
-        takeaway={(() => {
-          const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
-          return A > B && B > C ? undefined : "The score doesn't yet separate B from C accounts (below), so re-weight it before acting on these moves.";
-        })()}
-        actions={
-          <div role="tablist" aria-label="Segment" className="flex gap-1 text-xs">
-            {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
-              <button key={s} role="tab" aria-selected={segment === s} onClick={() => setSegment(s)} className={`rounded-md border px-2.5 py-1 ${segment === s ? "border-ink bg-ink text-white" : "border-black/15"}`}>
-                {s}
-              </button>
-            ))}
-          </div>
-        }
-      >
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <h3 className="text-sm font-semibold">Books today</h3>
-            <SimpleTable
-              rightFrom={1}
-              mobileHide={[1, 4]}
-              head={["AE", { label: "Prospects", metric: "prospects" }, { label: "ICP points", metric: "icpPoints" }, { label: "vs avg", metric: "vsAvg" }, { label: "A / B / C", metric: "icpTier" }]}
-              rows={balance.rows
-                .filter((r) => r.segment === segment)
-                .map((r) => [
-                  <Link key={r.ownerId} className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, title: `${name(r.ownerId)}: all deals` })}>{name(r.ownerId)}</Link>,
-                  r.accounts,
-                  r.points.toFixed(0),
-                  <span key="d" className={Math.abs(r.deviation) > 0.15 ? "font-medium text-[#a32020]" : ""}>{r.deviation >= 0 ? "+" : ""}{pct(r.deviation)}</span>,
-                  `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
-                ])}
-            />
-          </div>
-          <Disclosure className="self-start" summary={moves.length ? `See the ${moves.length} suggested move${moves.length === 1 ? "" : "s"}` : "Suggested moves (none needed)"}>
-            {moves.length === 0 ? (
-              <p className="mt-2 text-sm text-ink-2">Books are already within 20 points of each other.</p>
-            ) : (
-              <SimpleTable
-                rightFrom={3}
-                head={["Account", "From", "To", { label: "Points", metric: "icpPoints" }]}
-                rows={moves.map((m) => [m.accountName, name(m.from), name(m.to), m.points.toFixed(0)])}
-              />
-            )}
-            <SourceNote>Each move takes a prospect from the richest book to the poorest. Prospects only, and never one with an open deal; customers stay with their owner.</SourceNote>
-          </Disclosure>
-        </div>
-      </Section>
-
-      <div className="grid gap-4">
-        <Section
-          title={(() => {
-            const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
-            const spread = `A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
-            if (A > B && B > C && A - C >= 0.08) return `The score predicts outcomes: ${spread}`;
-            if (A > C) return `${B < C ? "B accounts win no better than C" : "The tiers barely separate"} (${spread}): re-weight before the FY27 territory carve`;
-            return `These weights don't predict outcomes: ${spread}`;
-          })()}
-          subtitle="Win rate of closed new-logo SQOs at accounts in each tier. A good score gives a clean A > B > C ladder."
-        >
-          <SimpleTable
-            rightFrom={1}
-            head={[{ label: "Tier", metric: "icpTier" }, "Accounts", { label: "Closed SQOs", metric: "closedSqos" }, { label: "Win rate", metric: "winRate" }]}
-            rows={tiers.map((t) => [t.tier, t.accounts, t.closed, <span key={t.tier}>{pct(t.winRate)}{t.closed < 30 && <span className="ml-1 text-[11px] text-ink-2">(small n)</span>}</span>])}
-          />
-          <Disclosure summary="Tune the scoring weights" className="mt-4">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Section title="ICP weights" subtitle="1.0 = the default model. Kept in the URL.">
           <div className="space-y-4">
             {W.map(({ key, label }) => (
               <div key={key}>
@@ -129,46 +63,26 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             ))}
           </div>
           <SourceNote>Score = 20 base + industry + CRM + size + funding − layoffs, capped 0–100. Tier A ≥ 70, B ≥ 45, C below.</SourceNote>
-          </Disclosure>
         </Section>
 
-      </div>
+        <Section
+          title={(() => {
+            const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
+            const spread = `A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
+            if (A > B && B > C && A - C >= 0.08) return `The score predicts outcomes: ${spread}`;
+            if (A > C) return `The score only partly predicts outcomes: ${spread}. Tier A wins most, but ${B < C ? "B does no better than C" : "the spread is narrow"}, so these weights need tuning`;
+            return `These weights don't predict outcomes: ${spread}`;
+          })()}
+          subtitle="Closed new-logo SQOs at accounts in each tier, scored with the weights above. Move a weight and watch the spread: the best weights widen it."
+          takeaway="This is an out-of-sample test. In the generator, wins depend on a hidden fit signal (the account's data-team maturity, plus industry and funding at different weights) that the ICP formula never sees. A clean A > B > C ladder with a wide spread would mean the formula picks good accounts; a flat or inverted ladder means re-weighting, which you can try with the sliders."
+        >
+          <SimpleTable
+            rightFrom={1}
+            head={[{ label: "Tier", metric: "icpTier" }, "Accounts", { label: "Closed SQOs", metric: "closedSqos" }, { label: "Win rate", metric: "winRate" }]}
+            rows={tiers.map((t) => [t.tier, t.accounts, t.closed, <span key={t.tier}>{pct(t.winRate)}{t.closed < 30 && <span className="ml-1 text-[11px] text-ink-2">(small n)</span>}</span>])}
+          />
+        </Section>
 
-      <Disclosure summary={`Score any ${segment} prospect: top prospects and why each scores what it does`}>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-      <Section title={`Top ${segment} prospects by ICP score`} subtitle="Click a row to see why it scores what it does.">
-        <div className="overflow-x-auto">
-          <table className="mh-2 mh-3 mh-4 tabular w-full text-sm">
-            <thead className="sticky top-0 border-b border-black/10 bg-white">
-              <tr>
-                {["Account", "Industry", "Employees", "CRM", "Owner", "Score", "Tier"].map((h, k) => (
-                  <th key={h} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= 5 || k === 2 ? "text-right" : "text-left"}`}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {prospects.slice(0, showAll ? 60 : 10).map(({ a, s }) => (
-                <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
-                  <td className="px-3 py-1.5">
-                    <button type="button" onClick={() => setSelected(a.accountId)} className="text-left font-medium text-series-1 hover:underline">{a.accountName}</button>
-                  </td>
-                  <td className="px-3 py-1.5">{a.industry}</td>
-                  <td className="px-3 py-1.5 text-right">{a.employees.toLocaleString("en-US")}</td>
-                  <td className="px-3 py-1.5">{a.crm}</td>
-                  <td className="px-3 py-1.5">{a.ownerId ? name(a.ownerId) : "–"}</td>
-                  <td className="px-3 py-1.5 text-right">{s.total.toFixed(0)}</td>
-                  <td className="px-3 py-1.5 text-right">{s.tier}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-2 text-xs font-medium text-series-1 hover:underline">
-          {showAll ? "Show top 10" : "Show top 60"}
-        </button>
-      </Section>
-          </div>
         <Section title={`Why ${sel?.a.accountName ?? "this account"} scores ${sel?.s.total.toFixed(0) ?? "–"}`} subtitle="Pick an account in the table below to see its breakdown.">
           {sel && (
             <>
@@ -189,8 +103,82 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             </>
           )}
         </Section>
+      </div>
+
+      <Section
+        title={`${segment} books: CV ${pct(segCv.cv)} today, ${pct(after.cv)} after ${moves.length} suggested move${moves.length === 1 ? "" : "s"}`}
+        subtitle="Book balance = spread of total ICP points across AEs in a segment (coefficient of variation). Lower is fairer."
+        actions={
+          <div role="tablist" aria-label="Segment" className="flex gap-1 text-xs">
+            {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
+              <button key={s} role="tab" aria-selected={segment === s} onClick={() => setSegment(s)} className={`rounded-md border px-2.5 py-1 ${segment === s ? "border-ink bg-ink text-white" : "border-black/15"}`}>
+                {s}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <h3 className="text-sm font-semibold">Books today</h3>
+            <SimpleTable
+              rightFrom={1}
+              head={["AE", { label: "Prospects", metric: "prospects" }, { label: "ICP points", metric: "icpPoints" }, { label: "vs avg", metric: "vsAvg" }, { label: "A / B / C", metric: "icpTier" }]}
+              rows={balance.rows
+                .filter((r) => r.segment === segment)
+                .map((r) => [
+                  <Link key={r.ownerId} className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, title: `${name(r.ownerId)}: all deals` })}>{name(r.ownerId)}</Link>,
+                  r.accounts,
+                  r.points.toFixed(0),
+                  <span key="d" className={Math.abs(r.deviation) > 0.15 ? "font-medium text-[#a32020]" : ""}>{r.deviation >= 0 ? "+" : ""}{pct(r.deviation)}</span>,
+                  `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
+                ])}
+            />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold">Suggested moves</h3>
+            {moves.length === 0 ? (
+              <p className="mt-2 text-sm text-ink-2">Books are already within 20 points of each other.</p>
+            ) : (
+              <SimpleTable
+                rightFrom={3}
+                head={["Account", "From", "To", { label: "Points", metric: "icpPoints" }]}
+                rows={moves.map((m) => [m.accountName, name(m.from), name(m.to), m.points.toFixed(0)])}
+              />
+            )}
+            <SourceNote>Greedy: repeatedly moves the prospect that best halves the gap between the richest and poorest book. Prospects only; customers stay with their owner.</SourceNote>
+          </div>
         </div>
-      </Disclosure>
+      </Section>
+
+      <Section title={`Top ${segment} prospects by ICP score`} subtitle="Click a row to see why it scores what it does.">
+        <div className="max-h-96 overflow-auto">
+          <table className="tabular w-full text-sm">
+            <thead className="sticky top-0 border-b border-black/10 bg-white">
+              <tr>
+                {["Account", "Industry", "Employees", "CRM", "Owner", "Score", "Tier"].map((h, k) => (
+                  <th key={h} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= 5 || k === 2 ? "text-right" : "text-left"}`}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {prospects.slice(0, 60).map(({ a, s }) => (
+                <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
+                  <td className="px-3 py-1.5">
+                    <button type="button" onClick={() => setSelected(a.accountId)} className="text-left font-medium text-series-1 hover:underline">{a.accountName}</button>
+                  </td>
+                  <td className="px-3 py-1.5">{a.industry}</td>
+                  <td className="px-3 py-1.5 text-right">{a.employees.toLocaleString("en-US")}</td>
+                  <td className="px-3 py-1.5">{a.crm}</td>
+                  <td className="px-3 py-1.5">{a.ownerId ? name(a.ownerId) : "–"}</td>
+                  <td className="px-3 py-1.5 text-right">{s.total.toFixed(0)}</td>
+                  <td className="px-3 py-1.5 text-right">{s.tier}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
     </div>
   );
 }

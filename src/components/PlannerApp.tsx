@@ -17,8 +17,7 @@ import {
 } from "@/lib/planner";
 import { CapacityChart, TornadoChart, WaterfallChart } from "./charts";
 import { ASSUMPTIONS } from "@/lib/assumptions";
-import { daysBetween, SNAPSHOT } from "@/lib/metrics";
-import { Disclosure, InfoTip, Pill, Section, SimpleTable, SourceNote, TableView } from "./ui";
+import { InfoTip, Pill, Section, SimpleTable, SourceNote, TableView } from "./ui";
 
 interface Pace {
   pace: number;
@@ -82,10 +81,10 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
 
   return (
     <div className="space-y-4">
-      {/* Answer first: who to hire, by when */}
+      {/* Scenario comparison */}
       <Section
-        title={`${scenario} plan: hire ${((xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`))(plan.segments.filter((x) => x.hires > 0).map((x) => `${x.hires} ${x.segment}`)) || "no"} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}${plan.hireBy.length ? `; first offers out by ${shortDate(plan.hireBy[0].offerBy)}` : ""}`}
-        subtitle={plan.hireBy.length && daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) <= 14 ? `That is ${daysBetween(SNAPSHOT, plan.hireBy[0].offerBy)} days away: open the reqs this week or the January start slips.` : `Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier.`}
+        title={`${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
+        subtitle="Three scenarios side by side. Conservative and Stretch move a few drivers from Base; the triggers below say which one to switch to."
         actions={
           <div role="tablist" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -95,72 +94,14 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
             ))}
           </div>
         }
-        takeaway={(() => {
-          const marginal = plan.segments.filter((x) => x.hires > 0 && x.gap < 0.35 * x.quotaPerAe * x.hires);
-          const cost = plan.hireCostOte;
-          const carried = plan.segments.reduce((a, x) => a + x.hires * x.quotaPerAe, 0);
-          return [
-            ...marginal.map((x) => `The ${x.segment} gap is ${usd(x.gap)}, about ${Math.round((x.gap / x.quotaPerAe) * 100)}% of one AE's ${usd(x.quotaPerAe)} quota: spread it across today's ${x.segment} AEs, and hire only if Q1 ${x.segment} pipeline beats plan.`),
-            plan.totalHires ? `The ${plan.totalHires} AE hire${plan.totalHires === 1 ? "" : "s"} add ${usd(cost)} in OTE to carry ${usd(carried)} of quota at full ramp (${pct(cost / Math.max(1, carried))} cost of sales on the hires).` : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
-        })()}
       >
-        <SimpleTable
-            rightFrom={1}
-            mobileHide={[1, 2]}
-            head={["Segment", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }, "AE hires", "Start · offer by"]}
-            rows={plan.segments.map((s) => [
-              s.segment,
-              usd(s.quotaNeeded),
-              usd(s.existingCapacity),
-              s.hires,
-              plan.hireBy.filter((h) => h.segment === s.segment).map((h) => `${h.count} in ${h.month} · offer by ${shortDate(h.offerBy)}`).join("; ") || "–",
-            ])}
-          />
-          <SourceNote>
-            SEs at 1 per {inputs.aesPerSe} MM/ENT AEs ({plan.seNeeded} needed, {inputs.currentSes} today). CSMs by book size: {SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]} logos`).join(", ")} per CSM ({plan.csmNeeded} needed, {inputs.currentCsms} today).
-          </SourceNote>
-      </Section>
-
-      <Disclosure summary={`Compare scenarios and change the drivers (${scenario} shown)`}>
-        <div className="grid gap-4 lg:grid-cols-3">
-        {/* Drivers */}
-        <Section title="Drivers" subtitle="Base values come from the data where they can (marked). Changes apply to all three scenarios.">
-          <div className="space-y-4">
-            {KNOBS.map((k) => {
-              const v = base[k.field] as number;
-              const id = `knob-${k.key}`;
-              return (
-                <div key={k.key}>
-                  <div className="flex items-center justify-between text-xs">
-                    <label htmlFor={id} className="font-medium">
-                      {k.label}
-                      {k.metric && <InfoTip metric={k.metric} />}
-                    </label>
-                    <span className="tabular">{k.fmt(v)}</span>
-                  </div>
-                  <input id={id} type="range" min={k.min} max={k.max} step={k.step} value={v} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
-                </div>
-              );
-            })}
-            {changed && (
-              <button type="button" onClick={() => router.replace(path + (scenario !== "Base" ? `?s=${scenario}` : ""), { scroll: false })} className="text-xs font-medium text-series-1 hover:underline">
-                Reset drivers to data defaults
-              </button>
-            )}
-          </div>
-        </Section>
-          <div className="lg:col-span-2">
-            <Section title="Conservative, Base and Stretch side by side" subtitle="Conservative and Stretch move a few drivers from Base; the triggers below say when to switch.">
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-ink-2">Driver / output</th>
                 {SCENARIOS.map((n) => (
-                  <th key={n} scope="col" className={`px-3 py-2 text-right text-xs font-medium ${n === scenario ? "text-ink" : "text-ink-2 hidden sm:table-cell"}`}>
+                  <th key={n} scope="col" className={`px-3 py-2 text-right text-xs font-medium ${n === scenario ? "text-ink" : "text-ink-2"}`}>
                   {n}
                   {n !== "Base" && <span className="font-normal"> (Δ vs Base)</span>}
                 </th>
@@ -188,7 +129,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
                     const d = f(n) - f("Base");
                     const pctLike = fmt(1).endsWith("%");
                     return (
-                      <td key={n} className={`px-3 py-1.5 text-right ${n === scenario ? "font-semibold" : "hidden sm:table-cell"}`}>
+                      <td key={n} className={`px-3 py-1.5 text-right ${n === scenario ? "font-semibold" : ""}`}>
                         {fmt(f(n))}
                         {n !== "Base" && (
                           <span className={`ml-1.5 text-[11px] font-normal ${Math.abs(d) < 1e-9 ? "text-ink-2" : "text-ink"}`}>
@@ -203,53 +144,46 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
             </tbody>
           </table>
         </div>
-            </Section>
-          </div>
-        </div>
-      </Disclosure>
+      </Section>
 
-      <Disclosure summary={(() => {
-          const met = triggers.filter((t) => t.status === "met");
-          const near = triggers.filter((t) => t.status === "near");
-          if (met.length) return `Switch signal fired: ${met.map((t) => t.label).join(", ")}`;
-          return near.length ? `Stay on Base for now; ${near.length} switch signal${near.length === 1 ? " is" : "s are"} close` : "Stay on Base: no switch signal is close";
-        })()}>
-      <Section
-        title="When to switch scenario"
-        subtitle="Triggers agreed before the year starts, checked against today's actuals."
-      >
-        <div className="overflow-x-auto">
-        <table className="tabular w-full min-w-max text-sm">
-          <thead className="border-b border-black/10">
-            <tr>
-              <th scope="col" className="px-2 py-2 text-left text-xs font-medium text-ink-2">Move to</th>
-              <th scope="col" className="px-2 py-2 text-left text-xs font-medium text-ink-2">If</th>
-              <th scope="col" className="px-2 py-2 text-right text-xs font-medium text-ink-2">Today</th>
-              <th scope="col" className="px-2 py-2 text-right text-xs font-medium text-ink-2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {triggers.map((t) => {
-              const f = (v: number) => (t.format === "pct" ? pct(v) : ratioX(v));
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* Drivers */}
+        <Section title="Drivers" subtitle="Base values come from the data where they can (marked). Changes apply to all three scenarios.">
+          <div className="space-y-4">
+            {KNOBS.map((k) => {
+              const v = base[k.field] as number;
+              const id = `knob-${k.key}`;
               return (
-                <tr key={t.scenario + t.label} className="border-b border-black/5">
-                  <td className="px-2 py-1.5">{t.scenario}</td>
-                  <td className="px-2 py-1.5">{t.label} {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</td>
-                  <td className="px-2 py-1.5 text-right">{f(t.actual)}</td>
-                  <td className="px-2 py-1.5 text-right">
-                    <Pill tone={t.status === "met" ? (t.scenario === "Conservative" ? "bad" : "good") : t.status === "near" ? "warn" : "neutral"}>{t.status === "met" ? "Triggered" : t.status === "near" ? "Within 10%" : "Not triggered"}</Pill>
-                  </td>
-                </tr>
+                <div key={k.key}>
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor={id} className="font-medium">
+                      {k.label}
+                      {k.metric && <InfoTip metric={k.metric} />}
+                    </label>
+                    <span className="tabular">{k.fmt(v)}</span>
+                  </div>
+                  <input id={id} type="range" min={k.min} max={k.max} step={k.step} value={v} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
+                </div>
               );
             })}
-          </tbody>
-        </table>
-        </div>
-        <SourceNote>Coverage is near the Conservative trigger: watch it in the next two WBRs before committing the Base hiring plan.</SourceNote>
-      </Section>
-      </Disclosure>
+            {changed && (
+              <button type="button" onClick={() => router.replace(path + (scenario !== "Base" ? `?s=${scenario}` : ""), { scroll: false })} className="text-xs font-medium text-series-1 hover:underline">
+                Reset drivers to data defaults
+              </button>
+            )}
+          </div>
+          <div className="mt-5 border-t border-black/10 pt-3 text-xs text-ink-2">
+            <p className="font-medium text-ink">Where the defaults come from</p>
+            <ul className="mt-1 list-disc space-y-1 pl-4">
+              <li>Attainment factor {pct(defaults.attainmentFactor)}: FY26 pace of fully ramped AEs (table below).</li>
+              <li>ACV: average won new-logo deal, SMB {usd(defaults.acv.SMB)}, MM {usd(defaults.acv.MM)}, ENT {usd(defaults.acv.ENT)}.</li>
+              <li>OTE from the Reps sheet: SMB {usd(defaults.ote.SMB)}, MM {usd(defaults.ote.MM)}, ENT {usd(defaults.ote.ENT)} (San Francisco).</li>
+              <li>NRR 115%, GRR 88%, attrition 15%, quota ÷ OTE 4x: planning assumptions from the GTM notes, not data.</li>
+            </ul>
+          </div>
+        </Section>
 
-      <Disclosure summary="How the plan adds up: ARR bridge and capacity by quarter">
+        <div className="space-y-4 lg:col-span-2">
           <Section
             title={`${usd(plan.newLogoNeeded)} must come from new logos`}
             subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} NRR. Quota is over-allocated by ${ratioX(plan.overallocation, 2)} because only ${pct(inputs.attainmentFactor)} of quota is typically attained.`}
@@ -270,8 +204,68 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
               <SimpleTable head={["Quarter", "Today's AEs", "Hires", "Needed"]} rows={capData.map((d) => [d.label, usd(d.existing), usd(d.hires), usd(d.needed)])} />
             </TableView>
           </Section>
-      </Disclosure>
-      <Disclosure summary="Sensitivity: which driver moves the hiring need most">
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section
+          title={`Hire ${plan.segments.filter((x) => x.hires > 0).map((x) => `${x.hires} ${x.segment}`).join(" and ") || "no"} AE${plan.totalHires === 1 ? "" : "s"}, starting ${plan.hireBy[0]?.month ?? "–"}`}
+          subtitle={`Start date = month the AE starts; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier.`}
+        >
+          <SimpleTable
+            rightFrom={4}
+            head={["Segment", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }, "AE hires", "Ending AEs"]}
+            rows={plan.segments.map((s) => [s.segment, usd(s.quotaNeeded), usd(s.existingCapacity), s.hires, s.endHeadcount])}
+          />
+          {plan.hireBy.length > 0 && (
+            <div className="mt-4">
+              <SimpleTable rightFrom={9} head={["Segment", "Start month", "Offer by", "AEs"]} rows={plan.hireBy.map((h) => [h.segment, h.month, shortDate(h.offerBy), String(h.count)])} />
+            </div>
+          )}
+          <SourceNote>
+            SEs at 1 per {inputs.aesPerSe} MM/ENT AEs ({plan.seNeeded} needed, {inputs.currentSes} today). CSMs by book size: {SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]} logos`).join(", ")} per CSM ({plan.csmNeeded} needed, {inputs.currentCsms} today).
+          </SourceNote>
+        </Section>
+
+        <Section
+          title={(() => {
+            const met = triggers.filter((t) => t.status === "met");
+            const near = triggers.filter((t) => t.status === "near");
+            return `${met.length} trigger${met.length === 1 ? "" : "s"} fired${met.length ? ` (${met.map((t) => t.label).join(", ")})` : ""}${near.length ? `; ${near.length} within 10%: ${near.map((t) => `${t.scenario} ${t.label}`).join(", ")}` : ""}`;
+          })()}
+          subtitle="Triggers agreed before the year starts, checked against today's actuals."
+        >
+          <div className="overflow-x-auto">
+          <table className="tabular w-full min-w-max text-sm">
+            <thead className="border-b border-black/10">
+              <tr>
+                <th scope="col" className="px-2 py-2 text-left text-xs font-medium text-ink-2">Move to</th>
+                <th scope="col" className="px-2 py-2 text-left text-xs font-medium text-ink-2">If</th>
+                <th scope="col" className="px-2 py-2 text-right text-xs font-medium text-ink-2">Today</th>
+                <th scope="col" className="px-2 py-2 text-right text-xs font-medium text-ink-2">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {triggers.map((t) => {
+                const f = (v: number) => (t.format === "pct" ? pct(v) : ratioX(v));
+                return (
+                  <tr key={t.scenario + t.label} className="border-b border-black/5">
+                    <td className="px-2 py-1.5">{t.scenario}</td>
+                    <td className="px-2 py-1.5">{t.label} {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</td>
+                    <td className="px-2 py-1.5 text-right">{f(t.actual)}</td>
+                    <td className="px-2 py-1.5 text-right">
+                      <Pill tone={t.status === "met" ? (t.scenario === "Conservative" ? "bad" : "good") : t.status === "near" ? "warn" : "neutral"}>{t.status === "met" ? "Triggered" : t.status === "near" ? "Within 10%" : "Not triggered"}</Pill>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          </div>
+          <SourceNote>Coverage is near the Conservative trigger: watch it in the next two WBRs before committing the Base hiring plan.</SourceNote>
+        </Section>
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title={`${tornado[0]?.driver ?? "Target ARR"} moves the hiring need most`} subtitle="Quota capacity still to hire for, when each driver moves ±10% (others held).">
           <TornadoChart label="Sensitivity of the capacity gap to each driver" data={tornado} />
@@ -284,12 +278,10 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
         </Section>
       </div>
 
-      </Disclosure>
-      <Disclosure id="assumptions-detail" summary="Every assumption and where it comes from">
       <Section
         id="assumptions"
         title="Every assumption in this plan, and where it comes from"
-        subtitle="Data-derived defaults are computed from the CRM data; judgment calls are kept in one place so Finance can review them together."
+        subtitle="Data-derived defaults are computed from the workbook; judgment calls live in one file (src/lib/assumptions.ts) so Finance can review them in one place."
       >
         <SimpleTable
           rightFrom={9}
@@ -308,7 +300,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
                   ? num(v)
                   : Array.isArray(v)
                     ? v.map((x: number) => `${Math.round(x * 100)}%`).join("/")
-                    : Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()} ${typeof x === "object" ? fmt(x) : typeof x === "number" ? (Math.abs(x) < 1 && key !== "logosPerCsm" ? `${x > 0 ? "+" : ""}${Math.round(x * 100)}${key === "scenarios" ? " pts" : "%"}` : String(x)) : String(x)}`).join(" · ");
+                    : Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k} ${typeof x === "object" ? fmt(x) : typeof x === "number" ? (Math.abs(x) < 1 && key !== "logosPerCsm" ? `${x > 0 ? "+" : ""}${Math.round(x * 100)}${key === "scenarios" ? " pts" : "%"}` : String(x)) : String(x)}`).join(" · ");
               // When a driver on this page overrides the default, show both.
               const live = (inputs as unknown as Record<string, unknown>)[key];
               const changed = live !== undefined && JSON.stringify(live) !== JSON.stringify(a.value);
@@ -324,7 +316,6 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
           ]}
         />
       </Section>
-      </Disclosure>
     </div>
   );
 }
