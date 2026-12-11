@@ -122,3 +122,26 @@ export function dataQualitySummary(ds: Dataset) {
     dealsWithIssues: scored.filter(({ q }) => q.ok < q.required.length).map(({ o }) => o.oppId),
   };
 }
+
+// ---------- deal hygiene (non-MEDDPICC) ----------
+const SNAPSHOT_DATE = "2026-11-13";
+export const isPastDue = (o: Opportunity) => !o.isClosed && o.closeDate < SNAPSHOT_DATE;
+export const isJunkAmount = (o: Opportunity) =>
+  o.isSqo && !o.isClosed && !o.stage.startsWith("1") && (o.amountSource.startsWith("Default") || o.amount < 1000);
+
+/** Past-due close dates and junk amounts on open deals, by owner. */
+export function hygiene(ds: Dataset) {
+  const open = ds.opportunities.filter((o) => !o.isClosed);
+  const owners = [...new Set(open.map((o) => o.ownerId))].sort();
+  const byRep = owners.map((id) => {
+    const mine = open.filter((o) => o.ownerId === id);
+    const pd = mine.filter(isPastDue);
+    const ja = mine.filter(isJunkAmount);
+    return { ownerId: id, ownerName: mine[0].ownerName, open: mine.length, pastDue: pd.length, pastDueAmount: pd.reduce((a, o) => a + o.amount, 0), junkAmount: ja.length, junkAmountValue: ja.reduce((a, o) => a + o.amount, 0) };
+  });
+  return {
+    byRep,
+    pastDue: open.filter(isPastDue).length,
+    junkAmount: open.filter(isJunkAmount).length,
+  };
+}

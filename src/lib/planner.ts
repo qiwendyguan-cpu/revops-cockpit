@@ -3,6 +3,7 @@
  * Top-down: target ARR → how much comes from existing customers (NDR) → new-logo ARR needed → quota to allocate.
  * Bottom-up: existing AEs (with ramp and attrition) + new hires → quota-bearing capacity by month.
  */
+import { ASSUMPTIONS } from "./assumptions";
 export type Seg = "SMB" | "MM" | "ENT";
 export const SEGS: Seg[] = ["SMB", "MM", "ENT"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -34,7 +35,7 @@ export interface ExistingAe {
 }
 
 /** Share of full quota by month of tenure (0 = first month). Matches the dataset's ramp. */
-export const RAMP: Record<Seg, number[]> = { SMB: [0, 0, 0.5], MM: [0, 0, 0.5], ENT: [0, 0, 0, 0.5] };
+export const RAMP: Record<Seg, number[]> = ASSUMPTIONS.ramp.value as Record<Seg, number[]>;
 const ramp = (seg: Seg, tenure: number) => (tenure < 0 ? 0 : tenure < RAMP[seg].length ? RAMP[seg][tenure] : 1);
 
 export interface SegmentPlan {
@@ -150,7 +151,7 @@ export function runPlan(i: PlannerInputs, existing: ExistingAe[], existingCustom
       .filter((x) => x.count > 0)
       .map(({ count, m }) => {
         const start = `2027-${String(m + 1).padStart(2, "0")}-01`;
-        const offer = new Date(Date.parse(start) - 45 * 86_400_000).toISOString().slice(0, 10);
+        const offer = new Date(Date.parse(start) - ASSUMPTIONS.offerLeadDays.value * 86_400_000).toISOString().slice(0, 10);
         return { segment: s.segment, month: `${MONTHS[m]} 2027`, startDate: start, offerBy: offer, count };
       }),
   );
@@ -181,10 +182,12 @@ export const SCENARIOS: ScenarioName[] = ["Conservative", "Base", "Stretch"];
 /** Scenario = base inputs with a few drivers moved. Layered like the mentor's plan: each adds on the one before. */
 export function scenarioInputs(base: PlannerInputs, name: ScenarioName): PlannerInputs {
   if (name === "Conservative") {
-    return { ...base, targetArr: base.targetArr * 0.9, nrr: base.nrr - 0.04, attainmentFactor: base.attainmentFactor - 0.05, attritionAnnual: base.attritionAnnual + 0.05 };
+    const d = ASSUMPTIONS.scenarios.value.Conservative;
+    return { ...base, targetArr: base.targetArr * (1 + d.targetArr), nrr: base.nrr + d.nrr, attainmentFactor: base.attainmentFactor + d.attainmentFactor, attritionAnnual: base.attritionAnnual + d.attritionAnnual };
   }
   if (name === "Stretch") {
-    return { ...base, targetArr: base.targetArr * 1.1, nrr: base.nrr + 0.03, attainmentFactor: base.attainmentFactor + 0.03 };
+    const d = ASSUMPTIONS.scenarios.value.Stretch;
+    return { ...base, targetArr: base.targetArr * (1 + d.targetArr), nrr: base.nrr + d.nrr, attainmentFactor: base.attainmentFactor + d.attainmentFactor, attritionAnnual: base.attritionAnnual + d.attritionAnnual };
   }
   return base;
 }
@@ -215,12 +218,12 @@ export function evaluateTriggers(a: TriggerActuals): Trigger[] {
     return { scenario, label, actual, threshold, direction, format, status: met ? "met" : near ? "near" : "not met" };
   };
   return [
-    t("Conservative", "ENT SQO win rate", a.entWinRate, 0.22, "below", "pct"),
-    t("Conservative", "Q4 coverage of remaining gap", a.q4Coverage, 2.5, "below", "x"),
-    t("Conservative", "FY26 attainment pace (ramped AEs)", a.ytdAttainmentPace, 0.65, "below", "pct"),
-    t("Stretch", "Q4 projected attainment", a.q4ProjectedAttainment, 1.0, "above", "pct"),
-    t("Stretch", "Q4 coverage of remaining gap", a.q4Coverage, 3.5, "above", "x"),
-    t("Stretch", "Partner share of new-logo opps", a.partnerShare, 0.2, "above", "pct"),
+    t("Conservative", "ENT SQO win rate", a.entWinRate, ASSUMPTIONS.triggers.value.entWinRateBelow, "below", "pct"),
+    t("Conservative", "Q4 coverage of remaining gap", a.q4Coverage, ASSUMPTIONS.triggers.value.coverageBelow, "below", "x"),
+    t("Conservative", "FY26 attainment pace (ramped AEs)", a.ytdAttainmentPace, ASSUMPTIONS.triggers.value.attainmentPaceBelow, "below", "pct"),
+    t("Stretch", "Q4 projected attainment", a.q4ProjectedAttainment, ASSUMPTIONS.triggers.value.projectedAttainmentAbove, "above", "pct"),
+    t("Stretch", "Q4 coverage of remaining gap", a.q4Coverage, ASSUMPTIONS.triggers.value.coverageAbove, "above", "x"),
+    t("Stretch", "Partner share of new-logo opps", a.partnerShare, ASSUMPTIONS.triggers.value.partnerShareAbove, "above", "pct"),
   ];
 }
 

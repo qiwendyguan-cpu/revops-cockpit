@@ -160,30 +160,38 @@ export function TableView({ summary = "View as table", children }: { summary?: s
   );
 }
 
-export function SimpleTable({ head, rows, rightFrom = 1 }: { head: string[]; rows: (string | number | ReactNode)[][]; rightFrom?: number }) {
+export type Head = string | { label: string; metric: MetricKey };
+
+export function SimpleTable({ head, rows, rightFrom = 1 }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number }) {
   return (
-    <table className="tabular w-full min-w-max text-sm">
-      <thead className="border-b border-black/10">
-        <tr>
-          {head.map((h, k) => (
-            <th key={h} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= rightFrom ? "text-right" : "text-left"}`}>
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={i} className="border-b border-black/5 last:border-0">
-            {r.map((c, k) => (
-              <td key={k} className={`px-3 py-1.5 ${k >= rightFrom ? "text-right" : "text-left"}`}>
-                {c}
-              </td>
-            ))}
+    <div className="overflow-x-auto">
+      <table className="tabular w-full min-w-max text-sm">
+        <thead className="border-b border-black/10">
+          <tr>
+            {head.map((h, k) => {
+              const label = typeof h === "string" ? h : h.label;
+              return (
+                <th key={`${label}-${k}`} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= rightFrom ? "text-right" : "text-left"}`}>
+                  {label}
+                  {typeof h !== "string" && <InfoTip metric={h.metric} />}
+                </th>
+              );
+            })}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-b border-black/5 last:border-0">
+              {r.map((c, k) => (
+                <td key={k} className={`px-3 py-1.5 ${k >= rightFrom ? "text-right" : "text-left"}`}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -136,6 +136,47 @@ export function drawSchedule(c: CompInputs, certified: boolean, sqos: number, sq
   };
 }
 
+export interface DrawMonth {
+  month: number;
+  draw: number;
+  earned: number;
+  paidRecoverable: number;
+  balance: number; // unrecovered draw carried forward (recoverable plan)
+  paidNonRecoverable: number;
+}
+
+/**
+ * Months 1–6 for a new AE with a draw in months 1–3. Earned commission follows the ramp (bookings as a share of
+ * monthly quota). Recoverable: the AE gets max(draw, earned) while the draw runs; any draw above earned commission
+ * is a balance paid back out of later commission. Non-recoverable: the AE keeps the difference.
+ */
+export function recoverableDraw(c: CompInputs, rampShare = [0, 0, 0.25, 0.5, 0.75, 1], drawMonths = 3) {
+  const { quota, baseRate } = planBasics(c);
+  const monthlyVar = (c.ote * (1 - c.baseShare)) / 12;
+  let balance = 0;
+  const rows: DrawMonth[] = rampShare.map((share, k) => {
+    const earned = (quota / 12) * share * baseRate;
+    const draw = k < drawMonths ? monthlyVar : 0;
+    let paidRecoverable: number;
+    if (k < drawMonths) {
+      paidRecoverable = Math.max(draw, earned);
+      balance += Math.max(0, draw - earned);
+    } else {
+      const recover = Math.min(balance, earned);
+      balance -= recover;
+      paidRecoverable = earned - recover;
+    }
+    const paidNonRecoverable = k < drawMonths ? Math.max(draw, earned) : earned;
+    return { month: k + 1, draw, earned, paidRecoverable, balance, paidNonRecoverable };
+  });
+  return {
+    rows,
+    totalRecoverable: rows.reduce((a, r) => a + r.paidRecoverable, 0),
+    totalNonRecoverable: rows.reduce((a, r) => a + r.paidNonRecoverable, 0),
+    unrecovered: balance,
+  };
+}
+
 export interface Guardrail {
   label: string;
   ok: boolean;

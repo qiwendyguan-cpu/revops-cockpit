@@ -80,10 +80,10 @@ export interface SlippedDeal {
   leftQuarter: boolean;
 }
 
-/** Open SQOs whose close date moved later in the past 7 days. leftQuarter = moved out of Q4. */
+/** New-logo open SQOs whose close date moved later in the past 7 days. leftQuarter = moved out of Q4. */
 export function slippedDeals(ds: Dataset): SlippedDeal[] {
   return ds.opportunities
-    .filter((o) => o.isSqo && !o.isClosed && o.prev && o.prev.closeDate < o.closeDate)
+    .filter((o) => o.type === "New Logo" && o.isSqo && !o.isClosed && o.prev && viewPrev(o)?.isOpenSqo && o.prev.closeDate < o.closeDate)
     .map((o) => ({
       opp: o,
       fromDate: o.prev!.closeDate,
@@ -176,6 +176,64 @@ export function winRateForecast(ds: Dataset, segment?: Segment): number {
   );
   const won = sum(opps.filter((o) => o.isWon).map((o) => o.amount));
   return won + sum(opps.filter((o) => o.isSqo && !o.isClosed).map((o) => o.amount * wr[o.segment]));
+}
+
+/** Win-rate forecast as it stood last week (deal values one week earlier, same win rates). */
+export function winRateForecastPrev(ds: Dataset, segment?: Segment): number {
+  const wr = segmentWinRates(ds);
+  let total = 0;
+  for (const o of ds.opportunities) {
+    if (segment && o.segment !== segment) continue;
+    const v = viewPrev(o);
+    if (!v || quarterOf(v.closeDate) !== CURRENT_QUARTER) continue;
+    if (v.isWon) total += v.amount;
+    else if (v.isOpenSqo) total += v.amount * wr[o.segment];
+  }
+  return total;
+}
+
+export const CATEGORY_ORDER = ["Commit", "Best Case", "Pipeline", "Omitted", "Won", "Lost", "Left Q4"] as const;
+export type CategoryState = (typeof CATEGORY_ORDER)[number];
+
+/** Q4 new-logo deals by forecast category last week (rows) → today (columns), with deal ids per cell. */
+export function categoryMigration(ds: Dataset) {
+  const state = (v: DealView | null): CategoryState | null => {
+    if (!v) return null;
+    if (v.isWon) return quarterOf(v.closeDate) === CURRENT_QUARTER ? "Won" : null;
+    if (v.stage === "Closed Lost") return quarterOf(v.closeDate) === CURRENT_QUARTER ? "Lost" : null;
+    if (!v.isOpenSqo) return null;
+    if (quarterOf(v.closeDate) !== CURRENT_QUARTER) return "Left Q4";
+    return (CATEGORY_ORDER as readonly string[]).includes(v.forecastCategory) ? (v.forecastCategory as CategoryState) : "Pipeline";
+  };
+  const cells = new Map<string, { ids: string[]; amount: number }>();
+  for (const o of ds.opportunities) {
+    if (o.type !== "New Logo" || !o.prev) continue;
+    const before = state(viewPrev(o));
+    if (!before || before === "Won" || before === "Lost" || before === "Left Q4") continue;
+    let after = state(viewNow(o));
+    if (!after) after = o.isClosed ? (o.isWon ? "Won" : "Lost") : "Left Q4";
+    const key = `${before}→${after}`;
+    const c = cells.get(key) ?? { ids: [], amount: 0 };
+    c.ids.push(o.oppId);
+    c.amount += o.prev.amount;
+    cells.set(key, c);
+  }
+  return { rows: ["Commit", "Best Case", "Pipeline", "Omitted"] as CategoryState[], cols: [...CATEGORY_ORDER], cells };
+}
+
+/**
+ * Is quota still reachable? Compares the weekly bookings needed for the rest of the quarter with the best
+ * 6-week closing pace the team has ever had (Q1–Q3, last 6 weeks of each quarter).
+ */
+export function reachability(ds: Dataset, quota: number, won: number, weeksLeft: number) {
+  const wonDeals = ds.opportunities.filter((o) => o.type === "New Logo" && o.isWon);
+  const bestLate = Math.max(
+    ...[["2026-02-18", "2026-03-31"], ["2026-05-20", "2026-06-30"], ["2026-08-19", "2026-09-30"]].map(
+      ([a, b]) => sum(wonDeals.filter((o) => o.closeDate >= a && o.closeDate <= b).map((o) => o.amount)) / 6,
+    ),
+  );
+  const needed = Math.max(0, quota - won) / Math.max(1, weeksLeft);
+  return { neededPerWeek: needed, bestPacePerWeek: bestLate, reachable: needed <= bestLate };
 }
 
 /** A forecast with a low–high band from a method's historical error range. */

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BackLink } from "@/components/BackLink";
 import { PageHeader, Pill, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
@@ -31,6 +32,8 @@ const LABELS: Partial<Record<keyof DealFilters, string>> = {
   slipped: "Slipped out of Q4",
   flag: "Flag",
   dq: "Data quality",
+  hygiene: "Hygiene",
+  forecast: "Forecast roll-up",
   ids: "Deals",
 };
 
@@ -50,7 +53,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
-        <Link href="/" className="hover:underline">WBR</Link> / <Link href="/pipeline" className="hover:underline">Pipeline</Link> / <span className="text-ink">Deals</span>
+        <BackLink fallback="/pipeline" /> · <Link href="/" className="hover:underline">WBR</Link> / <Link href="/pipeline" className="hover:underline">Pipeline</Link> / <span className="text-ink">Deals</span>
       </nav>
       <PageHeader title={f.title ?? "Deal inspection"} lead="Every number in the app drills here. Filters live in the URL, so a view can be shared as a link." />
 
@@ -82,7 +85,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         </div>
         <p className="tabular mt-4 text-sm">
           <span className="text-2xl font-semibold">{usd(total)}</span> <span className="text-ink-2">across {deals.length} deals</span>
-          <span className="ml-2 text-xs text-ink-2">(same deals last week: {usd(prevTotal)})</span>
+          <span className="ml-2 text-xs text-ink-2">
+            (these same deals were worth {usd(prevTotal)} on Nov 6; a tile&apos;s &quot;vs last week&quot; compares different deal sets, e.g. deals that have since closed)
+          </span>
         </p>
       </div>
 
@@ -98,12 +103,12 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 <Th>Owner</Th>
                 <Th>Seg.</Th>
                 <Th>Source</Th>
-                <Th>Stage</Th>
-                <Th right>Amount</Th>
-                <Th right>Last week</Th>
-                <Th right>Close date</Th>
-                <Th>Category</Th>
-                <Th>Flags</Th>
+                <Th metric="stage">Stage</Th>
+                <Th right metric="amount">Amount</Th>
+                <Th right metric="priorWeek">Amount Nov 6</Th>
+                <Th right metric="closeDate">Close date</Th>
+                <Th metric="forecastCategory">Category</Th>
+                <Th metric="dealFlags">Flags</Th>
               </tr>
             </thead>
             <tbody>
@@ -122,13 +127,14 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="px-3 py-1.5">{o.source}</td>
                     <td className="px-3 py-1.5">
                       {o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage}
-                      {o.prev && o.prev.stage !== o.stage && <div className="text-[11px] text-ink-2">was {o.prev.stage}</div>}
+                      {o.prev && o.prev.stage !== o.stage && <div className="text-[11px] text-ink-2">was {o.prev.stage} (changed Nov 6–13)</div>}
+                      {!o.prev && <div className="text-[11px] text-ink-2">created {shortDate(o.createdDate)}</div>}
                     </td>
                     <td className="px-3 py-1.5 text-right">{usd(o.amount, { exact: true })}</td>
                     <td className={`px-3 py-1.5 text-right ${amtChanged ? "font-medium" : "text-ink-2"}`}>{o.prev ? usd(o.prev.amount, { exact: true }) : "new"}</td>
                     <td className="px-3 py-1.5 text-right">
                       {shortDate(o.closeDate)}
-                      {dateChanged && <div className="text-[11px] text-[#a32020]">was {shortDate(o.prev!.closeDate)}</div>}
+                      {dateChanged && <div className="text-[11px] text-[#a32020]">was {shortDate(o.prev!.closeDate)} (moved Nov 6–13)</div>}
                     </td>
                     <td className="px-3 py-1.5">{o.forecastCategory}</td>
                     <td className="px-3 py-1.5">

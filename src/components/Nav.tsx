@@ -50,7 +50,7 @@ export function Nav() {
         </div>
       </nav>
       <nav aria-label="Modules" className="sticky top-0 z-20 overflow-x-auto border-b border-black/10 bg-white lg:hidden">
-        <ul className="flex gap-1 px-3 py-2">
+        <ul className="flex gap-1 overflow-x-auto px-3 py-2">
           {NAV.map((n) => (
             <li key={n.href}>
               <Link

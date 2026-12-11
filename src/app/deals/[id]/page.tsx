@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/BackLink";
 import { InfoTip, Pill, Section, SimpleTable } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { dealQuality } from "@/lib/dataQuality";
@@ -38,7 +39,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
-        <Link href="/" className="hover:underline">WBR</Link> / <Link href="/deals" className="hover:underline">Deals</Link> /{" "}
+        <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back to list" /> · <Link href="/" className="hover:underline">WBR</Link> / <Link href="/deals" className="hover:underline">Deals</Link> /{" "}
         <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hover:underline">{o.ownerName}</Link> / <span className="text-ink">{o.oppId}</span>
       </nav>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -68,10 +69,10 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Last week vs today" subtitle={`Values on Nov 6 and ${shortDate(SNAPSHOT)}`}>
+        <Section title="Last week vs today" subtitle={`Values on Nov 6 and ${shortDate(SNAPSHOT)}. Bold = changed during that week.`}>
           <SimpleTable
             rightFrom={1}
-            head={["Field", "Last week", "Today"]}
+            head={["Field", "Nov 6, 2026", shortDate(SNAPSHOT)]}
             rows={
               o.prev
                 ? [

@@ -165,6 +165,101 @@ export const METRICS = {
     definition: "Total commissions paid ÷ new ARR booked. Shows what each dollar of bookings costs in variable comp.",
     source: "comp.ts",
   },
+  priorWeek: {
+    label: "Last week",
+    definition: "The same measure computed on every deal's values as of Nov 6, 2026 (one week before the snapshot). Deals created this week count as zero.",
+    source: "Opportunities prev_* columns · metrics.ts viewPrev()",
+  },
+  neededPerWeek: {
+    label: "Pipeline needed / week",
+    definition: "Pipeline short of 3x coverage ÷ weeks left until week 9. After week 9, newly created pipeline rarely closes in-quarter.",
+    source: "history.ts creationPace()",
+  },
+  createdPerWeek: {
+    label: "Created / week",
+    definition: "New-logo SQO pipeline closing this quarter that became an SQO in the last 4 weeks, ÷ 4.",
+    source: "history.ts creationPace()",
+  },
+  leads: {
+    label: "Leads",
+    definition: "Leads created in the window (Nov 2025 – Nov 2026), by original source.",
+    source: "Leads sheet · metrics.ts funnelBySource()",
+  },
+  shareOfOpps: {
+    label: "Share of opps",
+    definition: "This source's new-logo opportunities ÷ all new-logo opportunities in the window.",
+    source: "metrics.ts funnelBySource()",
+  },
+  zScore: {
+    label: "Outlier (z)",
+    definition: "How many standard deviations a rep's rate sits from the AE average. |z| ≥ 1.5 is flagged. Rates on fewer than 15 deals are marked small-sample.",
+    source: "pipeline page · repOutliers()",
+  },
+  amount: {
+    label: "Amount",
+    definition: "Deal value in ARR (annual contract value). Until discovery it carries the segment default; after that, the rep's estimate; at close, the signed amount.",
+    source: "Opportunities.amount",
+  },
+  stage: {
+    label: "Stage",
+    definition: "Sales stage: 0 SQL, 1 Qualified, 2 Demo, 3 Validation/POC, 4 Proposal/Negotiation, then Closed Won or Closed Lost. Stages 1–4 are SQOs (open pipeline).",
+    source: "Opportunities.stage",
+  },
+  closeDate: {
+    label: "Close date",
+    definition: "The rep's expected (or actual) signing date. A later date than last week means the deal slipped.",
+    source: "Opportunities.close_date",
+  },
+  forecastCategory: {
+    label: "Forecast category",
+    definition: "The rep's call: Commit (will close this quarter), Best Case (could close), Pipeline (early), Omitted (not in forecast), Closed.",
+    source: "Opportunities.forecast_category",
+  },
+  dealFlags: {
+    label: "Flags",
+    definition: "Rule-based warnings on a deal: stale in stage (older than 75% of deals at that stage), pushed 2+ times, slipped this week, default amount after discovery, missing or placeholder MEDDPICC fields. Hover a flag for its reason.",
+    source: "risks.ts dealFlags()",
+  },
+  categoryMigration: {
+    label: "Forecast-category migration",
+    definition: "Q4 new-logo deals by their forecast category last week (rows) and today (columns), valued at last week's amount. Healthy weeks move down-and-right into Won; Commit → Lost or Left Q4 is the warning sign.",
+    source: "history.ts categoryMigration()",
+  },
+  managerCall: {
+    label: "Manager call",
+    definition: "The number each segment manager commits to Finance for the quarter, entered on this page. Compared with the model forecast to show where judgment and data disagree.",
+    source: "Entered by the manager (saved in this browser)",
+  },
+  draw: {
+    label: "Draw",
+    definition: "Commission advanced to a new AE before they can earn it. Recoverable draws are paid back from later commission; non-recoverable draws are kept.",
+    source: "comp.ts drawSchedule(), recoverableDraw()",
+  },
+  assumption: {
+    label: "Planning assumption",
+    definition: "A judgment input to the plan (not measured from data). All live in src/lib/assumptions.ts with their source.",
+    source: "assumptions.ts",
+  },
+  bookings: {
+    label: "Bookings",
+    definition: "Closed-won new-logo ARR credited to the AE in the period.",
+    source: "Opportunities (Closed Won, New Logo)",
+  },
+  commission: {
+    label: "Commission",
+    definition: "Variable pay earned: bookings up to quota × base rate, plus bookings above quota × accelerated rate, plus kickers.",
+    source: "comp.ts payoutAt()",
+  },
+  pastDue: {
+    label: "Past-due close date",
+    definition: "An open deal whose close date is before the as-of date. The forecast treats it as closing in a period that has already ended.",
+    source: "dataQuality.ts hygiene()",
+  },
+  junkAmount: {
+    label: "Junk amount",
+    definition: "An open SQO at stage 2 or later that still carries the segment default amount, or an amount under $1,000.",
+    source: "dataQuality.ts hygiene()",
+  },
 } satisfies Record<string, MetricDef>;
 
 export type MetricKey = keyof typeof METRICS;

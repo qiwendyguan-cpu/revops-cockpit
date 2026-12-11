@@ -16,6 +16,7 @@ import {
   type TriggerActuals,
 } from "@/lib/planner";
 import { CapacityChart, TornadoChart, WaterfallChart } from "./charts";
+import { ASSUMPTIONS } from "@/lib/assumptions";
 import { InfoTip, Pill, Section, SimpleTable, SourceNote, TableView } from "./ui";
 
 interface Pace {
@@ -100,30 +101,44 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
               <tr>
                 <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-ink-2">Driver / output</th>
                 {SCENARIOS.map((n) => (
-                  <th key={n} scope="col" className={`px-3 py-2 text-right text-xs font-medium ${n === scenario ? "text-ink" : "text-ink-2"}`}>{n}</th>
+                  <th key={n} scope="col" className={`px-3 py-2 text-right text-xs font-medium ${n === scenario ? "text-ink" : "text-ink-2"}`}>
+                  {n}
+                  {n !== "Base" && <span className="font-normal"> (Δ vs Base)</span>}
+                </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {(
                 [
-                  ["Target ARR", (n: ScenarioName) => usd(scenarioInputs(base, n).targetArr)],
-                  ["Net dollar retention", (n: ScenarioName) => pct(scenarioInputs(base, n).nrr)],
-                  ["Attainment factor", (n: ScenarioName) => pct(scenarioInputs(base, n).attainmentFactor)],
-                  ["AE attrition", (n: ScenarioName) => pct(scenarioInputs(base, n).attritionAnnual)],
-                  ["New-logo ARR needed", (n: ScenarioName) => usd(plans[n].newLogoNeeded)],
-                  ["Quota to allocate", (n: ScenarioName) => usd(plans[n].quotaToAllocate)],
-                  ["AE hires", (n: ScenarioName) => String(plans[n].totalHires)],
-                  ["SE hires", (n: ScenarioName) => String(plans[n].seHires)],
-                  ["CSM hires", (n: ScenarioName) => String(plans[n].csmHires)],
-                  ["New AE OTE added", (n: ScenarioName) => usd(plans[n].hireCostOte)],
-                ] as [string, (n: ScenarioName) => string][]
-              ).map(([label, f], k) => (
+                  ["Target ARR", (n: ScenarioName) => scenarioInputs(base, n).targetArr, (v: number) => usd(v)],
+                  ["Net dollar retention", (n: ScenarioName) => scenarioInputs(base, n).nrr, (v: number) => pct(v)],
+                  ["Attainment factor", (n: ScenarioName) => scenarioInputs(base, n).attainmentFactor, (v: number) => pct(v)],
+                  ["AE attrition", (n: ScenarioName) => scenarioInputs(base, n).attritionAnnual, (v: number) => pct(v)],
+                  ["New-logo ARR needed", (n: ScenarioName) => plans[n].newLogoNeeded, (v: number) => usd(v)],
+                  ["Quota to allocate", (n: ScenarioName) => plans[n].quotaToAllocate, (v: number) => usd(v)],
+                  ["AE hires", (n: ScenarioName) => plans[n].totalHires, (v: number) => String(v)],
+                  ["SE hires", (n: ScenarioName) => plans[n].seHires, (v: number) => String(v)],
+                  ["CSM hires", (n: ScenarioName) => plans[n].csmHires, (v: number) => String(v)],
+                  ["New AE OTE added", (n: ScenarioName) => plans[n].hireCostOte, (v: number) => usd(v)],
+                ] as [string, (n: ScenarioName) => number, (v: number) => string][]
+              ).map(([label, f, fmt], k) => (
                 <tr key={label} className={`border-b border-black/5 ${k === 4 ? "border-t border-black/15" : ""}`}>
                   <td className="px-3 py-1.5">{label}</td>
-                  {SCENARIOS.map((n) => (
-                    <td key={n} className={`px-3 py-1.5 text-right ${n === scenario ? "font-semibold" : ""}`}>{f(n)}</td>
-                  ))}
+                  {SCENARIOS.map((n) => {
+                    const d = f(n) - f("Base");
+                    const pctLike = fmt(1).endsWith("%");
+                    return (
+                      <td key={n} className={`px-3 py-1.5 text-right ${n === scenario ? "font-semibold" : ""}`}>
+                        {fmt(f(n))}
+                        {n !== "Base" && (
+                          <span className={`ml-1.5 text-[11px] font-normal ${Math.abs(d) < 1e-9 ? "text-ink-2" : "text-ink"}`}>
+                            {Math.abs(d) < 1e-9 ? "(= base)" : `(${d > 0 ? "+" : "−"}${pctLike ? `${(Math.abs(d) * 100).toFixed(0)} pts` : fmt(Math.abs(d))})`}
+                          </span>
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
@@ -193,10 +208,13 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Hiring plan by segment" subtitle="Start date = month the AE starts; offers go out 45 days earlier.">
+        <Section
+          title={`Hire ${plan.segments.filter((x) => x.hires > 0).map((x) => `${x.hires} ${x.segment}`).join(" and ") || "no"} AE${plan.totalHires === 1 ? "" : "s"}, starting ${plan.hireBy[0]?.month ?? "–"}`}
+          subtitle={`Start date = month the AE starts; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier.`}
+        >
           <SimpleTable
             rightFrom={4}
-            head={["Segment", "Quota needed", "Today's AEs cover", "AE hires", "Ending AEs"]}
+            head={["Segment", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }, "AE hires", "Ending AEs"]}
             rows={plan.segments.map((s) => [s.segment, usd(s.quotaNeeded), usd(s.existingCapacity), s.hires, s.endHeadcount])}
           />
           {plan.hireBy.length > 0 && (
@@ -209,7 +227,10 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
           </SourceNote>
         </Section>
 
-        <Section title="When to switch scenarios" subtitle="Triggers agreed before the year starts, checked against today's actuals.">
+        <Section
+          title={`${triggers.filter((t) => t.status === "met").length} trigger${triggers.filter((t) => t.status === "met").length === 1 ? "" : "s"} fired; coverage is within 10% of the Conservative trigger`}
+          subtitle="Triggers agreed before the year starts, checked against today's actuals."
+        >
           <table className="tabular w-full text-sm">
             <thead className="border-b border-black/10">
               <tr>
@@ -240,16 +261,48 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Which assumption matters most" subtitle="Quota capacity still to hire for, when each driver moves ±10% (others held).">
+        <Section title={`${tornado[0]?.driver ?? "Target ARR"} moves the hiring need most`} subtitle="Quota capacity still to hire for, when each driver moves ±10% (others held).">
           <TornadoChart label="Sensitivity of the capacity gap to each driver" data={tornado} />
           <TableView>
             <SimpleTable head={["Driver", "−10%", "+10%"]} rows={tornado.map((t) => [t.driver, usd(t.low), usd(t.high)])} />
           </TableView>
         </Section>
         <Section title={`Attainment factor ${pct(pace.pace)}: FY26 pace of ramped AEs`} subtitle={`Won new-logo ARR ÷ quota pro-rated for ${pct(pace.elapsed)} of the year elapsed.`}>
-          <SimpleTable rightFrom={2} head={["AE", "Segment", "Won", "Pro-rated quota", "Pace"]} rows={pace.rows.map((r) => [r.repName, r.segment, usd(r.won), usd(r.quota), pct(r.pace)])} />
+          <SimpleTable rightFrom={2} head={["AE", "Segment", { label: "Won", metric: "won" }, { label: "Pro-rated quota", metric: "quota" }, { label: "Pace", metric: "attainmentFactor" }]} rows={pace.rows.map((r) => [r.repName, r.segment, usd(r.won), usd(r.quota), pct(r.pace)])} />
         </Section>
       </div>
+
+      <Section
+        id="assumptions"
+        title="Every assumption in this plan, and where it comes from"
+        subtitle="Data-derived defaults are computed from the workbook; judgment calls live in one file (src/lib/assumptions.ts) so Finance can review them in one place."
+      >
+        <SimpleTable
+          rightFrom={9}
+          head={["Assumption", "Value", { label: "Source", metric: "assumption" }]}
+          rows={[
+            ["Starting ARR", usd(defaults.startArr), "Data: sum of current customer ARR (Accounts sheet)"],
+            ["Attainment factor", pct(defaults.attainmentFactor), "Data: FY26 pace of ramped AEs (table above)"],
+            ["ACV by segment", SEGS.map((x) => `${x} ${usd(defaults.acv[x])}`).join(" · "), "Data: average won new-logo deal"],
+            ["OTE by segment", SEGS.map((x) => `${x} ${usd(defaults.ote[x])}`).join(" · "), "Data: Reps sheet (San Francisco comp)"],
+            ["Existing AEs and tenure", `${existing.length} AEs`, "Data: Reps sheet hire dates"],
+            ["CSMs today", String(defaults.currentCsms), "Derived: today's book at the customers-per-CSM ratios"],
+            ...Object.values(ASSUMPTIONS).map((a) => [
+              a.label,
+              typeof a.value === "number"
+                ? a.value >= 1000
+                  ? usd(a.value)
+                  : a.value < 2 && a.label !== "Quota ÷ OTE"
+                    ? pct(a.value)
+                    : String(a.value)
+                : Array.isArray(a.value)
+                  ? a.value.join(", ")
+                  : Object.entries(a.value).map(([k, v]) => `${k}: ${typeof v === "object" ? (Array.isArray(v) ? v.map((x: number) => `${x * 100}%`).join("/") : Object.entries(v as Record<string, number>).map(([kk, vv]) => `${kk} ${vv}`).join(", ")) : v}`).join(" · "),
+              a.source,
+            ]),
+          ]}
+        />
+      </Section>
     </div>
   );
 }

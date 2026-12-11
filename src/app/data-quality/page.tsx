@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { dataQualitySummary, isJunk, REQUIRED_BY_STAGE } from "@/lib/dataQuality";
+import { DqReview } from "@/components/DqReview";
+import { dataQualitySummary, hygiene, isJunk, REQUIRED_BY_STAGE } from "@/lib/dataQuality";
 import { MEDDPICC_FIELDS } from "@/lib/dataset";
 import { pct, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "Data quality & AI" };
 
 export default async function DataQualityPage() {
   const ds = await getDataset();
+  const hy = hygiene(ds);
   const dq = dataQualitySummary(ds);
   const reps = [...dq.byRep].sort((a, b) => b.junkShare - a.junkShare);
   const worst = reps.filter((r) => r.junkShare > 0.25);
@@ -35,6 +37,36 @@ export default async function DataQualityPage() {
         <KpiTile metric="junkValue" value={usd(atRisk)} sub={<span>open stage 3–4 pipeline, {worst.length} reps</span>} href={dealsHref({ dq: "issues", status: "open", title: "Open deals with MEDDPICC gaps" })} hrefLabel="See deals with gaps" />
         <KpiTile metric="completeness" label="Deals with gaps" value={String(dq.dealsWithIssues.length)} sub={<span>missing or placeholder required fields</span>} href={dealsHref({ dq: "issues", title: "All deals with MEDDPICC gaps" })} />
       </div>
+
+      <Section
+        id="hygiene"
+        title={`${hy.pastDue} open deals have a close date in the past; ${hy.junkAmount} late-stage deals still carry a default amount`}
+        subtitle="Two hygiene rules outside MEDDPICC that distort the forecast directly. Click a count for the deals."
+      >
+        <SimpleTable
+          head={["AE", "Open deals", { label: "Past-due close date", metric: "pastDue" }, "Value", { label: "Junk amount", metric: "junkAmount" }, "Value"]}
+          rows={hy.byRep
+            .filter((r) => r.pastDue + r.junkAmount > 0)
+            .sort((a, b) => b.pastDue + b.junkAmount - (a.pastDue + a.junkAmount))
+            .map((r) => [
+              r.ownerName,
+              r.open,
+              r.pastDue ? <Link key="p" className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, hygiene: "pastdue", title: `${r.ownerName}: open deals with a past close date` })}>{r.pastDue}</Link> : "–",
+              r.pastDue ? usd(r.pastDueAmount) : "–",
+              r.junkAmount ? <Link key="j" className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, hygiene: "amount", title: `${r.ownerName}: late-stage deals on a default amount` })}>{r.junkAmount}</Link> : "–",
+              r.junkAmount ? usd(r.junkAmountValue) : "–",
+            ])}
+        />
+        <SourceNote>Rules: past-due = open and close date before Nov 13, 2026. Junk amount = open SQO past stage 1 with a segment-default amount or under $1,000.</SourceNote>
+      </Section>
+
+      <Section
+        id="ai-review"
+        title="Second opinion: fields that pass the rule but contradict the deal"
+        subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one. Shown apart from the rule flags above on purpose."
+      >
+        <DqReview />
+      </Section>
 
       <div className="mt-4 space-y-4">
         <Section

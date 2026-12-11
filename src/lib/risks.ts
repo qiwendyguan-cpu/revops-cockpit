@@ -101,7 +101,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       recommendation: `Re-review ${r.repName.split(" ")[0]}'s ${r.dealsOpen} open SQOs against MEDDPICC exit criteria in this week's 1:1; route ${topSdr[0]}'s meetings round-robin instead of to one AE.`,
       owner: `${r.segment} sales manager`,
       timing: "This week",
-      evidenceHref: dealsHref({ owner: r.repId, type: "New Logo", title: `${r.repName}: all new-logo deals` }),
+      evidenceHref: dealsHref({ owner: r.repId, type: "New Logo", status: "open", quarter: "current", title: `${r.repName}: open Q4 new-logo SQOs` }),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
     });
   }
@@ -145,7 +145,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       recommendation: "In Thursday's forecast call, each owner gives the reason and a dated next step; managers join the next customer call on any deal pushed 2+ times.",
       owner: "Sales managers",
       timing: "This Thursday",
-      evidenceHref: dealsHref({ slipped: "1", title: "Deals that slipped out of Q4 this week" }),
+      evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: "Deals that slipped out of Q4 this week" }),
       evidenceLabel: `${slipped.length} slipped deals`,
     });
   }

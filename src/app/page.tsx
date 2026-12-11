@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { WaterfallChart } from "@/components/charts";
 import { Narrative } from "@/components/Narrative";
-import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, type Tone } from "@/components/ui";
+import { Delta, KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
@@ -20,6 +20,7 @@ export default async function Home() {
     { name: "Today", value: w.waterfall.end, kind: "total" as const },
   ];
   const ent = w.segments.find((s) => s.segment === "ENT")!;
+  const pushed = w.waterfall.steps.find((x) => x.step === "Pushed out")!;
 
   return (
     <>
@@ -37,6 +38,12 @@ export default async function Home() {
         <h2 id="verdict" className="mt-3 text-xl font-semibold leading-snug tracking-tight sm:text-2xl">
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
         </h2>
+        <p className="mt-1 text-sm">
+          <Delta text={delta(w.forecast.change)} good={w.forecast.change >= 0} /> <span className="text-ink-2">vs last week&apos;s forecast of {usd(w.forecast.prev)}. {usd(w.won.now - w.won.prev)} closed this week; deals already in the forecast move from win-rate weight to 100%.</span>{" "}
+          <span className="text-ink-2">
+            Quota is {w.reach.reachable ? "still reachable" : "no longer reachable"}: it needs {usd(w.reach.neededPerWeek)}/week of bookings for {w.weeksLeft} weeks; our best late-quarter pace was {usd(w.reach.bestPacePerWeek)}/week.
+          </span>
+        </p>
         <p className="mt-2 max-w-3xl text-sm text-ink-2">
           Likely range {usd(w.forecast.low)}–{usd(w.forecast.high)}. The CRM&apos;s stage-probability forecast says {usd(w.stageForecast.value)}, but it ran{" "}
           {pct(w.stageForecast.backtestMeanErr)} high on average in Q1–Q3, so we don&apos;t lead with it. The biggest single driver is Enterprise:{" "}
@@ -51,10 +58,10 @@ export default async function Home() {
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <KpiTile metric="quota" value={usd(w.quota)} sub={<span>New logo, all AEs</span>} />
         <KpiTile metric="won" value={usd(w.won.now)} deltaText={delta(w.won.now - w.won.prev)} deltaGood={w.won.now >= w.won.prev} href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })} />
-        <KpiTile metric="commit" value={usd(w.commit.now)} deltaText={delta(w.commit.now - w.commit.prev)} deltaGood={w.commit.now >= w.commit.prev} />
+        <KpiTile metric="commit" value={usd(w.commit.now)} deltaText={delta(w.commit.now - w.commit.prev)} deltaGood={w.commit.now >= w.commit.prev} href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })} />
         <KpiTile metric="openPipeline" value={usd(w.openPipeline.now)} deltaText={delta(w.openPipeline.now - w.openPipeline.prev)} deltaGood={w.openPipeline.now >= w.openPipeline.prev} href={dealsHref({ status: "open", type: "New Logo", quarter: "current", title: "Open Q4 new-logo pipeline" })} />
-        <KpiTile metric="gap" value={usd(w.gap.now)} deltaText={delta(w.gap.now - w.gap.prev)} deltaGood={w.gap.now <= w.gap.prev} />
-        <KpiTile metric="coverage" value={ratioX(w.coverage.now)} deltaText={delta((w.coverage.now ?? 0) - (w.coverage.prev ?? 0), "x")} deltaGood={(w.coverage.now ?? 0) >= (w.coverage.prev ?? 0)} sub={<span>target 3.0x</span>} />
+        <KpiTile metric="gap" value={usd(w.gap.now)} deltaText={delta(w.gap.now - w.gap.prev)} deltaGood={w.gap.now <= w.gap.prev} href="/pipeline#coverage" hrefLabel="Gap by segment" />
+        <KpiTile metric="coverage" value={ratioX(w.coverage.now)} deltaText={delta((w.coverage.now ?? 0) - (w.coverage.prev ?? 0), "x")} deltaGood={(w.coverage.now ?? 0) >= (w.coverage.prev ?? 0)} sub={<span>target 3.0x</span>} href="/pipeline#coverage" hrefLabel="Coverage by segment" />
       </div>
 
       {/* 3. Risks */}
@@ -74,6 +81,10 @@ export default async function Home() {
             <p className="mt-1 text-xs text-ink-2">
               Owner: {r.owner} · By: {r.timing}
             </p>
+            <p className="mt-2 rounded bg-black/[.03] px-2 py-1 text-[11px] text-ink-2">
+              <span className="font-medium text-ink">Why it fired: </span>
+              {r.rule}
+            </p>
             <Link href={r.evidenceHref} className="mt-auto pt-3 text-xs font-medium text-series-1 hover:underline">
               See the deals →
             </Link>
@@ -86,9 +97,9 @@ export default async function Home() {
           <Section
             title={`Q4 pipeline ${w.waterfall.end < w.waterfall.start ? "shrank" : "grew"} ${usd(Math.abs(w.waterfall.end - w.waterfall.start))} this week`}
             subtitle={`New-logo SQO pipeline closing in Q4, ${shortDate("2026-11-06")} → ${shortDate(w.asOf)}`}
-            takeaway={`Won and lost deals leaving the pipeline is normal late in the quarter. The worry is "Pushed out": ${w.slipped.leftQuarter} deals (${usd(w.slipped.leftQuarterAmount)}) moved their close date into next quarter.`}
+            takeaway={`Won and lost deals leaving the pipeline is normal late in the quarter. The worry is "Pushed out": ${pushed.deals} deals (${usd(pushed.amount)}) moved their close date into next quarter. Click a bar to see its deals.`}
           >
-            <WaterfallChart data={wfData} label="Waterfall of Q4 pipeline change from last week to today" />
+            <WaterfallChart data={wfData} label="Waterfall of Q4 pipeline change from last week to today" hrefs={Object.fromEntries(w.waterfall.steps.map((x) => [x.step, `/pipeline?step=${encodeURIComponent(x.step)}#waterfall`]))} />
             <TableView>
               <SimpleTable
                 head={["Step", "Amount", "Deals", ""]}
@@ -124,6 +135,7 @@ export default async function Home() {
                   <span className="font-medium">Do: </span>
                   {r.recommendation} <span className="text-xs text-ink-2">({r.owner}, {r.timing})</span>
                 </p>
+                <p className="mt-1 text-[11px] text-ink-2">Why it fired: {r.rule}</p>
               </div>
               <div className="text-right">
                 <div className="text-sm font-semibold">{r.impactLabel}</div>

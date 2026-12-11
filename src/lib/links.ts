@@ -7,9 +7,12 @@ export interface DealFilters {
   type?: "New Logo" | "Expansion";
   status?: "open" | "won" | "lost" | "closed";
   quarter?: "current";
+  /** commit = closed won + open Commit; bestcase = commit + open Best Case (matches the forecast roll-up). */
+  forecast?: "commit" | "bestcase";
   slipped?: "1";
   flag?: string;
   dq?: "issues";
+  hygiene?: "pastdue" | "amount";
   ids?: string[];
   title?: string;
 }

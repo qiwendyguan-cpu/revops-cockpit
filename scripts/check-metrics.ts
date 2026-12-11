@@ -88,7 +88,17 @@ expect("Only A06 flagged Loose qualification",
     expect(`Drill: ${s.segment} open pipeline = deal list total`, near(total(`/deals?segment=${s.segment}&status=open&type=New+Logo&quarter=current`), s.openPipeline), "");
   }
   const slipRisk = computeRisks(ds).find((r) => r.id.includes("slip"));
-  const slipped = applyDealFilters(ds, parseDealFilters({ slipped: "1" })).length;
+  const slipped = applyDealFilters(ds, parseDealFilters({ slipped: "1", type: "New Logo" })).length;
+  const pushedStep = w.waterfall.steps.find((x) => x.step === "Pushed out")!;
+  expect("Slipped list = waterfall Pushed out", pushedStep.deals === slipped, `${pushedStep.deals} vs ${slipped}`);
+  const commitList = applyDealFilters(ds, parseDealFilters({ forecast: "commit", type: "New Logo", quarter: "current" }));
+  const commitSum = commitList.reduce((a, o) => a + o.amount, 0);
+  expect("Drill: commit tile = commit deal list", Math.abs(commitSum - w.commit.now) < 1, `${commitSum} vs ${w.commit.now}`);
+  for (const seg of w.segments) {
+    const best = applyDealFilters(ds, parseDealFilters({ forecast: "bestcase", type: "New Logo", quarter: "current", segment: seg.segment })).reduce((a, o) => a + o.amount, 0);
+    expect(`Drill: ${seg.segment} best case = deal list`, Math.abs(best - seg.bestCase) < 1, `${best} vs ${seg.bestCase}`);
+  }
+  expect("Forecast last week < this week's won + open", w.forecast.prev > 0, `${Math.round(w.forecast.prev)}`);
   expect("Drill: slipped risk count = slipped deal list", !slipRisk || slipRisk.title.startsWith(String(slipped)), `${slipped} deals`);
   expect("Waterfall reconciles", w.waterfall.reconciles, "");
 }

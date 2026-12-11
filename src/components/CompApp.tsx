@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { dealPayout, DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
+import { dealPayout, DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
 import { pct, usd } from "@/lib/format";
 import { GroupedBars, PayoutChart } from "./charts";
 import { InfoTip, Pill, Section, SimpleTable, SourceNote, TableView } from "./ui";
@@ -72,7 +72,25 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   const owen = reps.find((r) => r.ramp) ?? rep;
   const draw = drawSchedule({ ...c, ote: owen.ote }, certified, owen.ramp?.sqos ?? 0, owen.ramp?.target ?? 6);
 
-  // Team cost of sales: every AE on this plan design (own OTE), paid on FY26 bookings to date.
+  // Team cost of sales: every AE on a plan design (own OTE), paid on FY26 bookings to date.
+  const teamOn = (design: CompInputs) =>
+    reps.map((r) => {
+      const rc = { ...design, ote: r.ote };
+      const booked = r.bookings.reduce((a, x) => a + x, 0);
+      const q = planBasics(rc).quota;
+      return { r, booked, attainment: booked / q, commission: payoutAt(rc, booked / q).commission };
+    });
+  const options = [
+    { name: "Your design", design: c },
+    { name: "Default plan (4x, 50/50, 2x accel.)", design: { ...DEFAULT_COMP, ote: c.ote } },
+    { name: "Tighter: 5x quota, 1.5x accel.", design: { ...DEFAULT_COMP, ote: c.ote, quotaMultiple: 5, acceleratorMultiple: 1.5 } },
+  ].map((o) => {
+    const t = teamOn(o.design);
+    const booked = t.reduce((a, x) => a + x.booked, 0);
+    const comm = t.reduce((a, x) => a + x.commission, 0);
+    return { ...o, commission: comm, cos: comm / Math.max(1, booked), above: t.filter((x) => x.attainment >= 1).length };
+  });
+  const draws = recoverableDraw({ ...c, ote: (reps.find((r) => r.ramp) ?? rep).ote });
   const team = reps.map((r) => {
     const rc = { ...c, ote: r.ote };
     const booked = r.bookings.reduce((a, x) => a + x, 0);
@@ -130,7 +148,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <input id="att" type="range" min={0} max={2} step={0.05} value={att} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" />
             <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base + commission`, value: b.base + at.commission }]} />
             <TableView>
-              <SimpleTable head={["Attainment", "Commission", "Total pay"]} rows={curve.filter((_, k) => k % 2 === 0).map((p) => [pct(p.attainment), usd(p.commission), usd(p.totalPay)])} />
+              <SimpleTable head={["Attainment", { label: "Commission", metric: "commission" }, "Total pay"]} rows={curve.filter((_, k) => k % 2 === 0).map((p) => [pct(p.attainment), usd(p.commission), usd(p.totalPay)])} />
             </TableView>
           </Section>
         </div>
@@ -150,7 +168,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
               { key: "rolling", name: "Rolling quota", color: "#257de0" },
             ]}
           />
-          <SimpleTable head={["Quarter", "Booked", "Quarterly plan", "Rolling plan"]} rows={[...rvq.rows.map((r) => [r.quarter, usd(r.booked), usd(r.quarterly), usd(r.rolling)]), ["Total", usd(rep.bookings.reduce((a, x) => a + x, 0)), usd(rvq.quarterlyTotal), usd(rvq.rollingTotal)]]} />
+          <SimpleTable head={["Quarter", { label: "Booked", metric: "bookings" }, { label: "Quarterly plan", metric: "commission" }, { label: "Rolling plan", metric: "commission" }]} rows={[...rvq.rows.map((r) => [r.quarter, usd(r.booked), usd(r.quarterly), usd(r.rolling)]), ["Total", usd(rep.bookings.reduce((a, x) => a + x, 0)), usd(rvq.quarterlyTotal), usd(rvq.rollingTotal)]]} />
           <MathTable lines={rvq.math} />
         </Section>
 
@@ -186,6 +204,32 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </Section>
       </div>
 
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section
+          title={`A recoverable draw claws back ${usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months`}
+          subtitle="New AE, draw paid in months 1–3, commission ramping 0 → 100% of quota pace by month 6. Recoverable: unearned draw is repaid from later commission. Non-recoverable: the AE keeps it."
+        >
+          <SimpleTable
+            head={["Month", { label: "Draw", metric: "draw" }, { label: "Commission earned", metric: "commission" }, "Paid (recoverable)", "Balance owed", "Paid (non-recoverable)"]}
+            rows={[
+              ...draws.rows.map((r) => [`M${r.month}`, usd(r.draw, { exact: true }), usd(r.earned, { exact: true }), usd(r.paidRecoverable, { exact: true }), usd(r.balance, { exact: true }), usd(r.paidNonRecoverable, { exact: true })]),
+              [<strong key="t">Total</strong>, "", "", <strong key="r">{usd(draws.totalRecoverable, { exact: true })}</strong>, usd(draws.unrecovered, { exact: true }), <strong key="n">{usd(draws.totalNonRecoverable, { exact: true })}</strong>],
+            ]}
+          />
+          <SourceNote>Recoverable protects the company if the hire doesn&apos;t ramp; non-recoverable is easier to recruit with. The conditional draw above is a third option: pay for certification and SQOs.</SourceNote>
+        </Section>
+        <Section
+          title={`${options[0].name} costs ${pct(options[0].cos, 1)} of new ARR; the tighter plan ${pct(options[2].cos, 1)}`}
+          subtitle="Variable cost of sales for the same FY26 bookings under three plan designs."
+        >
+          <SimpleTable
+            head={["Plan", { label: "Commission", metric: "commission" }, { label: "Cost of sales", metric: "costOfSales" }, "AEs at ≥100%"]}
+            rows={options.map((o) => [o.name, usd(o.commission), <Pill key={o.name} tone={o.cos <= 0.15 ? "good" : "bad"}>{pct(o.cos, 1)}</Pill>, `${o.above} of ${reps.length}`])}
+          />
+          <SourceNote>Guardrail: variable cost of sales ≤ 15% of new ARR. Raising quota lowers cost but also the number of reps who make plan, which drives attrition.</SourceNote>
+        </Section>
+      </div>
+
       <Section title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR`} subtitle="Every AE on this plan design, paid on FY26 bookings to date (annualized quota, so ramping AEs look low).">
         <div className="mb-4 flex flex-wrap gap-2">
           {rails.map((g) => (
@@ -194,7 +238,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             </Pill>
           ))}
         </div>
-        <SimpleTable rightFrom={2} head={["AE", "Segment", "Booked FY26", "Attainment", "Commission"]} rows={team.map((t) => [t.r.repName, t.r.segment, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
+        <SimpleTable rightFrom={2} head={["AE", "Segment", { label: "Booked FY26", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, t.r.segment, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
         <SourceNote>Cost of sales here is AE variable pay only. Fully loaded cost of sales also includes base pay, SDRs, SEs and managers.</SourceNote>
       </Section>
     </div>

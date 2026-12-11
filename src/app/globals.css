@@ -62,18 +62,29 @@ body {
   position: relative;
 }
 .tip > .tip-body {
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 120ms;
+  display: none;
 }
 .tip:hover > .tip-body,
 .tip:focus-within > .tip-body {
-  visibility: visible;
-  opacity: 1;
+  display: block;
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* Keep tooltips on screen on narrow viewports. */
+@media (max-width: 640px) {
   .tip > .tip-body {
-    transition: none;
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    top: auto;
+    bottom: 1rem;
+    width: auto;
   }
+}
+
+/* Let grid and flex children shrink below their content so wide tables scroll inside their wrapper
+   instead of widening the page on phones. */
+main,
+main .grid > *,
+main .flex > * {
+  min-width: 0;
 }

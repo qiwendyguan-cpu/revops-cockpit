@@ -1,6 +1,7 @@
 /** Planner and comp defaults derived from the dataset, so assumptions trace back to data instead of being typed in. */
 import type { Dataset } from "./dataset";
 import { companyForecast, conversion, daysBetween, funnelBySource, segmentCoverage, SNAPSHOT } from "./metrics";
+import { ASSUMPTIONS } from "./assumptions";
 import { winRateForecast } from "./history";
 import type { ExistingAe, PlannerInputs, Seg, TriggerActuals } from "./planner";
 
@@ -37,23 +38,28 @@ export function plannerContext(ds: Dataset) {
   const pace = rampedAttainmentPace(ds);
   const startArr = Math.round(ds.accounts.reduce((a, x) => a + x.currentArr, 0) / 100_000) * 100_000;
 
+  const customers = Object.fromEntries(
+    SEGS.map((s) => [s, ds.accounts.filter((a) => a.type === "Customer" && a.segment === s).length]),
+  ) as Record<Seg, number>;
+  // Assume today's CS team is staffed to today's book, so CSM hires reflect new logos only.
+  const csmsToday = Math.ceil(SEGS.reduce((a, s) => a + customers[s] / ASSUMPTIONS.logosPerCsm.value[s], 0));
   const defaults: PlannerInputs = {
     startArr,
-    targetArr: 20_000_000,
-    nrr: 1.15,
-    grr: 0.88,
+    targetArr: ASSUMPTIONS.targetArr.value,
+    nrr: ASSUMPTIONS.nrr.value,
+    grr: ASSUMPTIONS.grr.value,
     attainmentFactor: Math.round(pace.pace * 100) / 100,
-    quotaMultiple: 4,
-    attritionAnnual: 0.15,
-    backfillLagMonths: 3,
-    maxHiresPerMonth: 2,
-    mix: { SMB: 0.2, MM: 0.45, ENT: 0.35 },
+    quotaMultiple: ASSUMPTIONS.quotaMultiple.value,
+    attritionAnnual: ASSUMPTIONS.attritionAnnual.value,
+    backfillLagMonths: ASSUMPTIONS.backfillLagMonths.value,
+    maxHiresPerMonth: ASSUMPTIONS.maxHiresPerMonth.value,
+    mix: { ...ASSUMPTIONS.mix.value },
     ote,
     acv,
-    aesPerSe: 3,
-    logosPerCsm: { SMB: 60, MM: 25, ENT: 10 },
-    currentSes: 2,
-    currentCsms: 6,
+    aesPerSe: ASSUMPTIONS.aesPerSe.value,
+    logosPerCsm: { ...ASSUMPTIONS.logosPerCsm.value },
+    currentSes: ASSUMPTIONS.currentSes.value,
+    currentCsms: csmsToday,
   };
 
   const existing: ExistingAe[] = ds.reps
@@ -66,9 +72,6 @@ export function plannerContext(ds: Dataset) {
         (Number(PLAN_START.slice(5, 7)) - Number(r.hireDate.slice(5, 7))),
     }));
 
-  const customers = Object.fromEntries(
-    SEGS.map((s) => [s, ds.accounts.filter((a) => a.type === "Customer" && a.segment === s).length]),
-  ) as Record<Seg, number>;
 
   const f = companyForecast(ds);
   const ent = conversion(ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === "ENT")).winRate ?? 0;

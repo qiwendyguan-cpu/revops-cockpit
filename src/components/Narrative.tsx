@@ -1,8 +1,29 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { dealsHref } from "@/lib/links";
 import { checkNumbers, type NarrativeResult } from "@/lib/narrative";
 import type { Wbr } from "@/lib/wbr";
 import { Pill } from "./ui";
+
+/** Where a cited payload path is shown in the app, so every claim can be checked in one click. */
+function citeHref(path: string, wbr: Wbr): string {
+  const risk = /^risks\[(\d+)\]/.exec(path);
+  if (risk) return wbr.risks[Number(risk[1])]?.evidenceHref ?? "/";
+  const seg = /^segments\[(\d+)\]/.exec(path);
+  if (seg) {
+    const s = wbr.segments[Number(seg[1])];
+    return s ? dealsHref({ segment: s.segment, status: "open", type: "New Logo", quarter: "current", title: `${s.segment} open Q4 pipeline` }) : "/pipeline#coverage";
+  }
+  if (path.startsWith("won")) return dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" });
+  if (path.startsWith("openPipeline")) return dealsHref({ status: "open", type: "New Logo", quarter: "current", title: "Open Q4 new-logo pipeline" });
+  if (path.startsWith("commit")) return dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit" });
+  if (path.startsWith("waterfall")) return "/pipeline#waterfall";
+  if (path.startsWith("slipped")) return dealsHref({ slipped: "1", type: "New Logo", title: "Slipped out of Q4 this week" });
+  if (path.startsWith("backtest") || path.startsWith("forecast") || path.startsWith("stageForecast") || path.startsWith("quota") || path.startsWith("reach")) return "/pipeline#forecast";
+  if (path.startsWith("coverage") || path.startsWith("gap")) return "/pipeline#coverage";
+  return "/pipeline";
+}
 
 type Review = "accepted" | "rejected" | null;
 const KEY = (asOf: string) => `wbr-narrative-review:${asOf}`;
@@ -70,7 +91,18 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
         {result.body.bullets.map((b, k) => (
           <li key={k} className="text-sm">
             {b.text}{" "}
-            <span className="whitespace-nowrap text-[11px] text-ink-2">[{b.cites.join(", ")}]</span>
+            <span className="text-[11px] text-ink-2">
+              [
+              {b.cites.map((c, i) => (
+                <span key={c}>
+                  {i > 0 && ", "}
+                  <Link href={citeHref(c, wbr)} className="text-series-1 hover:underline" title={`Source: ${c}`}>
+                    {c}
+                  </Link>
+                </span>
+              ))}
+              ]
+            </span>
           </li>
         ))}
       </ul>

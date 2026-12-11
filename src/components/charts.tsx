@@ -4,6 +4,7 @@
  * status colors only for status, hairline grid, no dual axes, legends for 2+ series, hover tooltips.
  * Every chart is paired with a table view by its caller.
  */
+import { useRouter } from "next/navigation";
 import {
   Bar,
   BarChart,
@@ -68,7 +69,8 @@ function waterfallRows(data: WaterfallDatum[]) {
   return out;
 }
 
-export function WaterfallChart({ data, label, height = 260 }: { data: WaterfallDatum[]; label: string; height?: number }) {
+export function WaterfallChart({ data, label, height = 260, hrefs }: { data: WaterfallDatum[]; label: string; height?: number; hrefs?: Record<string, string> }) {
+  const router = useRouter();
   const rows = waterfallRows(data);
   const color = (k: string) => (k === "total" ? C.neutral : k === "in" ? C.good : C.bad);
   return (
@@ -85,9 +87,19 @@ export function WaterfallChart({ data, label, height = 260 }: { data: WaterfallD
           }}
         />
         <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
-        <Bar dataKey="bar" stackId="w" radius={[3, 3, 0, 0]} isAnimationActive={false} label={{ position: "top", fontSize: 10, fill: C.ink2, formatter: (v: unknown) => money(Number(v)) }}>
+        <Bar
+          dataKey="bar"
+          stackId="w"
+          radius={[3, 3, 0, 0]}
+          isAnimationActive={false}
+          cursor={hrefs ? "pointer" : undefined}
+          onClick={(d) => {
+            const name = (d as unknown as { name?: string; payload?: { name: string } }).payload?.name ?? (d as unknown as { name?: string }).name;
+            if (hrefs && name && hrefs[name]) router.push(hrefs[name]);
+          }}
+          label={{ position: "top", fontSize: 10, fill: C.ink2, formatter: (v: unknown) => money(Number(v)) }}>
           {rows.map((r) => (
-            <Cell key={r.name} fill={color(r.kind)} />
+            <Cell key={r.name} fill={color(r.kind)} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
           ))}
         </Bar>
       </BarChart>
@@ -96,7 +108,8 @@ export function WaterfallChart({ data, label, height = 260 }: { data: WaterfallD
 }
 
 // ---------- coverage by segment ----------
-export function CoverageChart({ data, label }: { data: { segment: string; coverage: number; required: number | null }[]; label: string }) {
+export function CoverageChart({ data, label, hrefs }: { data: { segment: string; coverage: number; required: number | null }[]; label: string; hrefs?: Record<string, string> }) {
+  const router = useRouter();
   const rows = data.map((d) => ({ ...d, fill: d.coverage >= 3 ? C.good : d.coverage >= 2.5 ? C.warn : C.bad }));
   return (
     <Frame label={label} height={200}>
@@ -106,7 +119,16 @@ export function CoverageChart({ data, label }: { data: { segment: string; covera
         <YAxis type="category" dataKey="segment" {...axisProps} width={44} />
         <Tooltip {...tooltipStyle} formatter={(v) => [`${Number(v).toFixed(2)}x`, "Coverage"]} />
         <ReferenceLine x={3} stroke={C.ink} strokeDasharray="4 3" label={{ value: "3x target", position: "top", fontSize: 11, fill: C.ink }} />
-        <Bar dataKey="coverage" radius={[0, 3, 3, 0]} isAnimationActive={false} barSize={22} label={{ position: "right", fontSize: 11, fill: C.ink, formatter: (v: unknown) => `${Number(v).toFixed(1)}x` }}>
+        <Bar
+          dataKey="coverage"
+          radius={[0, 3, 3, 0]}
+          isAnimationActive={false}
+          barSize={22}
+          cursor={hrefs ? "pointer" : undefined}
+          onClick={(d) => {
+            const seg = (d as unknown as { payload?: { segment: string } }).payload?.segment;
+            if (hrefs && seg && hrefs[seg]) router.push(hrefs[seg]);
+          }} label={{ position: "right", fontSize: 11, fill: C.ink, formatter: (v: unknown) => `${Number(v).toFixed(1)}x` }}>
           {rows.map((r) => (
             <Cell key={r.segment} fill={r.fill} />
           ))}
