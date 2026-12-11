@@ -446,7 +446,7 @@ def calibrate_open_pipeline(opps, accounts, quotas):
         while total < target:
             src = rng.choices(list(src_w), weights=list(src_w.values()))[0]
             aes = AES[seg]
-            owner = rng.choices(aes, weights=[1.3 if a == RAMPING_AE else 1.0 for a in aes])[0]
+            owner = rng.choices(aes, weights=[0.25 if a == RAMPING_AE else 1.0 for a in aes])[0]
             close = d_rand(SNAPSHOT + timedelta(days=3), q_end)
             cyc = CYCLE_DAYS[seg] * (PARTNER_CYCLE_FACTOR if src == "Partner" else 1)
             created = close - timedelta(days=max(14, int(rng.gauss(cyc, cyc * 0.25))))
@@ -461,6 +461,8 @@ def calibrate_open_pipeline(opps, accounts, quotas):
                                                 else rng.choice(SDR_FOR[seg]))
             fc = {"1 - Qualified": "Pipeline", "2 - Demo": "Pipeline", "3 - Validation/POC": "Best Case",
                   "4 - Proposal/Negotiation": "Commit" if rng.random() < 0.6 else "Best Case"}[stage]
+            if total + amount > target * 1.03 and total >= target * 0.9:
+                break  # stop close to the target instead of overshooting with one large deal
             added.append({
                 "opp_id": None, "account_id": acc["account_id"], "account_name": acc["account_name"],
                 "segment": seg, "type": "New Logo", "source": src,
