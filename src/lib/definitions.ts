@@ -62,8 +62,8 @@ export const METRICS = {
   },
   projectedAttainment: {
     label: "Projected attainment",
-    definition: "Expected value ÷ quota. Below 80% flags 'Likely miss'.",
-    source: "metrics.ts repScorecard()",
+    definition: "Win-rate forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. Below 80% flags 'Likely miss'. Pills: ≥ 97% on track, ≥ 85% watch, below that at risk.",
+    source: "metrics.ts repScorecard(), history.ts winRateForecast()",
   },
   sqlToSqo: {
     label: "SQL → SQO rate",
@@ -304,6 +304,46 @@ export const METRICS = {
     label: "Closed SQOs",
     definition: "Opportunities that reached SQO and then closed won or lost. The denominator of win rate.",
     source: "metrics.ts conversion()",
+  },
+  repForecast: {
+    label: "Win-rate forecast",
+    definition: "Closed won this quarter + each open Q4 SQO × the segment's historical SQO win rate. The range applies the method's best and worst Q1–Q3 backtest errors.",
+    source: "metrics.ts repScorecard()",
+  },
+  closingsNeeded: {
+    label: "Needed / week after",
+    definition: "Bookings still needed to hit quota after that week (quota − closed won to date) ÷ weeks left in the quarter. This is closed-won dollars, not pipeline.",
+    source: "history.ts reachability()",
+  },
+  bestPaceEver: {
+    label: "Best pace ever, same stretch",
+    definition: "The highest weekly bookings any of Q1–Q3 sustained over its final N weeks, where N is the weeks left at that point in Q4.",
+    source: "history.ts reachability()",
+  },
+  callMinusModel: {
+    label: "Call − model",
+    definition: "Manager call minus the win-rate forecast. More than 10% apart in either direction is highlighted for discussion on the forecast call.",
+    source: "ManagerCalls.tsx",
+  },
+  daysPushed: {
+    label: "Days pushed",
+    definition: "Days the close date moved later this week (Nov 6 → Nov 13).",
+    source: "history.ts slippedDeals()",
+  },
+  timesPushed: {
+    label: "Times pushed",
+    definition: "How many times this deal's close date has moved later since it became an SQO.",
+    source: "Opportunities.close_date_pushes",
+  },
+  stageAtRisk: {
+    label: "Open stage 3–4 at risk",
+    definition: "Open pipeline at Validation/POC or Proposal whose required MEDDPICC fields include a placeholder or a blank. This is the forecast dollars resting on unverifiable qualification.",
+    source: "dataQuality.ts dataQualitySummary()",
+  },
+  stageConversion: {
+    label: "Stage conversion",
+    definition: "Of closed new-logo SQOs that reached a stage, the share that reached the next one. Won deals passed every stage; lost deals stop at the stage recorded when they were lost.",
+    source: "metrics.ts stageFunnel()",
   },
 } satisfies Record<string, MetricDef>;
 

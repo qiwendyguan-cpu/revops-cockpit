@@ -13,6 +13,12 @@ export interface DealFilters {
   flag?: string;
   dq?: "issues";
   hygiene?: "pastdue" | "amount";
+  /** Only opportunities that reached SQO. */
+  sqo?: "1";
+  /** Lost SQOs that died at this stage. */
+  lostAt?: string;
+  /** Became an SQO in this month, YYYY-MM. */
+  sqoMonth?: string;
   /** Created in this month, YYYY-MM. */
   created?: string;
   ids?: string[];

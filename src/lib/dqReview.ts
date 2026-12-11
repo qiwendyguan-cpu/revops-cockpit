@@ -52,7 +52,7 @@ export function consistencyFlags(deals: Opportunity[]): ReviewFlag[] {
     const m = o.meddpicc;
     const add = (field: MeddpiccField, reason: string) => flags.push({ oppId: o.oppId, field, reason });
     if (o.segment !== "SMB" && m["Paper Process"]?.toLowerCase().includes("self-serve"))
-      add("Paper Process", `A ${o.segment} deal of this size rarely signs by credit card; expect an MSA and procurement.`);
+      add("Paper Process", `An ${o.segment} deal of this size rarely signs by credit card; expect an MSA and procurement.`);
     if (o.segment === "SMB" && m["Decision Process"]?.includes("procurement"))
       add("Decision Process", "A three-step architecture/security/procurement process is unusual for an SMB buyer; confirm it.");
     if (person(m.Champion) && person(m.Champion) === person(m["Economic Buyer"]))

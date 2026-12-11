@@ -8,7 +8,7 @@ import { getDataset } from "@/lib/data";
 import { monthLabel, pct, ratioX, shortDate, usd } from "@/lib/format";
 import { categoryMigration, creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
 import { dealsHref } from "@/lib/links";
-import { funnelBySource, pipelineCreatedByMonth, repScorecard, SEGMENTS } from "@/lib/metrics";
+import { funnelBySource, pipelineCreatedByMonth, outboundPace, repScorecard, SEGMENTS, stageFunnel } from "@/lib/metrics";
 import { buildWbr } from "@/lib/wbr";
 
 export const metadata: Metadata = { title: "Pipeline & forecast" };
@@ -71,12 +71,18 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
     z === null ? "–" : <span className={Math.abs(z) >= 1.5 ? "font-semibold text-[#a32020]" : "text-ink-2"}>{z >= 0 ? "+" : "−"}{Math.abs(z).toFixed(1)}</span>;
 
   const createdRaw = pipelineCreatedByMonth(ds);
+  const funnelAll = stageFunnel(ds);
+  const funnelSeg = SEGMENTS.map((sg) => ({ seg: sg, f: stageFunnel(ds, (o) => o.segment === sg) }));
+  const outlierRep = reps.find((r) => r.flags.includes("Loose qualification"));
+  const funnelRep = outlierRep ? stageFunnel(ds, (o) => o.ownerId === outlierRep.repId) : null;
+  const funnelRest = outlierRep ? stageFunnel(ds, (o) => o.ownerId !== outlierRep.repId) : null;
+  const worstStep = funnelAll.steps.reduce((a, b) => ((b.rate ?? 1) < (a.rate ?? 1) ? b : a));
+  const stageShort = (st: string) => st.replace(/^\d - /, "");
   const fs = Object.fromEntries(funnel.map((f) => [f.source, f])) as Record<string, (typeof funnel)[number] | undefined>;
   const segName = (x: string) => ({ SMB: "SMB", MM: "Mid-Market", ENT: "Enterprise" })[x] ?? x;
-  const entOut = ds.opportunities.filter((o) => o.segment === "ENT" && o.source === "Outbound" && o.type === "New Logo");
-  const perMonth = (from: string, to: string, months: number) => Math.round((entOut.filter((o) => o.createdDate >= from && o.createdDate < to).length / months) * 10) / 10;
-  const entBefore = perMonth("2025-11-15", "2026-07-15", 8);
-  const entAfter = perMonth("2026-07-15", "2026-11-14", 4);
+  const entPace = outboundPace(ds, "ENT");
+  const entBefore = entPace.before.toFixed(1);
+  const entAfter = entPace.after.toFixed(1);
   const created = createdRaw.map((m) => ({ label: monthLabel(m.month), ...m.bySource }));
   const entOutboundMonths = [...new Set(ds.opportunities.map((o) => o.createdDate.slice(0, 7)))]
     .sort()
@@ -167,7 +173,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             Each week below asks: given what had closed, what weekly pace did the rest of the quarter need, and has any past quarter sustained that pace over the same number of closing weeks? Q4 quota ({usd(w.quota)}) is {pct(w.quota / w.reach.bestQuarter.won - 1)} above our best quarter ({w.reach.bestQuarter.quarter}, {usd(w.reach.bestQuarter.won)}), so the plan was set out of reach.
           </p>
           <SimpleTable
-            head={["Week ending", { label: "Won to date", metric: "won" }, { label: "Needed / week after", metric: "neededPerWeek" }, "Best pace ever, same stretch", "Reachable?"]}
+            head={["Week ending", { label: "Won to date", metric: "won" }, { label: "Needed / week after", metric: "closingsNeeded" }, { label: "Best pace ever, same stretch", metric: "bestPaceEver" }, "Reachable?"]}
             rows={w.reach.byWeek.map((b) => [
               `W${b.week} · ${shortDate(b.end)}`,
               usd(b.wonBy),
@@ -375,7 +381,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         <div className="overflow-x-auto">
           <SimpleTable
             rightFrom={3}
-            head={["Deal", "Owner", "Segment", { label: "Amount", metric: "amount" }, { label: "Close date moved (Nov 6 → 13)", metric: "slipped" }, "Days pushed", "Times pushed"]}
+            head={["Deal", "Owner", "Segment", { label: "Amount", metric: "amount" }, { label: "Close date moved (Nov 6 → 13)", metric: "slipped" }, { label: "Days pushed", metric: "daysPushed" }, { label: "Times pushed", metric: "timesPushed" }]}
             rows={slipped.map((s) => [
               <Link key={s.opp.oppId} className="text-series-1 hover:underline" href={`/deals/${s.opp.oppId}`}>{s.opp.accountName}</Link>,
               s.opp.ownerName,
@@ -442,8 +448,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 return `${monthLabel(best.m)} created the most pipeline (${usd(best.t)}); partner is the smallest source overall`;
               })()}
             </h3>
-            <SourceStackChart label="Pipeline created by month, stacked by source" data={created} />
-            <ChartLinks label="Deals created in" links={createdRaw.map((m) => ({ label: monthLabel(m.month), href: dealsHref({ created: m.month, type: "New Logo", title: `New-logo deals created in ${monthLabel(m.month)}` }) }))} />
+            <SourceStackChart label="SQO pipeline by the month each deal became an SQO, stacked by source" data={created} />
+            <ChartLinks label="Deals that became SQOs in" links={createdRaw.map((m) => ({ label: monthLabel(m.month), href: dealsHref({ sqoMonth: m.month, title: `Deals that became SQOs in ${monthLabel(m.month)} (all sources)` }) }))} />
             <TableView>
               <SimpleTable head={["Month", "Inbound", "Outbound", "Partner", "Expansion"]} rows={created.map((c) => [c.label, usd(c.Inbound), usd(c.Outbound), usd(c.Partner), usd(c.Expansion)])} />
             </TableView>
@@ -458,6 +464,55 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </TableView>
           </div>
         </div>
+      </Section>
+
+      {/* Stage funnel */}
+      <Section
+        id="stages"
+        title={`Most deals are lost leaving ${stageShort(worstStep.stage)}: only ${pct(worstStep.rate)} move on${funnelRep && funnelRest ? `; ${outlierRep!.repName}'s deals stall at Qualified (${pct(funnelRep.steps[0].rate)} advance vs ${pct(funnelRest.steps[0].rate)} for everyone else)` : ""}`}
+        subtitle={`Closed new-logo SQOs (${funnelAll.deals} deals). Won deals passed every stage; lost deals stop at the stage they were lost in. Click a "lost" count for the deals.`}
+      >
+        <div className="overflow-x-auto">
+          <table className="tabular w-full min-w-max text-sm">
+            <thead className="border-b border-black/10">
+              <tr>
+                <Th>From stage → next</Th>
+                <Th right metric="stageConversion">All</Th>
+                {funnelSeg.map((x) => (
+                  <Th key={x.seg} right metric="stageConversion">{x.seg}</Th>
+                ))}
+                {funnelRep && <Th right metric="stageConversion">{outlierRep!.repName.split(" ")[0]}</Th>}
+                {funnelRest && <Th right metric="stageConversion">Rest of team</Th>}
+                <Th right>Lost here</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {funnelAll.steps.map((st, k) => {
+                const cell = (f: ReturnType<typeof stageFunnel> | null) =>
+                  f ? (
+                    <>
+                      {pct(f.steps[k].rate)} <span className={`text-[11px] ${f.steps[k].reached < SMALL_SAMPLE ? "text-[#7a5300]" : "text-ink-2"}`}>({f.steps[k].reached}{f.steps[k].reached < SMALL_SAMPLE ? ", small" : ""})</span>
+                    </>
+                  ) : null;
+                return (
+                  <tr key={st.stage} className={`border-b border-black/5 ${st.stage === worstStep.stage ? "bg-[#fff4d6]" : ""}`}>
+                    <td className="px-3 py-1.5 font-medium">{stageShort(st.stage)} → {k + 1 < funnelAll.steps.length ? stageShort(funnelAll.steps[k + 1].stage) : "Won"}</td>
+                    <td className="px-3 py-1.5 text-right">{cell(funnelAll)}</td>
+                    {funnelSeg.map((x) => (
+                      <td key={x.seg} className="px-3 py-1.5 text-right">{cell(x.f)}</td>
+                    ))}
+                    {funnelRep && <td className="px-3 py-1.5 text-right">{cell(funnelRep)}</td>}
+                    {funnelRest && <td className="px-3 py-1.5 text-right">{cell(funnelRest)}</td>}
+                    <td className="px-3 py-1.5 text-right">
+                      <L href={dealsHref({ lostAt: st.stage, type: "New Logo", status: "lost", title: `New-logo SQOs lost at ${stageShort(st.stage)}` })}>{st.lostHere}</L>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <SourceNote>(n) = deals that reached the stage. The highlighted row is the leakiest step. Stage at loss comes from the CRM&apos;s stage history on each lost deal.</SourceNote>
       </Section>
 
       {/* Reps */}
@@ -479,7 +534,9 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 <Th right metric="quota">Q4 quota</Th>
                 <Th right metric="won">Won</Th>
                 <Th right metric="openPipeline">Open</Th>
-                <Th right metric="coverage">Coverage</Th>
+                <Th right metric="coverage">Coverage (3x target)</Th>
+                <Th right metric="commit">Commit</Th>
+                <Th right metric="repForecast">Win-rate forecast (range)</Th>
                 <Th right metric="projectedAttainment">Projected</Th>
                 <Th right metric="sqlToSqo">SQL → SQO (n)</Th>
                 <Th right metric="zScore">z</Th>
@@ -501,8 +558,19 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="px-3 py-1.5 text-right">{usd(r.quota)}</td>
                   <td className="px-3 py-1.5 text-right"><L href={dealsHref({ owner: r.repId, status: "won", type: "New Logo", quarter: "current", title: `${r.repName}: won this quarter` })}>{usd(r.won)}</L></td>
                   <td className="px-3 py-1.5 text-right"><L href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })}>{usd(r.openPipeline)}</L></td>
-                  <td className="px-3 py-1.5 text-right"><L href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline (coverage)` })}>{ratioX(r.coverage)}</L></td>
-                  <td className="px-3 py-1.5 text-right"><L href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: Q4 deals (won + open)` })}>{pct(r.projectedAttainment)}</L></td>
+                  <td className="px-3 py-1.5 text-right">
+                    <Link href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline (coverage)` })} className="hover:opacity-80">
+                      <Pill tone={(r.coverage ?? 0) >= 3 ? "good" : (r.coverage ?? 0) >= 2 ? "warn" : "bad"}>{ratioX(r.coverage)}</Pill>
+                    </Link>
+                  </td>
+                  <td className="px-3 py-1.5 text-right"><L href={dealsHref({ owner: r.repId, forecast: "commit", type: "New Logo", quarter: "current", title: `${r.repName}: Commit (won + open Commit)` })}>{usd(r.commit)}</L></td>
+                  <td className="px-3 py-1.5 text-right">
+                    <L strong href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: Q4 deals behind the forecast` })}>{usd(r.winRateForecast)}</L>{" "}
+                    <span className="text-[11px] text-ink-2">({usd(r.winRateForecast * (w.forecast.low / w.forecast.value))}–{usd(r.winRateForecast * (w.forecast.high / w.forecast.value))})</span>
+                  </td>
+                  <td className="px-3 py-1.5 text-right">
+                    <Pill tone={(r.projectedAttainment ?? 0) >= 0.97 ? "good" : (r.projectedAttainment ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.projectedAttainment)}</Pill>
+                  </td>
                   <td className="px-3 py-1.5 text-right">
                     <L href={dealsHref({ owner: r.repId, type: "New Logo", title: `${r.repName}: SQLs and SQOs` })}>{pct(r.conv.sqlToSqo)}</L>{" "}
                     <span className={`text-[11px] ${r.conv.sqls < SMALL_SAMPLE ? "text-[#7a5300]" : "text-ink-2"}`}>({r.conv.sqls}{r.conv.sqls < SMALL_SAMPLE ? ", small" : ""})</span>

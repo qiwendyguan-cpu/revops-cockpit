@@ -72,7 +72,8 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
         <Section title="Last week vs today" subtitle={`Values on Nov 6 and ${shortDate(SNAPSHOT)}. Bold = changed during that week.`}>
           <SimpleTable
             rightFrom={1}
-            head={["Field", "Nov 6, 2026", shortDate(SNAPSHOT)]}
+            wrap
+            head={["Field", "Nov 6", "Nov 13"]}
             rows={
               o.prev
                 ? [

@@ -77,6 +77,8 @@ export interface Opportunity {
   amountSource: string;
   forecastCategory: string;
   lossReason: string | null;
+  /** For lost SQOs: the stage the deal had reached when it was lost. */
+  lostAtStage: string | null;
   competitor: string | null;
   icpScore: number;
   /** Date the deal entered its current stage (open SQOs only). */
@@ -208,6 +210,7 @@ export function parseWorkbook(bytes: Uint8Array | Buffer): Dataset {
     amountSource: str(r.amount_source),
     forecastCategory: str(r.forecast_category),
     lossReason: strOrNull(r.loss_reason),
+    lostAtStage: strOrNull(r.lost_at_stage),
     competitor: strOrNull(r.competitor),
     icpScore: num(r.icp_score),
     stageEnteredDate: excelDate(r.stage_entered_date),

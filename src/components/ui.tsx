@@ -162,11 +162,11 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, empty }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; empty?: string }) {
+export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; empty?: string; wrap?: boolean }) {
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="tabular w-full min-w-max text-sm">
+      <table className={`tabular w-full text-sm ${wrap ? "" : "min-w-max"}`}>
         <thead className="border-b border-black/10">
           <tr>
             {head.map((h, k) => {

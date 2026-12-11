@@ -181,13 +181,25 @@ export interface RepScore extends ForecastRollup {
   segment: Segment;
   hireDate: string;
   daysSinceHire: number;
-  projectedAttainment: number | null;
+  projectedAttainment: number | null; // win-rate forecast ÷ quota (headline method)
+  winRateForecast: number;
   conv: Conversion;
   ramp: { sqos: number; target: number } | null;
   flags: RepFlag[];
 }
 
+/** Historical SQO win rate per segment (new logo, all closed SQOs). Drives the headline forecast. */
+export function segmentWinRates(ds: Dataset): Record<Segment, number> {
+  const out = {} as Record<Segment, number>;
+  for (const s of SEGMENTS) {
+    const closed = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === s && o.isSqo && o.isClosed);
+    out[s] = closed.filter((o) => o.isWon).length / Math.max(1, closed.length);
+  }
+  return out;
+}
+
 export function repScorecard(ds: Dataset): RepScore[] {
+  const wr = segmentWinRates(ds);
   const aes = ds.reps.filter((r): r is Rep & { segment: Segment } => r.role === "AE");
   const newLogo = ds.opportunities.filter(isNewLogo);
   const avgWonAcv = Object.fromEntries(
@@ -216,7 +228,9 @@ export function repScorecard(ds: Dataset): RepScore[] {
     }
 
     const flags: RepFlag[] = [];
-    const projectedAttainment = ratio(roll.expected, roll.quota);
+    // Same method as the headline: won + open Q4 SQOs × the segment's historical win rate.
+    const winRateForecast = roll.won + roll.openPipeline * wr[r.segment];
+    const projectedAttainment = ratio(winRateForecast, roll.quota);
     if (roll.coverage !== null && roll.coverage < 2) flags.push("Pipeline short");
     if (projectedAttainment !== null && projectedAttainment < 0.8) flags.push("Likely miss");
     if (
@@ -234,6 +248,7 @@ export function repScorecard(ds: Dataset): RepScore[] {
       daysSinceHire,
       ...roll,
       projectedAttainment,
+      winRateForecast,
       conv,
       ramp,
       flags,
@@ -303,4 +318,30 @@ export function openPipelineMix(ds: Dataset): { segment: Segment; bySource: Reco
     }
     return { segment, bySource };
   });
+}
+
+// ---------- stage funnel ----------
+export const OPEN_STAGES = ["1 - Qualified", "2 - Demo", "3 - Validation/POC", "4 - Proposal/Negotiation"] as const;
+
+/**
+ * Stage-to-stage conversion of closed new-logo SQOs. A won deal passed every stage; a lost deal reached
+ * the stage recorded when it was lost. reached[k] = deals that got to stage k; the last step is to Won.
+ */
+export function stageFunnel(ds: Dataset, filter: (o: Opportunity) => boolean = () => true) {
+  const closed = ds.opportunities.filter((o) => isNewLogo(o) && o.isSqo && o.isClosed && filter(o));
+  const depth = (o: Opportunity) => (o.isWon ? OPEN_STAGES.length : Math.max(0, OPEN_STAGES.indexOf((o.lostAtStage ?? "1 - Qualified") as (typeof OPEN_STAGES)[number])));
+  const reached = OPEN_STAGES.map((_, k) => closed.filter((o) => depth(o) >= k).length);
+  const won = closed.filter((o) => o.isWon).length;
+  const steps = OPEN_STAGES.map((stage, k) => {
+    const next = k + 1 < OPEN_STAGES.length ? reached[k + 1] : won;
+    return { stage, reached: reached[k], next, rate: reached[k] ? next / reached[k] : null, lostHere: reached[k] - next };
+  });
+  return { deals: closed.length, won, steps };
+}
+
+/** New-logo outbound opps created per month before and after mid-July (when ENT outbound stalled). One source for every page. */
+export function outboundPace(ds: Dataset, segment: Segment) {
+  const out = ds.opportunities.filter((o) => isNewLogo(o) && o.segment === segment && o.source === "Outbound");
+  const per = (from: string, to: string, months: number) => out.filter((o) => o.createdDate >= from && o.createdDate < to).length / months;
+  return { before: per("2026-01-01", "2026-07-15", 6.5), after: per("2026-07-15", "2026-11-14", 4) };
 }

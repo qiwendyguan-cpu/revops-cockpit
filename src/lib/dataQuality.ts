@@ -168,3 +168,13 @@ export function dqTrend(ds: Dataset) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([month, r]) => ({ month, deals: r.deals, score: r.ok / r.required, junkShare: r.junk / Math.max(1, r.required) }));
 }
+
+/** Open stage 3–4 deals whose required MEDDPICC fields include a blank or a placeholder (the "at risk" set). */
+export function atRiskDeals(ds: Dataset, owners?: string[]) {
+  return ds.opportunities.filter((o) => {
+    if (o.isClosed || !(o.stage.startsWith("3") || o.stage.startsWith("4"))) return false;
+    if (owners && !owners.includes(o.ownerId)) return false;
+    const q = dealQuality(o);
+    return q.ok < q.required.length;
+  });
+}

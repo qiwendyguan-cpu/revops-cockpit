@@ -4,7 +4,7 @@
  */
 import type { Dataset, Opportunity } from "./dataset";
 import { dataQualitySummary, dealQuality } from "./dataQuality";
-import { usd, pct } from "./format";
+import { pct, shortDate, usd } from "./format";
 import { creationPace, slippedDeals, winRateForecast } from "./history";
 import { dealsHref } from "./links";
 import {
@@ -17,8 +17,7 @@ import {
   repScorecard,
   segmentCoverage,
   SNAPSHOT,
-  weekOfQuarter,
-} from "./metrics";
+  weekOfQuarter, outboundPace } from "./metrics";
 
 export interface Risk {
   id: string;
@@ -58,9 +57,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     if (week < RULES.coverage.fromWeek || s.coverage === null || s.coverage >= RULES.coverage.threshold) continue;
     const pace = creationPace(ds, s.gap, s.openPipeline, 3, s.segment);
     const shortBy = Math.max(0, s.quota - winRateForecast(ds, s.segment));
-    const out = newLogo.filter((o) => o.segment === s.segment && o.source === "Outbound");
-    const before = out.filter((o) => o.createdDate >= "2026-01-01" && o.createdDate < "2026-07-15").length / 6.5;
-    const after = out.filter((o) => o.createdDate >= "2026-07-15").length / 4;
+    const { before, after } = outboundPace(ds, s.segment);
     risks.push({
       id: `coverage-${s.segment}`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
@@ -123,7 +120,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       recommendation: `Tie the rest of the draw to qualified opportunities (conditional draw); route the next 4 ${r.segment} inbound leads to ${r.repName.split(" ")[0]} and pair with a tenured AE on discovery calls.`,
       owner: `${r.segment} sales manager`,
       timing: "Next 30 days",
-      evidenceHref: dealsHref({ owner: r.repId, title: `${r.repName}: all deals` }),
+      evidenceHref: dealsHref({ owner: r.repId, type: "New Logo", sqo: "1", title: `${r.repName}: SQOs so far (ramp target ${r.ramp!.target})` }),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
     });
   }
@@ -181,7 +178,7 @@ export function computeRisks(ds: Dataset): Risk[] {
 
   // 6. Junk data concentrated in a few reps
   const dq = dataQualitySummary(ds);
-  const junkReps = dq.byRep.filter((r) => r.junkShare > RULES.junk.maxShare);
+  const junkReps = dq.byRep.filter((r) => r.junkShare > RULES.junk.maxShare).sort((a, b) => b.junkShare - a.junkShare);
   if (junkReps.length) {
     const atRisk = sum(junkReps.map((r) => r.openAtRisk));
     risks.push({
@@ -191,7 +188,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       horizon: "structural",
       impact: atRisk,
       impactLabel: `${usd(atRisk)} of stage 3–4 pipeline unverified`,
-      finding: `${junkReps.length} reps enter placeholders in ${junkReps.map((r) => pct(r.junkShare)).join(" / ")} of MEDDPICC fields (everyone else ≤ ${pct(Math.max(...dq.byRep.filter((r) => r.junkShare <= RULES.junk.maxShare).map((r) => r.junkShare)))}).`,
+      finding: `${junkReps.map((r) => `${r.ownerName.split(" ")[0]} ${pct(r.junkShare)}`).join(", ")}: share of MEDDPICC fields filled with placeholders (everyone else ≤ ${pct(Math.max(...dq.byRep.filter((r) => r.junkShare <= RULES.junk.maxShare).map((r) => r.junkShare)))}).`,
       rule: `Fires when a rep's junk share of entered MEDDPICC fields > ${RULES.junk.maxShare * 100}%.`,
       recommendation: "Block stage moves when a required field is a placeholder; pre-fill Metrics, Pain and Champion from call notes so reps only confirm; review these reps' stage 3–4 deals first.",
       owner: "RevOps + sales managers",
@@ -234,7 +231,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
     if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)}; 75% of deals move within ${p75[o.stage]} days.` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times.` });
-  if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: "Slipped this week", reason: `Close date moved from ${o.prev.closeDate} to ${o.closeDate}.` });
+  if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: "Slipped this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
   if (o.isSqo && o.amountSource.startsWith("Default") && !o.stage.startsWith("1")) {
     flags.push({ code: "default-amount", label: "Default amount", reason: "Still carries the segment default value after discovery." });
   }

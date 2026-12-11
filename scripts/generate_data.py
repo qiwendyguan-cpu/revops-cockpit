@@ -845,8 +845,8 @@ def save(accounts, opps, leads, quotas):
     write_table(wb.create_sheet("Leads"), list(leads[0]), leads, dates=("created_date",))
     ocols = ["opp_id", "account_id", "account_name", "segment", "type", "source", "source_detail", "use_case",
              "owner_id", "owner_name", "sdr_id", "created_date", "sqo_date", "close_date", "stage", "is_sqo",
-             "is_closed", "is_won", "amount", "amount_source", "forecast_category", "loss_reason", "competitor",
-             "icp_score", "stage_entered_date", "close_date_pushes", "prev_stage", "prev_amount", "prev_close_date",
+             "is_closed", "is_won", "amount", "amount_source", "forecast_category", "loss_reason", "lost_at_stage",
+             "competitor", "icp_score", "stage_entered_date", "close_date_pushes", "prev_stage", "prev_amount", "prev_close_date",
              "prev_forecast_category"] + ["meddpicc_" + f.lower().replace(" ", "_") for f in MEDDPICC]
     write_table(wb.create_sheet("Opportunities"), ocols, opps, money=("amount", "prev_amount"),
                 dates=("created_date", "sqo_date", "close_date", "stage_entered_date", "prev_close_date"))
@@ -879,12 +879,29 @@ def save(accounts, opps, leads, quotas):
     print(f"\nSaved {OUT}")
 
 
+def set_lost_stage(opps):
+    """Record the stage a lost SQO had reached when it was lost (CRMs keep this as stage history).
+
+    Uses its own RNG keyed by opp id, so the main stream and every other field are unchanged.
+    Deals from the buddy-buddy rep mostly die early: they were never really qualified.
+    """
+    stages = ["1 - Qualified", "2 - Demo", "3 - Validation/POC", "4 - Proposal/Negotiation"]
+    for o in opps:
+        o["lost_at_stage"] = None
+        if o["is_closed"] and not o["is_won"] and o["sqo_date"]:
+            r = random.Random(f"lost-stage-{o['opp_id']}")
+            w = [55, 30, 10, 5] if o["owner_id"] == BUDDY_AE else [30, 30, 25, 15]
+            o["lost_at_stage"] = r.choices(stages, weights=w)[0]
+    return opps
+
+
 def main():
     accounts = make_accounts()
     quotas = quota_rows()
     opps = make_opps(accounts)
     opps = calibrate_open_pipeline(opps, accounts, quotas)
     opps = add_prior_week(opps)
+    opps = set_lost_stage(opps)
     med = fill_meddpicc(opps)
     set_arr(accounts, opps)
     leads = make_leads(accounts, opps)

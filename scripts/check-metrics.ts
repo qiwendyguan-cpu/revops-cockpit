@@ -6,14 +6,17 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseWorkbook } from "../src/lib/dataset";
 import { applyDealFilters, parseDealFilters } from "../src/lib/dealQuery";
+import { atRiskDeals, dataQualitySummary } from "../src/lib/dataQuality";
 import { computeRisks } from "../src/lib/risks";
 import { buildWbr } from "../src/lib/wbr";
 import {
   companyForecast,
   conversion,
   funnelBySource,
+  pipelineCreatedByMonth,
   repScorecard,
   segmentCoverage,
+  stageFunnel,
 } from "../src/lib/metrics";
 
 const ds = parseWorkbook(readFileSync(path.join(process.cwd(), "data", "revops_dataset.xlsx")));
@@ -99,6 +102,20 @@ expect("Only A06 flagged Loose qualification",
     expect(`Drill: ${seg.segment} best case = deal list`, Math.abs(best - seg.bestCase) < 1, `${best} vs ${seg.bestCase}`);
   }
   expect("Forecast last week < this week's won + open", w.forecast.prev > 0, `${Math.round(w.forecast.prev)}`);
+  for (const m of pipelineCreatedByMonth(ds)) {
+    const bar = Object.values(m.bySource).reduce((x, y) => x + y, 0);
+    const list = applyDealFilters(ds, parseDealFilters({ sqoMonth: m.month })).reduce((x, o) => x + o.amount, 0);
+    if (Math.abs(bar - list) >= 1) expect(`Drill: SQO-month ${m.month} bar = deal list`, false, `${bar} vs ${list}`);
+  }
+  expect("Drill: every SQO-month bar = its deal list", true, "");
+  const dqs = dataQualitySummary(ds);
+  const worstReps = dqs.byRep.filter((r) => r.junkShare > 0.25);
+  const tileAtRisk = worstReps.reduce((x, r) => x + r.openAtRisk, 0);
+  const atRiskSum = atRiskDeals(ds, worstReps.map((r) => r.ownerId)).reduce((x, o) => x + o.amount, 0);
+  expect("Drill: DQ pipeline-at-risk tile = its deal list", Math.abs(tileAtRisk - atRiskSum) < 1, `${tileAtRisk} vs ${atRiskSum}`);
+  const lostFunnel = stageFunnel(ds).steps.reduce((x, st) => x + st.lostHere, 0);
+  const lostSqos = ds.opportunities.filter((o) => o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).length;
+  expect("Stage funnel: lost-at-stage counts sum to lost SQOs", lostFunnel === lostSqos, `${lostFunnel} vs ${lostSqos}`);
   expect("Drill: slipped risk count = slipped deal list", !slipRisk || slipRisk.title.startsWith(String(slipped)), `${slipped} deals`);
   expect("Waterfall reconciles", w.waterfall.reconciles, "");
 }

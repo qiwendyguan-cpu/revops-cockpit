@@ -11,6 +11,7 @@ import {
   STAGE_PROB,
   daysBetween,
   quarterOf,
+  segmentWinRates,
   viewNow,
   viewPrev,
   type DealView,
@@ -159,14 +160,8 @@ export function backtest(ds: Dataset): BacktestRow[] {
 }
 
 /** SQO win rate (count) by segment across all closed new-logo SQOs. Used by the win-rate forecast method. */
-export function segmentWinRates(ds: Dataset): Record<Segment, number> {
-  const out = {} as Record<Segment, number>;
-  for (const s of ["SMB", "MM", "ENT"] as Segment[]) {
-    const closed = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === s && o.isSqo && o.isClosed);
-    out[s] = closed.filter((o) => o.isWon).length / Math.max(1, closed.length);
-  }
-  return out;
-}
+
+export { segmentWinRates };
 
 /** Forecast by the win-rate method: closed won + Σ open amount × segment win rate. */
 export function winRateForecast(ds: Dataset, segment?: Segment): number {

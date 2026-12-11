@@ -34,6 +34,10 @@ const LABELS: Partial<Record<keyof DealFilters, string>> = {
   dq: "Data quality",
   hygiene: "Hygiene",
   forecast: "Forecast roll-up",
+  created: "Created in",
+  sqoMonth: "Became SQO in",
+  lostAt: "Lost at stage",
+  sqo: "Reached SQO",
   ids: "Deals",
 };
 

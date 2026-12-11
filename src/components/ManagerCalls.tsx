@@ -31,11 +31,15 @@ export function ManagerCalls({ rows }: { rows: { segment: string; quota: number;
         <thead className="border-b border-black/10">
           <tr>
             <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-ink-2">Segment</th>
-            <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-ink-2">Model (win rate)</th>
+            <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-ink-2">
+              Model (win rate) <InfoTip metric="repForecast" />
+            </th>
             <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-ink-2">
               Manager call <InfoTip metric="managerCall" />
             </th>
-            <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-ink-2">Call − model</th>
+            <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-ink-2">
+              Call − model <InfoTip metric="callMinusModel" />
+            </th>
             <th scope="col" className="px-3 py-2 text-right text-xs font-medium text-ink-2">Call vs quota</th>
           </tr>
         </thead>

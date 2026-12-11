@@ -66,13 +66,15 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         </Section>
 
         <Section
-          title={
-            (tiers[0].winRate ?? 0) > (tiers[2].winRate ?? 0)
-              ? `Tier A wins ${pct(tiers[0].winRate)} vs ${pct(tiers[2].winRate)} for tier C: the score predicts outcomes`
-              : `Tier A wins ${pct(tiers[0].winRate)} vs ${pct(tiers[2].winRate)} for tier C: these weights don't predict outcomes`
-          }
+          title={(() => {
+            const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
+            const spread = `A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
+            if (A > B && B > C && A - C >= 0.08) return `The score predicts outcomes: ${spread}`;
+            if (A > C) return `The score only partly predicts outcomes: ${spread}. Tier A wins most, but ${B < C ? "B does no better than C" : "the spread is narrow"}, so these weights need tuning`;
+            return `These weights don't predict outcomes: ${spread}`;
+          })()}
           subtitle="Closed new-logo SQOs at accounts in each tier, scored with the weights above. Move a weight and watch the spread: the best weights widen it."
-          takeaway="This is an out-of-sample test. In the generator, wins depend on a hidden fit signal (the account's data-team maturity, plus industry and funding at different weights) that the ICP formula never sees, so a wide A-to-C spread means the formula is genuinely picking good accounts."
+          takeaway="This is an out-of-sample test. In the generator, wins depend on a hidden fit signal (the account's data-team maturity, plus industry and funding at different weights) that the ICP formula never sees. A clean A > B > C ladder with a wide spread would mean the formula picks good accounts; a flat or inverted ladder means re-weighting, which you can try with the sliders."
         >
           <SimpleTable
             rightFrom={1}

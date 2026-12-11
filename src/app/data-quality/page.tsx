@@ -4,7 +4,7 @@ import { CountLine } from "@/components/charts";
 import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { DqReview } from "@/components/DqReview";
-import { dataQualitySummary, dqTrend, hygiene, isJunk, REQUIRED_BY_STAGE } from "@/lib/dataQuality";
+import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk, REQUIRED_BY_STAGE } from "@/lib/dataQuality";
 import { MEDDPICC_FIELDS } from "@/lib/dataset";
 import { monthLabel, pct, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
@@ -22,6 +22,7 @@ export default async function DataQualityPage() {
   const reps = [...dq.byRep].sort((a, b) => b.junkShare - a.junkShare);
   const worst = reps.filter((r) => r.junkShare > 0.25);
   const atRisk = worst.reduce((a, r) => a + r.openAtRisk, 0);
+  const atRiskIds = atRiskDeals(ds, worst.map((r) => r.ownerId)).map((o) => o.oppId);
   // Most common placeholder values, so the rule can be audited.
   const counts = new Map<string, number>();
   for (const o of ds.opportunities) for (const f of MEDDPICC_FIELDS) {
@@ -38,8 +39,8 @@ export default async function DataQualityPage() {
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiTile metric="dqScore" value={pct(dq.dqScore)} sub={<span>{dq.ok.toLocaleString()} of {dq.required.toLocaleString()} required fields usable</span>} />
-        <KpiTile metric="completeness" label="Placeholder share" value={pct(dq.junkShare)} sub={<span>of fields that were filled in</span>} />
-        <KpiTile metric="junkValue" value={usd(atRisk)} sub={<span>open stage 3–4 pipeline, {worst.length} reps</span>} href={dealsHref({ dq: "issues", status: "open", title: "Open deals with MEDDPICC gaps" })} hrefLabel="See deals with gaps" />
+        <KpiTile metric="placeholderShare" label="Placeholder share" value={pct(dq.junkShare)} sub={<span>of fields that were filled in</span>} />
+        <KpiTile metric="stageAtRisk" label="Pipeline at risk" value={usd(atRisk)} sub={<span>open stage 3–4 pipeline of the {worst.length} placeholder-heavy reps</span>} href={dealsHref({ ids: atRiskIds, title: `Open stage 3–4 deals with MEDDPICC gaps (${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")})` })} hrefLabel={`See the ${atRiskIds.length} deals`} />
         <KpiTile metric="completeness" label="Deals with gaps" value={String(dq.dealsWithIssues.length)} sub={<span>missing or placeholder required fields</span>} href={dealsHref({ dq: "issues", title: "All deals with MEDDPICC gaps" })} />
       </div>
 
@@ -100,7 +101,7 @@ export default async function DataQualityPage() {
                   <Th right metric="completeness">Completeness</Th>
                   <Th right metric="placeholderShare">Placeholder share</Th>
                   <Th right metric="blankRequired">Blank</Th>
-                  <Th right metric="junkValue">Open stage 3–4 at risk</Th>
+                  <Th right metric="stageAtRisk">Open stage 3–4 at risk</Th>
                   <Th>Drill</Th>
                 </tr>
               </thead>
@@ -146,7 +147,7 @@ export default async function DataQualityPage() {
               A value is a placeholder if it is two characters or fewer, or matches a placeholder word or punctuation run (n/a, TBD, none, test, asdf, ???, …). Most common values found:
             </p>
             <SimpleTable head={["Value", "Times"]} rows={junkValues.map(([v, n]) => [<code key={v}>{v}</code>, n])} />
-            <SourceNote>A model can catch subtler junk (&quot;champion is the champion&quot;); here a rule keeps the score reproducible. The next step would be an AI pass that proposes flags for a human to confirm.</SourceNote>
+            <SourceNote>A model can catch subtler junk (&quot;champion is the champion&quot;); here a rule keeps the score reproducible. The second-opinion review above is that pass: it proposes flags, and a person confirms each one.</SourceNote>
           </Section>
           <Section title="AI governance" subtitle="How the leadership summary on the WBR is kept honest.">
             <ul className="list-disc space-y-2 pl-5 text-sm">

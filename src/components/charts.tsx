@@ -26,7 +26,7 @@ const C = { ink: "#191919", ink2: "#666666", grid: "#e7e7e7", axis: "#c2c2c2", g
 
 const money = (n: number) => {
   const a = Math.abs(n);
-  const s = a >= 1e6 ? `$${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `$${Math.round(a / 1e3)}K` : `$${Math.round(a)}`;
+  const s = a >= 1e6 ? `$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, "")}M` : a >= 1e3 ? `$${Math.round(a / 1e3)}K` : `$${Math.round(a)}`;
   return n < 0 ? `−${s}` : s;
 };
 const axisProps = { stroke: C.axis, tick: { fill: C.ink2, fontSize: 11 }, tickLine: false } as const;
@@ -83,7 +83,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs }: { data: Wat
           {...tooltipStyle}
           formatter={(_v, _n, item) => {
             const p = item.payload as (typeof rows)[number];
-            return [p.kind === "total" ? money(p.value) : `${p.value >= 0 ? "+" : "−"}${money(Math.abs(p.value))}`, p.kind === "total" ? "Pipeline" : "Change"];
+            return [p.kind === "total" ? money(p.value) : `${p.value >= 0 ? "+" : "−"}${money(Math.abs(p.value))}`, p.kind === "total" ? "Total" : "Change"];
           }}
         />
         <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
