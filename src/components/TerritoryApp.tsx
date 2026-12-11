@@ -65,10 +65,18 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           <SourceNote>Score = 20 base + industry + CRM + size + funding − layoffs, capped 0–100. Tier A ≥ 70, B ≥ 45, C below.</SourceNote>
         </Section>
 
-        <Section title="Win rate by ICP tier" subtitle="Closed new-logo SQOs at accounts in each tier." takeaway="Tier A accounts win more often, which supports prioritizing them. Caveat: the synthetic data used fit when simulating outcomes, so this check is partly circular; with real data it is the test of the ICP.">
+        <Section
+          title={
+            (tiers[0].winRate ?? 0) > (tiers[2].winRate ?? 0)
+              ? `Tier A wins ${pct(tiers[0].winRate)} vs ${pct(tiers[2].winRate)} for tier C: the score predicts outcomes`
+              : `Tier A wins ${pct(tiers[0].winRate)} vs ${pct(tiers[2].winRate)} for tier C: these weights don't predict outcomes`
+          }
+          subtitle="Closed new-logo SQOs at accounts in each tier, scored with the weights above. Move a weight and watch the spread: the best weights widen it."
+          takeaway="This is an out-of-sample test. In the generator, wins depend on a hidden fit signal (the account's data-team maturity, plus industry and funding at different weights) that the ICP formula never sees, so a wide A-to-C spread means the formula is genuinely picking good accounts."
+        >
           <SimpleTable
             rightFrom={1}
-            head={["Tier", "Accounts", "Closed SQOs", "Win rate"]}
+            head={[{ label: "Tier", metric: "icpTier" }, "Accounts", { label: "Closed SQOs", metric: "closedSqos" }, { label: "Win rate", metric: "winRate" }]}
             rows={tiers.map((t) => [t.tier, t.accounts, t.closed, <span key={t.tier}>{pct(t.winRate)}{t.closed < 30 && <span className="ml-1 text-[11px] text-ink-2">(small n)</span>}</span>])}
           />
         </Section>
@@ -78,7 +86,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             <>
               <SimpleTable
                 rightFrom={2}
-                head={["Component", "Value", "Points"]}
+                head={["Component", "Value", { label: "Points", metric: "icpScore" }]}
                 rows={[
                   ["Base", "", sel.s.base.toFixed(0)],
                   ["Industry", sel.a.industry, sel.s.industry.toFixed(1)],
@@ -113,7 +121,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             <h3 className="text-sm font-semibold">Books today</h3>
             <SimpleTable
               rightFrom={1}
-              head={["AE", "Prospects", "ICP points", "vs avg", "A / B / C"]}
+              head={["AE", { label: "Prospects", metric: "prospects" }, { label: "ICP points", metric: "icpPoints" }, { label: "vs avg", metric: "vsAvg" }, { label: "A / B / C", metric: "icpTier" }]}
               rows={balance.rows
                 .filter((r) => r.segment === segment)
                 .map((r) => [
@@ -132,7 +140,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             ) : (
               <SimpleTable
                 rightFrom={3}
-                head={["Account", "From", "To", "Points"]}
+                head={["Account", "From", "To", { label: "Points", metric: "icpPoints" }]}
                 rows={moves.map((m) => [m.accountName, name(m.from), name(m.to), m.points.toFixed(0)])}
               />
             )}

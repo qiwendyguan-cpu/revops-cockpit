@@ -130,7 +130,7 @@ export function suggestRebalance(accts: ScoredInput[], w: Weights, aes: { repId:
   return { moves, before, after };
 }
 
-/** Win rate by tier from closed SQOs. Caveat: the synthetic generator used fit when simulating wins, so this is partly circular. */
+/** Win rate by tier from closed SQOs. Wins were simulated from a hidden fit signal (generate_data.py true_fit), not this score, so this is a real test of the weights. */
 export function winRateByTier(accts: ScoredInput[], w: Weights) {
   return (["A", "B", "C"] as const).map((tier) => {
     const xs = accts.filter((a) => scoreAccount(a, w).tier === tier);

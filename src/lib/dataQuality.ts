@@ -145,3 +145,26 @@ export function hygiene(ds: Dataset) {
     junkAmount: open.filter(isJunkAmount).length,
   };
 }
+
+/**
+ * Data-quality score over time, by the month each deal became an SQO (the CRM keeps no field history,
+ * so the cohort month stands in for "when the data was entered"). Score = usable required fields ÷ required.
+ */
+export function dqTrend(ds: Dataset) {
+  const months = new Map<string, { required: number; ok: number; junk: number; deals: number }>();
+  for (const o of ds.opportunities) {
+    if (!o.sqoDate || o.sqoDate < "2025-12-01") continue;
+    const q = dealQuality(o);
+    if (!q.required.length) continue;
+    const m = o.sqoDate.slice(0, 7);
+    const row = months.get(m) ?? { required: 0, ok: 0, junk: 0, deals: 0 };
+    row.required += q.required.length;
+    row.ok += q.ok;
+    row.junk += q.junk;
+    row.deals += 1;
+    months.set(m, row);
+  }
+  return [...months.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, r]) => ({ month, deals: r.deals, score: r.ok / r.required, junkShare: r.junk / Math.max(1, r.required) }));
+}

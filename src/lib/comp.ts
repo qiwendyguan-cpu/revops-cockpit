@@ -150,13 +150,14 @@ export interface DrawMonth {
  * monthly quota). Recoverable: the AE gets max(draw, earned) while the draw runs; any draw above earned commission
  * is a balance paid back out of later commission. Non-recoverable: the AE keeps the difference.
  */
-export function recoverableDraw(c: CompInputs, rampShare = [0, 0, 0.25, 0.5, 0.75, 1], drawMonths = 3) {
+export function recoverableDraw(c: CompInputs, rampShare = [0, 0, 0.25, 0.5, 0.75, 1], drawShare = [1, 1, 0.5]) {
+  const drawMonths = drawShare.length;
   const { quota, baseRate } = planBasics(c);
   const monthlyVar = (c.ote * (1 - c.baseShare)) / 12;
   let balance = 0;
   const rows: DrawMonth[] = rampShare.map((share, k) => {
     const earned = (quota / 12) * share * baseRate;
-    const draw = k < drawMonths ? monthlyVar : 0;
+    const draw = k < drawMonths ? monthlyVar * drawShare[k] : 0;
     let paidRecoverable: number;
     if (k < drawMonths) {
       paidRecoverable = Math.max(draw, earned);

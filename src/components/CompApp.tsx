@@ -90,7 +90,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     const comm = t.reduce((a, x) => a + x.commission, 0);
     return { ...o, commission: comm, cos: comm / Math.max(1, booked), above: t.filter((x) => x.attainment >= 1).length };
   });
-  const draws = recoverableDraw({ ...c, ote: (reps.find((r) => r.ramp) ?? rep).ote });
+  const draws = recoverableDraw({ ...c, ote: owen.ote });
   const team = reps.map((r) => {
     const rc = { ...c, ote: r.ote };
     const booked = r.bookings.reduce((a, x) => a + x, 0);
@@ -156,7 +156,11 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section
-          title={`Rolling quota pays ${usd(rvq.quarterlyTotal - rvq.rollingTotal)} less for the same bookings`}
+          title={
+            Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1
+              ? "Rolling and quarterly quota pay the same for these bookings"
+              : `Rolling quota pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} than quarterly for the same bookings`
+          }
           subtitle={`${rep.repName}'s actual FY26 new-logo bookings by quarter (Q4 to date). Quarterly plans pay the accelerator on any quarter above its quota, even after a missed quarter.`}
           takeaway="A rolling (cumulative) quota stops sandbagging and deal-shifting between quarters: there is no prize for pushing a deal into a quarter that is already over plan."
         >
@@ -207,7 +211,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Section
           title={`A recoverable draw claws back ${usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months`}
-          subtitle="New AE, draw paid in months 1–3, commission ramping 0 → 100% of quota pace by month 6. Recoverable: unearned draw is repaid from later commission. Non-recoverable: the AE keeps it."
+          subtitle={`${owen.repName}'s plan: the same ${usd(draws.rows.reduce((a, r) => a + r.draw, 0))} unconditional draw as above (months 1–2 full, month 3 half), with commission ramping 0 → 100% of quota pace by month 6. Recoverable: unearned draw is repaid from later commission. Non-recoverable: the AE keeps it.`}
         >
           <SimpleTable
             head={["Month", { label: "Draw", metric: "draw" }, { label: "Commission earned", metric: "commission" }, "Paid (recoverable)", "Balance owed", "Paid (non-recoverable)"]}

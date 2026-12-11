@@ -12,7 +12,7 @@ export default function PlannerPage({ searchParams }: PageProps<"/planner">) {
     <>
       <PageHeader
         title="FY2027 capacity & quota plan"
-        lead="From $10M to $20M ARR: how much must come from new logos, how much quota to hand out, and how many AEs, SEs and CSMs to hire by when. Move a driver and every number updates; the URL keeps your scenario so you can share it."
+        lead="From today's $10M ARR to the FY27 target (default $20M, adjustable below): how much must come from new logos, how much quota to hand out, and how many AEs, SEs and CSMs to hire by when. Move a driver and every number updates; the URL keeps your scenario so you can share it."
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading planner…</p>}>
         <PlannerBody searchParams={searchParams} />

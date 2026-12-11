@@ -228,10 +228,15 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
         </Section>
 
         <Section
-          title={`${triggers.filter((t) => t.status === "met").length} trigger${triggers.filter((t) => t.status === "met").length === 1 ? "" : "s"} fired; coverage is within 10% of the Conservative trigger`}
+          title={(() => {
+            const met = triggers.filter((t) => t.status === "met");
+            const near = triggers.filter((t) => t.status === "near");
+            return `${met.length} trigger${met.length === 1 ? "" : "s"} fired${met.length ? ` (${met.map((t) => t.label).join(", ")})` : ""}${near.length ? `; ${near.length} within 10%: ${near.map((t) => `${t.scenario} ${t.label}`).join(", ")}` : ""}`;
+          })()}
           subtitle="Triggers agreed before the year starts, checked against today's actuals."
         >
-          <table className="tabular w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <th scope="col" className="px-2 py-2 text-left text-xs font-medium text-ink-2">Move to</th>
@@ -256,6 +261,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
               })}
             </tbody>
           </table>
+          </div>
           <SourceNote>Coverage is near the Conservative trigger: watch it in the next two WBRs before committing the Base hiring plan.</SourceNote>
         </Section>
       </div>
@@ -287,19 +293,26 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
             ["OTE by segment", SEGS.map((x) => `${x} ${usd(defaults.ote[x])}`).join(" · "), "Data: Reps sheet (San Francisco comp)"],
             ["Existing AEs and tenure", `${existing.length} AEs`, "Data: Reps sheet hire dates"],
             ["CSMs today", String(defaults.currentCsms), "Derived: today's book at the customers-per-CSM ratios"],
-            ...Object.values(ASSUMPTIONS).map((a) => [
-              a.label,
-              typeof a.value === "number"
-                ? a.value >= 1000
-                  ? usd(a.value)
-                  : a.value < 2 && a.label !== "Quota ÷ OTE"
-                    ? pct(a.value)
-                    : String(a.value)
-                : Array.isArray(a.value)
-                  ? a.value.join(", ")
-                  : Object.entries(a.value).map(([k, v]) => `${k}: ${typeof v === "object" ? (Array.isArray(v) ? v.map((x: number) => `${x * 100}%`).join("/") : Object.entries(v as Record<string, number>).map(([kk, vv]) => `${kk} ${vv}`).join(", ")) : v}`).join(" · "),
-              a.source,
-            ]),
+            ...Object.entries(ASSUMPTIONS).map(([key, a]) => {
+              const num = (v: number) => (v >= 1000 ? usd(v) : v < 2 && key !== "quotaMultiple" ? pct(v) : String(v));
+              const fmt = (v: unknown): string =>
+                typeof v === "number"
+                  ? num(v)
+                  : Array.isArray(v)
+                    ? v.map((x: number) => `${Math.round(x * 100)}%`).join("/")
+                    : Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k} ${typeof x === "object" ? fmt(x) : typeof x === "number" ? (Math.abs(x) < 1 && key !== "logosPerCsm" ? `${x > 0 ? "+" : ""}${Math.round(x * 100)}${key === "scenarios" ? " pts" : "%"}` : String(x)) : String(x)}`).join(" · ");
+              // When a driver on this page overrides the default, show both.
+              const live = (inputs as unknown as Record<string, unknown>)[key];
+              const changed = live !== undefined && JSON.stringify(live) !== JSON.stringify(a.value);
+              return [
+                a.label,
+                <span key={key}>
+                  {fmt(a.value)}
+                  {changed && <span className="ml-1 font-semibold text-ink">→ now {fmt(live)}</span>}
+                </span>,
+                a.source,
+              ];
+            }),
           ]}
         />
       </Section>

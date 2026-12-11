@@ -57,8 +57,8 @@ export const METRICS = {
   },
   forecastRange: {
     label: "Forecast range",
-    definition: "Expected value adjusted by the best and worst week-7 forecast errors in Q1–Q3 (reconstructed backtest).",
-    source: "history.ts backtest()",
+    definition: "The win-rate forecast (won + open Q4 SQOs × segment win rate), widened by that method's best and worst week-7 errors in Q1–Q3 (reconstructed backtest). The headline uses this method; the stage-probability forecast is shown for comparison.",
+    source: "history.ts winRateForecast(), forecastRange(…, \"winRate\")",
   },
   projectedAttainment: {
     label: "Projected attainment",
@@ -259,6 +259,51 @@ export const METRICS = {
     label: "Junk amount",
     definition: "An open SQO at stage 2 or later that still carries the segment default amount, or an amount under $1,000.",
     source: "dataQuality.ts hygiene()",
+  },
+  placeholderShare: {
+    label: "Placeholder share",
+    definition: "Required MEDDPICC fields filled with a placeholder (n/a, tbd, '-', '?', ≤ 2 characters…) ÷ required fields filled. High share = fields filled to pass validation, not to qualify.",
+    source: "dataQuality.ts isJunk()",
+  },
+  blankRequired: {
+    label: "Blank",
+    definition: "Required MEDDPICC fields left empty for the deal's stage.",
+    source: "dataQuality.ts REQUIRED_BY_STAGE",
+  },
+  dqDeals: {
+    label: "Deals",
+    definition: "Deals at stage 1 or later (open or closed) where MEDDPICC fields are required.",
+    source: "dataQuality.ts dataQualitySummary()",
+  },
+  usable: {
+    label: "Usable",
+    definition: "Required fields that are filled with a real answer (not blank, not a placeholder) ÷ required fields.",
+    source: "dataQuality.ts dealQuality()",
+  },
+  icpTier: {
+    label: "ICP tier",
+    definition: "A ≥ 70 points, B ≥ 45, C below. Points come from the weighted ICP formula above.",
+    source: "territory.ts scoreAccount()",
+  },
+  prospects: {
+    label: "Prospects",
+    definition: "Accounts in the AE's book with no closed-won deal yet.",
+    source: "territory.ts bookBalance()",
+  },
+  icpPoints: {
+    label: "ICP points",
+    definition: "Sum of ICP scores across the AE's prospects: a measure of book quality, not just size.",
+    source: "territory.ts bookBalance()",
+  },
+  vsAvg: {
+    label: "vs avg",
+    definition: "This AE's ICP points ÷ the segment average, minus 1. ±10% is balanced.",
+    source: "territory.ts bookBalance()",
+  },
+  closedSqos: {
+    label: "Closed SQOs",
+    definition: "Opportunities that reached SQO and then closed won or lost. The denominator of win rate.",
+    source: "metrics.ts conversion()",
   },
 } satisfies Record<string, MetricDef>;
 

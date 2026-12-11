@@ -41,32 +41,22 @@ export interface NumberCheck {
 }
 
 /** Every $, % and x figure in the narrative must match a payload number (within display rounding). */
+/**
+ * Every $, % and x figure in the text must equal some payload number *as the app displays it*
+ * (usd(), pct(), ratioX()). No tolerance beyond the app's own rounding, and percentages must match a
+ * payload fraction, not any raw number that happens to share digits.
+ */
 export function checkNumbers(body: NarrativeBody, payload: unknown): { ok: boolean; checks: NumberCheck[] } {
   const nums = collectNumbers(payload);
+  const shown = new Set<string>();
+  const norm = (t: string) => t.replace(/[\s,−-]/g, "");
+  for (const n of nums) {
+    const a = Math.abs(n);
+    [usd(a), usd(a, { exact: true }), pct(a), pct(a, 1), ratioX(a, 0), ratioX(a), ratioX(a, 2)].forEach((f) => shown.add(norm(f)));
+  }
   const text = [body.headline, ...body.bullets.map((b) => b.text), body.ask].join(" ");
   const re = /\$\s?\d[\d,]*(?:\.\d+)?\s?[KMB]?|\d+(?:\.\d+)?\s?%|\d+(?:\.\d+)?x\b/g;
-  const checks = (text.match(re) ?? []).map((token) => {
-    const t = token.replace(/[\s,]/g, "");
-    let found = false;
-    if (t.startsWith("$")) {
-      const m = /\$(\d+(?:\.\d+)?)([KMB]?)/.exec(t)!;
-      const mult = { K: 1e3, M: 1e6, B: 1e9, "": 1 }[m[2] as "K" | "M" | "B" | ""];
-      const v = Number(m[1]) * mult;
-      const decimals = (m[1].split(".")[1] ?? "").length;
-      const tol = (mult * Math.pow(10, -decimals)) / 2 + 1;
-      found = nums.some((n) => Math.abs(Math.abs(n) - v) <= tol);
-    } else if (t.endsWith("%")) {
-      const v = Number(t.slice(0, -1));
-      const decimals = (t.slice(0, -1).split(".")[1] ?? "").length;
-      const tol = Math.pow(10, -decimals) / 2 + 1e-9;
-      found = nums.some((n) => Math.abs(Math.abs(n) * 100 - v) <= tol || Math.abs(Math.abs(n) - v) <= tol);
-    } else {
-      const v = Number(t.slice(0, -1));
-      const decimals = (t.slice(0, -1).split(".")[1] ?? "").length;
-      found = nums.some((n) => Math.abs(n - v) <= Math.pow(10, -decimals) / 2 + 1e-9);
-    }
-    return { token, found };
-  });
+  const checks = (text.match(re) ?? []).map((token) => ({ token, found: shown.has(norm(token)) }));
   return { ok: checks.every((c) => c.found), checks };
 }
 

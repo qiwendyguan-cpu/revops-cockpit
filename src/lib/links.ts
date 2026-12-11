@@ -13,6 +13,8 @@ export interface DealFilters {
   flag?: string;
   dq?: "issues";
   hygiene?: "pastdue" | "amount";
+  /** Created in this month, YYYY-MM. */
+  created?: string;
   ids?: string[];
   title?: string;
 }

@@ -162,7 +162,8 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1 }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number }) {
+export function SimpleTable({ head, rows, rightFrom = 1, empty }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; empty?: string }) {
+  if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="tabular w-full min-w-max text-sm">
@@ -197,4 +198,18 @@ export function SimpleTable({ head, rows, rightFrom = 1 }: { head: Head[]; rows:
 
 export function SourceNote({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-[11px] text-ink-2">{children}</p>;
+}
+
+/** Keyboard-reachable drill links for a chart (the bars are clickable too, but not focusable). */
+export function ChartLinks({ label = "Drill into", links }: { label?: string; links: { label: string; href: string }[] }) {
+  return (
+    <nav aria-label={`${label} chart data`} className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+      <span className="text-ink-2">{label}:</span>
+      {links.map((l) => (
+        <a key={l.href} href={l.href} className="text-series-1 hover:underline">
+          {l.label}
+        </a>
+      ))}
+    </nav>
+  );
 }

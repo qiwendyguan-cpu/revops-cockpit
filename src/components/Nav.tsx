@@ -45,7 +45,7 @@ export function Nav() {
             ))}
           </ul>
           <p className="mt-6 text-[11px] leading-relaxed text-ink-2">
-            Numbers 1–3 mark the two-minute tour. All data is synthetic.
+            Numbers 1–3 mark the two-minute tour (verdict → why → next year). All data is synthetic.
           </p>
         </div>
       </nav>

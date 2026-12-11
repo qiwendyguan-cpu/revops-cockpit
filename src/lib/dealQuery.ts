@@ -22,6 +22,7 @@ export function parseDealFilters(sp: Record<string, string | string[] | undefine
     slipped: one("slipped") === "1" ? "1" : undefined,
     flag: one("flag"),
     dq: one("dq") === "issues" ? "issues" : undefined,
+    created: /^\d{4}-\d{2}$/.test(one("created") ?? "") ? one("created") : undefined,
     hygiene: one("hygiene") === "pastdue" ? "pastdue" : one("hygiene") === "amount" ? "amount" : undefined,
     ids: one("ids")?.split(",").filter(Boolean),
     title: one("title"),
@@ -51,6 +52,7 @@ export function applyDealFilters(ds: Dataset, f: DealFilters): Opportunity[] {
     }
     if (f.slipped === "1" && !(o.prev && !o.isClosed && o.isSqo && viewPrev(o)?.isOpenSqo && quarterOf(o.prev.closeDate) === CURRENT_QUARTER && quarterOf(o.closeDate) !== CURRENT_QUARTER)) return false;
     if (f.flag && !dealFlags(o, p75).some((x) => x.code === f.flag)) return false;
+    if (f.created && !o.createdDate.startsWith(f.created)) return false;
     if (f.hygiene === "pastdue" && !isPastDue(o)) return false;
     if (f.hygiene === "amount" && !isJunkAmount(o)) return false;
     if (f.dq === "issues") {

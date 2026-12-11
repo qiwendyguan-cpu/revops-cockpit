@@ -223,17 +223,38 @@ export function categoryMigration(ds: Dataset) {
 
 /**
  * Is quota still reachable? Compares the weekly bookings needed for the rest of the quarter with the best
- * 6-week closing pace the team has ever had (Q1–Q3, last 6 weeks of each quarter).
+ * pace the team has ever sustained over the same number of closing weeks (Q1–Q3).
  */
 export function reachability(ds: Dataset, quota: number, won: number, weeksLeft: number) {
   const wonDeals = ds.opportunities.filter((o) => o.type === "New Logo" && o.isWon);
-  const bestLate = Math.max(
-    ...[["2026-02-18", "2026-03-31"], ["2026-05-20", "2026-06-30"], ["2026-08-19", "2026-09-30"]].map(
-      ([a, b]) => sum(wonDeals.filter((o) => o.closeDate >= a && o.closeDate <= b).map((o) => o.amount)) / 6,
-    ),
-  );
   const needed = Math.max(0, quota - won) / Math.max(1, weeksLeft);
-  return { neededPerWeek: needed, bestPacePerWeek: bestLate, reachable: needed <= bestLate };
+  /** Best weekly bookings pace any past quarter (Q1–Q3) sustained over its final `weeks` weeks. */
+  const bestPaceOver = (weeks: number) =>
+    Math.max(
+      ...["2026-03-31", "2026-06-30", "2026-09-30"].map((qEnd) => {
+        const from = new Date(Date.parse(qEnd) - (7 * weeks - 1) * 86_400_000).toISOString().slice(0, 10);
+        return sum(wonDeals.filter((o) => o.closeDate >= from && o.closeDate <= qEnd).map((o) => o.amount)) / weeks;
+      }),
+    );
+  // Replay the quarter week by week: after each week, what weekly pace did the rest of the quarter need?
+  const q4Won = wonDeals.filter((o) => quarterOf(o.closeDate) === CURRENT_QUARTER);
+  const weeksElapsed = 13 - weeksLeft;
+  const byWeek = Array.from({ length: weeksElapsed }, (_, k) => {
+    const week = k + 1;
+    const end = new Date(Date.parse("2026-10-01") + (7 * week - 1) * 86_400_000).toISOString().slice(0, 10);
+    const wonBy = sum(q4Won.filter((o) => o.closeDate <= end).map((o) => o.amount));
+    const left = 13 - week;
+    const neededPerWeek = Math.max(0, quota - wonBy) / left;
+    const bestPace = bestPaceOver(left);
+    return { week, end, wonBy, neededPerWeek, bestPace, reachable: neededPerWeek <= bestPace };
+  });
+  // The week the plan became unreachable = first week after which it never became reachable again.
+  let unreachableSince: (typeof byWeek)[number] | null = null;
+  for (let k = byWeek.length - 1; k >= 0 && !byWeek[k].reachable; k--) unreachableSince = byWeek[k];
+  const bestLate = bestPaceOver(weeksLeft);
+  const quarterTotals = ["Q1 FY2026", "Q2 FY2026", "Q3 FY2026"].map((q) => ({ quarter: q, won: sum(wonDeals.filter((o) => quarterOf(o.closeDate) === q).map((o) => o.amount)) }));
+  const bestQuarter = quarterTotals.reduce((a, b) => (b.won > a.won ? b : a));
+  return { bestQuarter, neededPerWeek: needed, bestPacePerWeek: bestLate, reachable: needed <= bestLate, byWeek, unreachableSince };
 }
 
 /** A forecast with a low–high band from a method's historical error range. */

@@ -211,12 +211,12 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
     <Frame label={label} height={260}>
       <LineChart data={rows} margin={{ top: 16, right: 16, left: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={C.grid} />
-        <XAxis dataKey="x" {...axisProps} tickFormatter={(v) => `${v}%`} />
+        <XAxis dataKey="x" type="number" domain={[0, 200]} ticks={[0, 25, 50, 75, 100, 125, 150, 175, 200]} {...axisProps} tickFormatter={(v) => `${v}%`} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} />
         <Tooltip {...tooltipStyle} labelFormatter={(v) => `${v}% attainment`} formatter={(v, n) => [money(Number(v)), String(n)]} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideTopLeft", fontSize: 11, fill: C.ink }} />
-        {marker !== undefined && <ReferenceLine x={Math.round(marker * 10) * 10} stroke={C.accent} label={{ value: "Selected", position: "insideTopRight", fontSize: 11, fill: C.ink }} />}
+        {marker !== undefined && <ReferenceLine x={Math.round(marker * 10) * 10} stroke={C.accent} label={{ value: `Selected ${Math.round(marker * 100)}%`, position: "insideBottomRight", fontSize: 11, fill: C.ink }} />}
         <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} />
         <Line type="linear" dataKey="commission" name="Commission" stroke={C.accent} strokeWidth={2} dot={false} isAnimationActive={false} />
       </LineChart>

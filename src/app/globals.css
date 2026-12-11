@@ -88,3 +88,12 @@ main .grid > *,
 main .flex > * {
   min-width: 0;
 }
+
+/* Absolutely positioned children (sr-only labels in pills) must stay inside the scroll box,
+   or they widen the page on phones. */
+.overflow-x-auto {
+  position: relative;
+}
+.overflow-auto {
+  position: relative;
+}

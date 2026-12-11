@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { WaterfallChart } from "@/components/charts";
 import { Narrative } from "@/components/Narrative";
-import { Delta, KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, type Tone } from "@/components/ui";
+import { ChartLinks, Delta, KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, TableView, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
@@ -33,7 +33,7 @@ export default async function Home() {
       <section aria-labelledby="verdict" className="rounded-lg border border-black/10 bg-white p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={tone}>Q4 {w.status}</Pill>
-          <span className="text-xs text-ink-2">Forecast method: historical win rate (backtest error ±{pct(w.forecast.backtestMeanAbsErr)})</span>
+          <span className="text-xs text-ink-2">Forecast method: historical win rate (backtest error {pct(w.forecast.backtestMeanAbsErr)} avg, {pct(w.forecast.backtestMaxAbsErr)} worst)</span>
         </div>
         <h2 id="verdict" className="mt-3 text-xl font-semibold leading-snug tracking-tight sm:text-2xl">
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
@@ -41,7 +41,9 @@ export default async function Home() {
         <p className="mt-1 text-sm">
           <Delta text={delta(w.forecast.change)} good={w.forecast.change >= 0} /> <span className="text-ink-2">vs last week&apos;s forecast of {usd(w.forecast.prev)}. {usd(w.won.now - w.won.prev)} closed this week; deals already in the forecast move from win-rate weight to 100%.</span>{" "}
           <span className="text-ink-2">
-            Quota is {w.reach.reachable ? "still reachable" : "no longer reachable"}: it needs {usd(w.reach.neededPerWeek)}/week of bookings for {w.weeksLeft} weeks; our best late-quarter pace was {usd(w.reach.bestPacePerWeek)}/week.
+            {w.reach.unreachableSince
+              ? `Quota has been out of reach since week ${w.reach.unreachableSince.week} (${shortDate(w.reach.unreachableSince.end)}): it needed ${usd(w.reach.unreachableSince.neededPerWeek)}/week against a best-ever ${usd(w.reach.unreachableSince.bestPace)}/week over the same stretch, and now needs ${usd(w.reach.neededPerWeek)}/week. Q4 quota is ${pct(w.quota / w.reach.bestQuarter.won - 1)} above our best quarter.`
+              : `Quota is still reachable at our best pace: it needs ${usd(w.reach.neededPerWeek)}/week for ${w.weeksLeft} weeks.`}
           </span>
         </p>
         <p className="mt-2 max-w-3xl text-sm text-ink-2">
@@ -100,6 +102,7 @@ export default async function Home() {
             takeaway={`Won and lost deals leaving the pipeline is normal late in the quarter. The worry is "Pushed out": ${pushed.deals} deals (${usd(pushed.amount)}) moved their close date into next quarter. Click a bar to see its deals.`}
           >
             <WaterfallChart data={wfData} label="Waterfall of Q4 pipeline change from last week to today" hrefs={Object.fromEntries(w.waterfall.steps.map((x) => [x.step, `/pipeline?step=${encodeURIComponent(x.step)}#waterfall`]))} />
+            <ChartLinks label="Deals behind" links={w.waterfall.steps.filter((x) => x.deals > 0).map((x) => ({ label: `${x.step} (${x.deals})`, href: `/pipeline?step=${encodeURIComponent(x.step)}#waterfall` }))} />
             <TableView>
               <SimpleTable
                 head={["Step", "Amount", "Deals", ""]}

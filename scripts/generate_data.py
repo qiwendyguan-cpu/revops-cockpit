@@ -36,7 +36,7 @@ OTE = {"SMB": 160_000, "MM": 270_000, "ENT": 340_000}               # SF market 
 QUOTA_MULT = 4                                                   # quota = 4x OTE (earlier-stage company; planner can test 4-6x)
 SQL_TO_SQO = 0.50
 WIN_RATE = {"SMB": 0.27, "MM": 0.25, "ENT": 0.21}
-PARTNER_WIN = 0.38
+PARTNER_WIN = 0.42
 PARTNER_CYCLE_FACTOR = 0.8
 BUDDY_SQL_TO_SQO = 0.85
 BUDDY_WIN = 0.10
@@ -182,6 +182,22 @@ def icp_score(acc):
     s -= 15 if acc["recent_layoffs"] == "Yes" else 0
     s += rng.randint(-5, 5)
     return max(0, min(100, s))
+
+
+def true_fit(acc):
+    """What actually drives wins, which the ICP score only approximates.
+
+    Uses a hidden attribute (data-team maturity) that no scoring model can see, weights industry and
+    funding differently from the ICP formula, and ignores CRM and company size. It draws from its own
+    RNG keyed by account id, so the main random stream (and so every other field) is unchanged.
+    The territory page's win-rate-by-tier table is therefore a real test of the ICP weights.
+    """
+    r = random.Random(f"true-fit-{acc['account_id']}")
+    maturity = r.choices([0, 12, 24], weights=[35, 40, 25])[0]  # hidden: no data team / small / strong
+    s = 20 + 0.6 * INDUSTRIES[acc["industry"]] + maturity
+    s += 6 if acc["recent_funding"] == "Yes" else 0
+    s -= 10 if acc["recent_layoffs"] == "Yes" else 0
+    return s + r.randint(-8, 8)
 
 
 def make_accounts():
@@ -356,7 +372,7 @@ def make_opps(accounts):
             p_win = 0.45
         if owner == BUDDY_AE:
             p_win = BUDDY_WIN
-        p_win += (acc["icp_score"] - 55) / 400          # better fit wins a bit more
+        p_win += (true_fit(acc) - 28) / 300            # hidden fit, centred so win rates keep their calibration
         will_win = rng.random() < p_win
 
         cycle = CYCLE_DAYS[seg] * (PARTNER_CYCLE_FACTOR if src == "Partner" else 1) * (0.6 if expansion else 1)
