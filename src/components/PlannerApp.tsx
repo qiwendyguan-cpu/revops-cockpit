@@ -82,10 +82,10 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
 
   return (
     <div className="space-y-4">
-      {/* Scenario comparison */}
+      {/* Answer first: who to hire, by when */}
       <Section
-        title={`${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}${plan.hireBy.length ? `; first offers out by ${shortDate(plan.hireBy[0].offerBy)}` : ""}`}
-        subtitle={plan.hireBy.length && daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) <= 14 ? `That is ${daysBetween(SNAPSHOT, plan.hireBy[0].offerBy)} days away: open the reqs this week or the January start slips. Conservative and Stretch move a few drivers from Base; the triggers below say when to switch.` : "Conservative and Stretch move a few drivers from Base; the triggers below say when to switch."}
+        title={`${scenario} plan: hire ${((xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`))(plan.segments.filter((x) => x.hires > 0).map((x) => `${x.hires} ${x.segment}`)) || "no"} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}${plan.hireBy.length ? `; first offers out by ${shortDate(plan.hireBy[0].offerBy)}` : ""}`}
+        subtitle={plan.hireBy.length && daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) <= 14 ? `That is ${daysBetween(SNAPSHOT, plan.hireBy[0].offerBy)} days away: open the reqs this week or the January start slips.` : `Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier.`}
         actions={
           <div role="tablist" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -95,7 +95,65 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
             ))}
           </div>
         }
+        takeaway={(() => {
+          const marginal = plan.segments.filter((x) => x.hires > 0 && x.gap < 0.35 * x.quotaPerAe * x.hires);
+          const cost = plan.hireCostOte;
+          const carried = plan.segments.reduce((a, x) => a + x.hires * x.quotaPerAe, 0);
+          return [
+            ...marginal.map((x) => `The ${x.segment} gap is ${usd(x.gap)}, about ${Math.round((x.gap / x.quotaPerAe) * 100)}% of one AE's ${usd(x.quotaPerAe)} quota: spread it across today's ${x.segment} AEs, and hire only if Q1 ${x.segment} pipeline beats plan.`),
+            plan.totalHires ? `The ${plan.totalHires} AE hire${plan.totalHires === 1 ? "" : "s"} add ${usd(cost)} in OTE to carry ${usd(carried)} of quota at full ramp (${pct(cost / Math.max(1, carried))} cost of sales on the hires).` : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+        })()}
       >
+        <SimpleTable
+            rightFrom={1}
+            mobileHide={[1, 2]}
+            head={["Segment", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }, "AE hires", "Start · offer by"]}
+            rows={plan.segments.map((s) => [
+              s.segment,
+              usd(s.quotaNeeded),
+              usd(s.existingCapacity),
+              s.hires,
+              plan.hireBy.filter((h) => h.segment === s.segment).map((h) => `${h.count} in ${h.month} · offer by ${shortDate(h.offerBy)}`).join("; ") || "–",
+            ])}
+          />
+          <SourceNote>
+            SEs at 1 per {inputs.aesPerSe} MM/ENT AEs ({plan.seNeeded} needed, {inputs.currentSes} today). CSMs by book size: {SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]} logos`).join(", ")} per CSM ({plan.csmNeeded} needed, {inputs.currentCsms} today).
+          </SourceNote>
+      </Section>
+
+      <Disclosure summary={`Compare scenarios and change the drivers (${scenario} shown)`}>
+        <div className="grid gap-4 lg:grid-cols-3">
+        {/* Drivers */}
+        <Section title="Drivers" subtitle="Base values come from the data where they can (marked). Changes apply to all three scenarios.">
+          <div className="space-y-4">
+            {KNOBS.map((k) => {
+              const v = base[k.field] as number;
+              const id = `knob-${k.key}`;
+              return (
+                <div key={k.key}>
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor={id} className="font-medium">
+                      {k.label}
+                      {k.metric && <InfoTip metric={k.metric} />}
+                    </label>
+                    <span className="tabular">{k.fmt(v)}</span>
+                  </div>
+                  <input id={id} type="range" min={k.min} max={k.max} step={k.step} value={v} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
+                </div>
+              );
+            })}
+            {changed && (
+              <button type="button" onClick={() => router.replace(path + (scenario !== "Base" ? `?s=${scenario}` : ""), { scroll: false })} className="text-xs font-medium text-series-1 hover:underline">
+                Reset drivers to data defaults
+              </button>
+            )}
+          </div>
+        </Section>
+          <div className="lg:col-span-2">
+            <Section title="Conservative, Base and Stretch side by side" subtitle="Conservative and Stretch move a few drivers from Base; the triggers below say when to switch.">
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
@@ -145,58 +203,10 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
             </tbody>
           </table>
         </div>
-      </Section>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Drivers */}
-        <Section title="Drivers" subtitle="Base values come from the data where they can (marked). Changes apply to all three scenarios.">
-          <div className="space-y-4">
-            {KNOBS.map((k) => {
-              const v = base[k.field] as number;
-              const id = `knob-${k.key}`;
-              return (
-                <div key={k.key}>
-                  <div className="flex items-center justify-between text-xs">
-                    <label htmlFor={id} className="font-medium">
-                      {k.label}
-                      {k.metric && <InfoTip metric={k.metric} />}
-                    </label>
-                    <span className="tabular">{k.fmt(v)}</span>
-                  </div>
-                  <input id={id} type="range" min={k.min} max={k.max} step={k.step} value={v} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
-                </div>
-              );
-            })}
-            {changed && (
-              <button type="button" onClick={() => router.replace(path + (scenario !== "Base" ? `?s=${scenario}` : ""), { scroll: false })} className="text-xs font-medium text-series-1 hover:underline">
-                Reset drivers to data defaults
-              </button>
-            )}
+            </Section>
           </div>
-        </Section>
-        <div className="lg:col-span-2">
-        <Section
-          title={`Hire ${plan.segments.filter((x) => x.hires > 0).map((x) => `${x.hires} ${x.segment}`).join(" and ") || "no"} AE${plan.totalHires === 1 ? "" : "s"}, starting ${plan.hireBy[0]?.month ?? "–"}`}
-          subtitle={`Start date = month the AE starts; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier.`}
-        >
-          <SimpleTable
-            rightFrom={1}
-            mobileHide={[1, 2]}
-            head={["Segment", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }, "AE hires", "Start · offer by"]}
-            rows={plan.segments.map((s) => [
-              s.segment,
-              usd(s.quotaNeeded),
-              usd(s.existingCapacity),
-              s.hires,
-              plan.hireBy.filter((h) => h.segment === s.segment).map((h) => `${h.count} in ${h.month} · offer by ${shortDate(h.offerBy)}`).join("; ") || "–",
-            ])}
-          />
-          <SourceNote>
-            SEs at 1 per {inputs.aesPerSe} MM/ENT AEs ({plan.seNeeded} needed, {inputs.currentSes} today). CSMs by book size: {SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]} logos`).join(", ")} per CSM ({plan.csmNeeded} needed, {inputs.currentCsms} today).
-          </SourceNote>
-        </Section>
         </div>
-      </div>
+      </Disclosure>
 
       <Disclosure summary={(() => {
           const met = triggers.filter((t) => t.status === "met");

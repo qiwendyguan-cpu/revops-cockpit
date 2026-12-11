@@ -9,7 +9,7 @@ import { MEDDPICC_FIELDS } from "@/lib/dataset";
 import { monthLabel, pct, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 
-export const metadata: Metadata = { title: "Data quality & AI" };
+export const metadata: Metadata = { title: "Data quality" };
 
 export default async function DataQualityPage() {
   const ds = await getDataset();
@@ -65,7 +65,13 @@ export default async function DataQualityPage() {
               <tbody>
                 {reps.map((r) => (
                   <tr key={r.ownerId} className="border-b border-black/5">
-                    <td className="px-3 py-1.5 font-medium">{r.ownerName}</td>
+                    <td className="px-3 py-1.5 font-medium">
+                      {r.ownerName}
+                      {(() => {
+                        const role = ds.reps.find((x) => x.repId === r.ownerId)?.role;
+                        return role && role !== "AE" ? <span className="ml-1 text-[11px] font-normal text-ink-2">{role === "AM" ? "account manager (expansion)" : role}</span> : null;
+                      })()}
+                    </td>
                     <td className="px-3 py-1.5 text-right">{r.deals}</td>
                     <td className="px-3 py-1.5 text-right">{pct(r.completeness)}</td>
                     <td className="px-3 py-1.5 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>

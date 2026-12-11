@@ -53,6 +53,14 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const slipped = slippedDeals(ds);
   const funnel = funnelBySource(ds);
   const reps = repScorecard(ds);
+  // Same set the WBR's AE card and ramp rule name: loose qualification, behind ramp, or a tenured AE forecast to miss.
+  const attention = reps
+    .filter((r) => r.flags.includes("Loose qualification") || r.flags.includes("Behind ramp") || (r.flags.includes("Likely miss") && r.daysSinceHire >= 180))
+    .sort((a, b) => (a.projectedAttainment ?? 0) - (b.projectedAttainment ?? 0));
+  const listNames = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  // Where managers call more Commit than the model expects, so the forecast call knows which deals to inspect.
+  const commitAboveSegs = w.segments.filter((s) => s.commit - s.winRateForecast > 50_000);
+  const commitAboveReps = reps.filter((r) => r.commit - r.winRateForecast > Math.max(50_000, 0.25 * r.winRateForecast));
   const zOf = (vals: (number | null)[]) => {
     const xs = vals.filter((v): v is number => v !== null);
     const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -92,9 +100,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <PageHeader
         title="Pipeline & forecast"
         lead={(() => {
-          const need = reps.filter((r) => r.flags.includes("Loose qualification") || r.flags.includes("Behind ramp")).map((r) => r.repName.split(" ")[0]);
           const worstSeg = [...w.segments].sort((a, b) => (b.quota - b.winRateForecast) - (a.quota - a.winRateForecast))[0];
-          return `Q4 lands ${usd(w.shortfall)} short; ${segName(worstSeg.segment)} is the gap${need.length ? `, and ${need.join(" and ")} need attention` : ""}.`;
+          return `Q4 lands ${usd(w.shortfall)} short; ${segName(worstSeg.segment)} is the gap${attention.length ? `, and ${attention.length} AEs need a plan` : ""}.`;
         })()}
       />
       {/* Forecast */}
@@ -102,6 +109,23 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
         subtitle={`Forecast = won + open deals × each segment's historical win rate (off by ${pct(w.forecast.backtestMeanAbsErr)} on average in Q1–Q3). It sits ${usd(Math.abs(w.forecast.value - w.commit.now))} ${w.forecast.value >= w.commit.now ? "above" : "below"} managers' Commit because it also counts Best Case and Pipeline deals at their expected value.`}
+        takeaway={
+          commitAboveSegs.length || commitAboveReps.length ? (
+            <>
+              {commitAboveSegs.map((s) => `${segName(s.segment)} managers call ${usd(s.commit)} in Commit, ${usd(s.commit - s.winRateForecast)} more than the model expects. `)}
+              {commitAboveReps.map((r, i) => (
+                <span key={r.repId}>
+                  {i === 0 ? "Inspect " : " and "}
+                  <Link className="font-medium text-series-1 hover:underline" href={dealsHref({ owner: r.repId, forecast: "commit", status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Commit deals` })}>
+                    {r.repName}&apos;s open Commit deals
+                  </Link>{" "}
+                  ({usd(r.commit)} Commit including won, vs a {usd(r.winRateForecast)} forecast)
+                </span>
+              ))}
+              {commitAboveReps.length ? " before Thursday's call." : ""}
+            </>
+          ) : undefined
+        }
       >
         <div className="overflow-x-auto">
           <table className="mh-2 mh-3 mh-4 tabular w-full min-w-max text-sm">
@@ -450,16 +474,19 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="reps"
         title={(() => {
-          const need = reps.filter((r) => r.flags.includes("Loose qualification") || r.flags.includes("Behind ramp"));
-          return need.length ? `${need.map((r) => r.repName).join(" and ")} need attention` : "No AE needs special attention this week";
+          return attention.length ? `${listNames(attention.map((r) => r.repName.split(" ")[0]))} need a plan` : "No AE needs special attention this week";
         })()}
         subtitle="Q4 new-logo, per AE. Forecast uses the same win-rate method as the headline."
         takeaway={(() => {
           const loose = reps.find((r) => r.flags.includes("Loose qualification"));
           const ramp = reps.find((r) => r.flags.includes("Behind ramp"));
           return [
-            loose && `${loose.repName} turns ${pct(loose.conv.sqlToSqo)} of SQLs into opportunities but wins ${pct(loose.conv.winRate)}, so his pipeline overstates what will close.`,
-            ramp && ramp.ramp && `${ramp.repName} has ${ramp.ramp.sqos} of the ${ramp.ramp.target} opportunities his ramp calls for.`,
+            loose && `${loose.repName} turns ${pct(loose.conv.sqlToSqo)} of SQLs into opportunities but wins ${pct(loose.conv.winRate)}, so that pipeline overstates what will close.`,
+            (() => {
+              const miss = attention.filter((r) => !r.flags.includes("Loose qualification") && !r.flags.includes("Behind ramp"));
+              return miss.length ? `${listNames(miss.map((r) => `${r.repName.split(" ")[0]} (${pct(r.projectedAttainment)})`))} are forecast well short of quota.` : "";
+            })(),
+            ramp && ramp.ramp && `${ramp.repName} has ${ramp.ramp.sqos} of the ${ramp.ramp.target} opportunities the ramp plan calls for by now.`,
           ]
             .filter(Boolean)
             .join(" ");

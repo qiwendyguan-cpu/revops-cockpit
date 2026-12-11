@@ -17,6 +17,8 @@ export interface ScoredInput {
   type: string;
   closedSqos: number;
   wonSqos: number;
+  /** An open opportunity is being worked: moving the account mid-deal would break the relationship. */
+  hasOpenOpp?: boolean;
 }
 
 export const INDUSTRY_PTS: Record<string, number> = {
@@ -119,7 +121,7 @@ export function suggestRebalance(accts: ScoredInput[], w: Weights, aes: { repId:
       const ideal = (rich.p - poor.p) / 2;
       if (ideal < 20) break;
       const cand = prospects
-        .filter((a) => owner.get(a.accountId) === rich.id)
+        .filter((a) => owner.get(a.accountId) === rich.id && !a.hasOpenOpp)
         .sort((a, b) => Math.abs(pts.get(a.accountId)! - ideal) - Math.abs(pts.get(b.accountId)! - ideal))[0];
       if (!cand || pts.get(cand.accountId)! >= rich.p - poor.p) break;
       owner.set(cand.accountId, poor.id);

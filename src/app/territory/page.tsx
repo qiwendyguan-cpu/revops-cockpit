@@ -26,6 +26,7 @@ export default async function TerritoryPage() {
         type: a.type,
         closedSqos: sqos.length,
         wonSqos: sqos.filter((o) => o.isWon).length,
+        hasOpenOpp: ds.opportunities.some((o) => o.accountId === a.accountId && !o.isClosed),
       };
     });
   const aes = ds.reps.filter((r) => r.role === "AE").map((r) => ({ repId: r.repId, repName: r.repName, segment: r.segment as "SMB" | "MM" | "ENT" }));

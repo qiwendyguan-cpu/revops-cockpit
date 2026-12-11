@@ -58,7 +58,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
-        <BackLink fallback="/pipeline" /> · <Link href="/" className="hover:underline">WBR</Link> / <Link href="/pipeline" className="hover:underline">Pipeline</Link> / <span className="text-ink">Deals</span>
+        <BackLink fallback="/pipeline" />
       </nav>
       <PageHeader
         title={f.title ?? "Deal inspection"}

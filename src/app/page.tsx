@@ -63,7 +63,7 @@ export default async function Home() {
             </p>
             <div className="mt-auto pt-3 text-xs">
               <Link href={r.evidenceHref} className="font-medium text-series-1 hover:underline">
-                See the deals →
+                {r.evidenceLabel} →
               </Link>
               <details className="mt-2 text-ink-2">
                 <summary className="cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden">Why flagged, and the full plan ▸</summary>

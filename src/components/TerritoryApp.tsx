@@ -85,8 +85,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 ])}
             />
           </div>
-          <div>
-            <h3 className="text-sm font-semibold">Suggested moves</h3>
+          <Disclosure className="self-start" summary={moves.length ? `See the ${moves.length} suggested move${moves.length === 1 ? "" : "s"}` : "Suggested moves (none needed)"}>
             {moves.length === 0 ? (
               <p className="mt-2 text-sm text-ink-2">Books are already within 20 points of each other.</p>
             ) : (
@@ -96,8 +95,8 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 rows={moves.map((m) => [m.accountName, name(m.from), name(m.to), m.points.toFixed(0)])}
               />
             )}
-            <SourceNote>Each move takes a prospect from the richest book to the poorest. Prospects only; customers stay with their owner.</SourceNote>
-          </div>
+            <SourceNote>Each move takes a prospect from the richest book to the poorest. Prospects only, and never one with an open deal; customers stay with their owner.</SourceNote>
+          </Disclosure>
         </div>
       </Section>
 

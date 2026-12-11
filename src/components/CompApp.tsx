@@ -4,6 +4,7 @@ import { useState } from "react";
 import { dealPayout, DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
 import { pct, usd } from "@/lib/format";
 import { GroupedBars, PayoutChart } from "./charts";
+import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { InfoTip, Pill, Section, SimpleTable, SourceNote, TableView, Disclosure } from "./ui";
 
 export interface CompRep {
@@ -72,6 +73,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   const owen = reps.find((r) => r.ramp) ?? rep;
   const draw = drawSchedule({ ...c, ote: owen.ote }, certified, owen.ramp?.sqos ?? 0, owen.ramp?.target ?? 6);
 
+  // Share of FY26 elapsed at the snapshot: an AE is on pace when bookings ÷ annual quota ≥ this.
+  const yearElapsed = Math.min(1, daysBetween("2026-01-01", SNAPSHOT) / 365);
   // Team cost of sales: every AE on a plan design (own OTE), paid on FY26 bookings to date.
   const teamOn = (design: CompInputs) =>
     reps.map((r) => {
@@ -88,7 +91,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     const t = teamOn(o.design);
     const booked = t.reduce((a, x) => a + x.booked, 0);
     const comm = t.reduce((a, x) => a + x.commission, 0);
-    return { ...o, commission: comm, cos: comm / Math.max(1, booked), above: t.filter((x) => x.attainment >= 1).length };
+    return { ...o, commission: comm, cos: comm / Math.max(1, booked), above: t.filter((x) => x.attainment >= yearElapsed).length };
   });
   const draws = recoverableDraw({ ...c, ote: owen.ote });
   const team = reps.map((r) => {
@@ -104,7 +107,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="order-2 lg:order-1">
+        <div className="order-2">
         <Section title="Plan design" subtitle="Changes are kept in the URL.">
           <label htmlFor="rep" className="text-xs font-medium">AE (sets OTE and bookings)</label>
           <select id="rep" value={rep.repId} onChange={(e) => set("rep", e.target.value)} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1.5 text-sm">
@@ -140,7 +143,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </Section>
         </div>
 
-        <div className="order-1 space-y-4 lg:order-2 lg:col-span-2">
+        <div className="order-1 space-y-4 lg:col-span-2">
           <Section
             title={`At ${pct(att)} of quota, ${rep.repName.split(" ")[0]} earns ${usd(b.base + at.commission)}`}
             subtitle="Total pay and commission across 0–200% attainment. Drag the slider to see the math at any point."
@@ -243,10 +246,10 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
           subtitle="Variable cost of sales for the same FY26 bookings under three plan designs."
         >
           <SimpleTable
-            head={["Plan", { label: "Commission", metric: "commission" }, { label: "Cost of sales", metric: "costOfSales" }, "AEs at ≥100%"]}
+            head={["Plan", { label: "Commission", metric: "commission" }, { label: "Cost of sales", metric: "costOfSales" }, "AEs on pace for quota"]}
             rows={options.map((o) => [o.name, usd(o.commission), <Pill key={o.name} tone={o.cos <= 0.15 ? "good" : "bad"}>{pct(o.cos, 1)}</Pill>, `${o.above} of ${reps.length}`])}
           />
-          <SourceNote>Guardrail: variable cost of sales ≤ 15% of new ARR. Raising quota lowers cost but also the number of reps who make plan, which drives attrition.</SourceNote>
+          <SourceNote>{`Guardrail: variable cost of sales ≤ 15% of new ARR. On pace = FY26 bookings at or above the share of annual quota for the ${pct(yearElapsed)} of the year gone. Raising quota lowers cost but also the number of reps who make plan, which drives attrition.`}</SourceNote>
         </Section>
       </div>
 
