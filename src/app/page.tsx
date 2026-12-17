@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Narrative } from "@/components/Narrative";
-import { Delta, GroupLabel, KpiTile, PageHeader, Pill, Section, type Tone } from "@/components/ui";
+import { Delta, GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { delta, pct, ratioX, usd } from "@/lib/format";
-import { dealsHref } from "@/lib/links";
+import { delta, pct, usd } from "@/lib/format";
 import { buildWbr } from "@/lib/wbr";
 import { templateNarrative } from "@/lib/narrative";
 
@@ -56,21 +55,12 @@ export default async function Home() {
             <p className="mt-1 text-xs text-ink-2">
               {r.owner} · {r.timing}
             </p>
-            <p className="mt-3 border-t border-black/5 pt-2 text-xs text-ink-2">{r.finding}</p>
+            <p className="mt-3 border-t border-black/5 pt-2 text-xs text-ink-2">{r.evidence}</p>
             <Link href={r.evidenceHref} className="mt-auto pt-3 text-xs font-medium text-series-1 hover:underline">
               See the deals →
             </Link>
           </article>
         ))}
-      </div>
-
-      {/* 3. Tiles with week-over-week change */}
-      <GroupLabel className="mt-7">Key numbers vs last week</GroupLabel>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <KpiTile metric="won" value={usd(w.won.now)} deltaText={delta(w.won.now - w.won.prev)} deltaGood={w.won.now >= w.won.prev} href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })} />
-        <KpiTile metric="commit" value={usd(w.commit.now)} deltaText={delta(w.commit.now - w.commit.prev)} deltaGood={w.commit.now >= w.commit.prev} href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit: closed won + open Commit deals" })} />
-        <KpiTile metric="openPipeline" value={usd(w.openPipeline.now)} deltaText={delta(w.openPipeline.now - w.openPipeline.prev)} deltaGood={w.openPipeline.now >= w.openPipeline.prev} href="/pipeline#waterfall" hrefLabel="What moved" />
-        <KpiTile metric="coverage" value={ratioX(w.coverage.now)} deltaText={delta((w.coverage.now ?? 0) - (w.coverage.prev ?? 0), "x")} deltaGood={(w.coverage.now ?? 0) >= (w.coverage.prev ?? 0)} href="/pipeline#coverage" hrefLabel="See deals by segment" />
       </div>
 
       {/* 4. For leadership, and what to fix next year */}
@@ -91,7 +81,7 @@ export default async function Home() {
                   <span className="font-medium">Do: </span>
                   {r.action} <span className="text-xs text-ink-2">({r.owner}, {r.timing})</span>
                 </p>
-                <p className="mt-0.5 text-xs text-ink-2">{r.impactLabel}. {r.finding}</p>
+                <p className="mt-0.5 text-xs text-ink-2">{r.impactLabel} · {r.evidence}</p>
               </li>
             ))}
           </ul>

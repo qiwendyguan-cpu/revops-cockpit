@@ -50,7 +50,6 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const deals = applyDealFilters(ds, f).sort((a, b) => b.amount - a.amount);
   const p75 = stageAgeP75(ds);
   const total = deals.reduce((a, o) => a + o.amount, 0);
-  const prevTotal = deals.reduce((a, o) => a + (o.prev?.amount ?? 0), 0);
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
   const active = (Object.keys(LABELS) as (keyof DealFilters)[]).filter((k) => f[k] !== undefined);
   const without = (k: keyof DealFilters) => dealsHref({ ...f, [k]: undefined, title: undefined });
@@ -92,7 +91,6 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         </div>
         <p className="tabular mt-4 text-sm">
           <span className="text-2xl font-semibold">{usd(total)}</span> <span className="text-ink-2">across {deals.length} deals</span>
-          <span className="ml-2 text-xs text-ink-2">(the same deals were {usd(prevTotal)} on Nov 6)</span>
           {isBare && (
             <Link href="/deals?all=1" className="ml-3 text-xs font-medium text-series-1 hover:underline">
               Show all deals →

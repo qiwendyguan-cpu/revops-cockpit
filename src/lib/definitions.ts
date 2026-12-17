@@ -217,7 +217,7 @@ export const METRICS = {
   },
   dealFlags: {
     label: "Flags",
-    definition: "Rule-based warnings on a deal: stale in stage (older than 75% of deals at that stage), pushed 2+ times, slipped this week, default amount after discovery, missing or placeholder MEDDPICC fields. Hover a flag for its reason.",
+    definition: "Rule-based warnings on a deal: stale in stage (older than 75% of deals at that stage), pushed 2+ times, slipped this week, default amount after discovery, missing or placeholder MEDDPICC fields. The first flag's reason shows under the flags; the deal page lists all of them.",
     source: "risks.ts dealFlags()",
   },
   categoryMigration: {

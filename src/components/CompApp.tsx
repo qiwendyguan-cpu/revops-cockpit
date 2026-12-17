@@ -91,7 +91,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     const t = teamOn(o.design);
     const booked = t.reduce((a, x) => a + x.booked, 0);
     const comm = t.reduce((a, x) => a + x.commission, 0);
-    return { ...o, commission: comm, cos: comm / Math.max(1, booked), above: t.filter((x) => x.attainment >= 1).length };
+    return { ...o, commission: comm, cos: comm / Math.max(1, booked), above: t.filter((x) => x.attainment >= 0.995).length };
   });
   const draws = recoverableDraw({ ...c, ote: owen.ote });
   const team = reps.map((r) => {
@@ -157,87 +157,11 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section
-          title={
-            Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1
-              ? "Rolling and quarterly quota pay the same for these bookings"
-              : `Rolling quota pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} than quarterly for the same bookings`
-          }
-          subtitle={`${rep.repName}'s actual FY26 new-logo bookings by quarter (Q4 to date). Quarterly plans pay the accelerator on any quarter above its quota, even after a missed quarter.`}
-          takeaway="A rolling (cumulative) quota stops sandbagging and deal-shifting between quarters: there is no prize for pushing a deal into a quarter that is already over plan."
-        >
-          <GroupedBars
-            label="Commission by quarter under quarterly and rolling quota"
-            data={rvq.rows.map((r) => ({ label: r.quarter, quarterly: r.quarterly, rolling: r.rolling }))}
-            keys={[
-              { key: "quarterly", name: "Quarterly quota", color: "#9ec5f2" },
-              { key: "rolling", name: "Rolling quota", color: "#257de0" },
-            ]}
-          />
-          <SimpleTable head={["Quarter", { label: "Booked", metric: "bookings" }, { label: "Quarterly plan", metric: "commission" }, { label: "Rolling plan", metric: "commission" }]} rows={[...rvq.rows.map((r) => [r.quarter, usd(r.booked), usd(r.quarterly), usd(r.rolling)]), ["Total", usd(rep.bookings.reduce((a, x) => a + x, 0)), usd(rvq.quarterlyTotal), usd(rvq.rollingTotal)]]} />
-          <MathTable lines={rvq.math} />
-        </Section>
-
-        <Section title={`One deal: ${usd(deal.total)} commission`} subtitle="Kickers reward the deals the company wants more of: multi-product and multi-year.">
-          <div className="grid grid-cols-3 gap-3 text-sm">
-            <label className="text-xs font-medium">
-              ACV
-              <input type="number" min={5000} step={5000} value={acv} onChange={(e) => setAcv(Math.max(0, Number(e.target.value)))} className="mt-1 w-full rounded-md border border-black/15 px-2 py-1 text-sm" />
-            </label>
-            <label className="text-xs font-medium">
-              Contract years
-              <select value={years} onChange={(e) => setYears(Number(e.target.value))} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1 text-sm">
-                {[1, 2, 3].map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
-            </label>
-            <label className="flex items-end gap-2 text-xs font-medium">
-              <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} />
-              Multi-product
-            </label>
-          </div>
-          <MathTable lines={[...deal.math, { label: "Total for this deal", formula: "sum", value: deal.total }]} />
-
-          <h3 className="mt-6 text-sm font-semibold">New-hire draw: {owen.repName} (ramping, {owen.ramp?.sqos ?? 0} of {owen.ramp?.target ?? 6} SQOs)</h3>
-          <p className="mt-1 text-xs text-ink-2">Unconditional draws pay new hires regardless of activity. A conditional draw pays for certification and qualified opportunities, so the draw buys the behaviour that leads to pipeline.</p>
-          <label className="mt-2 flex items-center gap-2 text-xs font-medium">
-            <input type="checkbox" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
-          </label>
-          <div className="mt-2 flex gap-4 text-sm">
-            <div>Unconditional: <span className="font-semibold">{usd(draw.unconditional, { exact: true })}</span></div>
-            <div>Conditional: <span className="font-semibold">{usd(draw.conditional, { exact: true })}</span></div>
-          </div>
-          <MathTable lines={draw.math} />
-        </Section>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section
-          title={`A recoverable draw claws back ${usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months`}
-          subtitle={`${owen.repName}'s plan: the same ${usd(draws.rows.reduce((a, r) => a + r.draw, 0))} unconditional draw as above (months 1–2 full, month 3 half), with commission ramping 0 → 100% of quota pace by month 6. Recoverable: unearned draw is repaid from later commission. Non-recoverable: the AE keeps it.`}
-        >
-          <SimpleTable
-            head={["Month", { label: "Draw", metric: "draw" }, { label: "Commission earned", metric: "commission" }, "Paid (recoverable)", "Balance owed", "Paid (non-recoverable)"]}
-            rows={[
-              ...draws.rows.map((r) => [`M${r.month}`, usd(r.draw, { exact: true }), usd(r.earned, { exact: true }), usd(r.paidRecoverable, { exact: true }), usd(r.balance, { exact: true }), usd(r.paidNonRecoverable, { exact: true })]),
-              [<strong key="t">Total</strong>, "", "", <strong key="r">{usd(draws.totalRecoverable, { exact: true })}</strong>, usd(draws.unrecovered, { exact: true }), <strong key="n">{usd(draws.totalNonRecoverable, { exact: true })}</strong>],
-            ]}
-          />
-          <SourceNote>Recoverable protects the company if the hire doesn&apos;t ramp; non-recoverable is easier to recruit with. The conditional draw above is a third option: pay for certification and SQOs.</SourceNote>
-        </Section>
-        <Section
-          title={`${options[0].name} costs ${pct(options[0].cos, 1)} of new ARR; the tighter plan ${pct(options[2].cos, 1)}`}
-          subtitle="Variable cost of sales for the same FY26 bookings under three plan designs."
-        >
-          <SimpleTable
-            head={["Plan", { label: "Commission", metric: "commission" }, { label: "Cost of sales", metric: "costOfSales" }, "AEs at ≥100% (annualized)"]}
-            rows={options.map((o) => [o.name, usd(o.commission), <Pill key={o.name} tone={o.cos <= 0.15 ? "good" : "bad"}>{pct(o.cos, 1)}</Pill>, `${o.above} of ${reps.length}`])}
-          />
-          <SourceNote>Guardrail: variable cost of sales ≤ 15% of new ARR. Raising quota lowers cost but also the number of reps who make plan, which drives attrition.</SourceNote>
-        </Section>
-      </div>
-
-      <Section title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR`} subtitle={`Every AE on this plan design, paid on FY26 bookings annualized to a full year (${pct(yearElapsed)} of the year has passed). Ramping AEs still look low.`}>
+      {/* 2. What it costs: the CFO view */}
+      <Section
+        title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR on this design`}
+        subtitle={`Every AE paid on FY26 bookings annualized to a full year (${pct(yearElapsed)} of the year has passed). AE variable pay only; fully loaded cost of sales also includes base pay, SDRs, SEs and managers.`}
+      >
         <div className="mb-4 flex flex-wrap gap-2">
           {rails.map((g) => (
             <Pill key={g.label} tone={g.ok ? "good" : "bad"}>
@@ -245,8 +169,94 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             </Pill>
           ))}
         </div>
-        <SimpleTable rightFrom={2} head={["AE", "Segment", { label: "FY26 annualized", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, t.r.segment, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
-        <SourceNote>Cost of sales here is AE variable pay only. Fully loaded cost of sales also includes base pay, SDRs, SEs and managers.</SourceNote>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <h3 className="text-sm font-medium">Against a tighter plan</h3>
+            <SimpleTable
+              head={["Plan", { label: "Commission", metric: "commission" }, { label: "Cost of sales", metric: "costOfSales" }, "AEs at quota"]}
+              rows={options
+                .filter((o, i) => i !== 1 || o.commission !== options[0].commission)
+                .map((o) => [o.name, usd(o.commission), <Pill key={o.name} tone={o.cos <= 0.15 ? "good" : "bad"}>{pct(o.cos, 1)}</Pill>, `${o.above} of ${reps.length}`])}
+            />
+            <SourceNote>Guardrail: variable cost of sales ≤ 15% of new ARR. Raising quota lowers cost but also the number of reps who make plan, which drives attrition.</SourceNote>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium">By AE on this design</h3>
+            <SimpleTable rightFrom={1} head={["AE", { label: "FY26 annualized", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
+          </div>
+        </div>
+      </Section>
+
+      {/* 3. Mechanics: quota timing and deal kickers */}
+      <Section
+        title={
+          Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1
+            ? "Rolling and quarterly quota pay the same for these bookings"
+            : `Rolling quota pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} than quarterly for the same bookings`
+        }
+        subtitle={`${rep.repName}'s FY26 new-logo bookings by quarter (Q4 to date), and what one deal pays with kickers.`}
+        takeaway="A rolling (cumulative) quota stops deal-shifting between quarters: there is no prize for pushing a deal into a quarter that is already over plan."
+      >
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <GroupedBars
+              label="Commission by quarter under quarterly and rolling quota"
+              data={rvq.rows.map((r) => ({ label: r.quarter, quarterly: r.quarterly, rolling: r.rolling }))}
+              keys={[
+                { key: "quarterly", name: "Quarterly quota", color: "#9ec5f2" },
+                { key: "rolling", name: "Rolling quota", color: "#257de0" },
+              ]}
+            />
+            <SimpleTable head={["Quarter", { label: "Booked", metric: "bookings" }, { label: "Quarterly plan", metric: "commission" }, { label: "Rolling plan", metric: "commission" }]} rows={[...rvq.rows.map((r) => [r.quarter, usd(r.booked), usd(r.quarterly), usd(r.rolling)]), ["Total", usd(rep.bookings.reduce((a, x) => a + x, 0)), usd(rvq.quarterlyTotal), usd(rvq.rollingTotal)]]} />
+          </div>
+          <div>
+            <h3 className="text-sm font-medium">One deal: {usd(deal.total)} commission</h3>
+            <p className="mt-0.5 text-xs text-ink-2">Kickers reward multi-product and multi-year deals.</p>
+            <div className="mt-2 grid grid-cols-3 gap-3 text-sm">
+              <label className="text-xs font-medium">
+                ACV
+                <input type="number" min={5000} step={5000} value={acv} onChange={(e) => setAcv(Math.max(0, Number(e.target.value)))} className="mt-1 w-full rounded-md border border-black/15 px-2 py-1 text-sm" />
+              </label>
+              <label className="text-xs font-medium">
+                Contract years
+                <select value={years} onChange={(e) => setYears(Number(e.target.value))} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1 text-sm">
+                  {[1, 2, 3].map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </label>
+              <label className="flex items-end gap-2 text-xs font-medium">
+                <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} />
+                Multi-product
+              </label>
+            </div>
+            <MathTable lines={[...deal.math, { label: "Total for this deal", formula: "sum", value: deal.total }]} />
+          </div>
+        </div>
+      </Section>
+
+      {/* 4. New-hire draw */}
+      <Section
+        title={`New-hire draw for ${owen.repName}: a recoverable draw claws back ${usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months`}
+        subtitle={`${owen.repName} is ramping (${owen.ramp?.sqos ?? 0} of ${owen.ramp?.target ?? 6} SQOs). Recoverable: unearned draw is repaid from later commission. Non-recoverable: the AE keeps it. Conditional: paid for certification and qualified opportunities.`}
+      >
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <label className="flex items-center gap-2 text-xs font-medium">
+              <input type="checkbox" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
+            </label>
+            <div className="mt-2 flex gap-4 text-sm">
+              <div>Unconditional: <span className="font-semibold">{usd(draw.unconditional, { exact: true })}</span></div>
+              <div>Conditional: <span className="font-semibold">{usd(draw.conditional, { exact: true })}</span></div>
+            </div>
+            <MathTable lines={draw.math} />
+          </div>
+          <SimpleTable
+            head={["Month", { label: "Draw", metric: "draw" }, { label: "Earned", metric: "commission" }, "Recoverable", "Non-recoverable"]}
+            rows={[
+              ...draws.rows.map((r) => [`M${r.month}`, usd(r.draw, { exact: true }), usd(r.earned, { exact: true }), usd(r.paidRecoverable, { exact: true }), usd(r.paidNonRecoverable, { exact: true })]),
+              [<strong key="t">Total</strong>, "", "", <strong key="r">{usd(draws.totalRecoverable, { exact: true })}</strong>, <strong key="n">{usd(draws.totalNonRecoverable, { exact: true })}</strong>],
+            ]}
+          />
+        </div>
       </Section>
     </div>
   );

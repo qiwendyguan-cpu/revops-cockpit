@@ -106,8 +106,8 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
       </div>
 
       <Section
-        title={`${segment} books: CV ${pct(segCv.cv)} today, ${pct(after.cv)} after ${moves.length} suggested move${moves.length === 1 ? "" : "s"}`}
-        subtitle="Book balance = spread of total ICP points across AEs in a segment (coefficient of variation). Lower is fairer."
+        title={`${segment} books are ${pct(segCv.cv)} uneven today; ${moves.length} suggested move${moves.length === 1 ? "" : "s"} bring${moves.length === 1 ? "s" : ""} that to ${pct(after.cv)}`}
+        subtitle="How far each AE's book of prospects (total ICP points) sits from the segment average. Lower is fairer."
         actions={
           <div role="tablist" aria-label="Segment" className="flex gap-1 text-xs">
             {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
@@ -146,12 +146,12 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 rows={moves.map((m) => [m.accountName, name(m.from), name(m.to), m.points.toFixed(0)])}
               />
             )}
-            <SourceNote>Greedy: repeatedly moves the prospect that best halves the gap between the richest and poorest book. Prospects only; customers stay with their owner.</SourceNote>
+            <SourceNote>Each move takes a prospect from the richest book to the poorest. Prospects only; customers stay with their owner.</SourceNote>
           </div>
         </div>
       </Section>
 
-      <Section title={`Top ${segment} prospects by ICP score`} subtitle="Click a row to see why it scores what it does.">
+      <Section title={`Top 15 ${segment} prospects by ICP score`} subtitle="Click a row to see why it scores what it does.">
         <div className="max-h-96 overflow-auto">
           <table className="tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
@@ -162,7 +162,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
               </tr>
             </thead>
             <tbody>
-              {prospects.slice(0, 60).map(({ a, s }) => (
+              {prospects.slice(0, 15).map(({ a, s }) => (
                 <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
                   <td className="px-3 py-1.5">
                     <button type="button" onClick={() => setSelected(a.accountId)} className="text-left font-medium text-series-1 hover:underline">{a.accountName}</button>

@@ -21,7 +21,6 @@ export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: st
       >
         {def && <span className="mb-1 block font-semibold">{def.label}</span>}
         {body}
-        {def && <span className="mt-2 block text-[11px] text-ink-2">Source: {def.source}</span>}
       </span>
     </span>
   );

@@ -3,7 +3,7 @@
  * and carries a specific recommendation with an owner and timing. The UI shows the rule text verbatim.
  */
 import type { Dataset, Opportunity } from "./dataset";
-import { dataQualitySummary, dealQuality } from "./dataQuality";
+import { atRiskDeals, dataQualitySummary, dealQuality } from "./dataQuality";
 import { pct, shortDate, usd } from "./format";
 import { creationPace, slippedDeals, winRateForecast } from "./history";
 import { dealsHref } from "./links";
@@ -30,6 +30,8 @@ export interface Risk {
   impact: number;
   impactLabel: string;
   finding: string;
+  /** One short "metric vs target" line for the WBR card. */
+  evidence: string;
   rule: string;
   recommendation: string;
   /** One imperative line for the WBR card; the full recommendation stays alongside it. */
@@ -73,6 +75,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: shortBy,
       impactLabel: `${usd(shortBy)} expected short of quota (win-rate method)`,
       finding: `${s.segment} coverage is ${s.coverage.toFixed(1)}x on a ${usd(s.gap)} gap, ${usd(pace.shortfall)} of pipeline short of 3x (target 3x; historical win rate implies ${s.requiredCoverage?.toFixed(1)}x). ${s.segment} outbound fell from ${before.toFixed(1)} to ${after.toFixed(1)} new opps a month after mid-July.`,
+      evidence: `Coverage ${s.coverage.toFixed(1)}x vs ${s.requiredCoverage?.toFixed(1) ?? "3.0"}x needed`,
       rule: `Fires when a segment's coverage < ${RULES.coverage.threshold}x from week ${RULES.coverage.fromWeek} (now week ${week}).`,
       recommendation: `This quarter: run a close plan on the ${late.length} late-stage ${s.segment} deals, with an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so rebuild ${s.segment} outbound as a Q1 target (current pace ${usd(pace.runRate)}/week of SQOs).`,
       owner: `${managerOf(s.segment)}; ${MANAGERS.SDR} (SDR lead) for Q1 outbound`,
@@ -102,6 +105,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: overstated,
       impactLabel: `${usd(overstated)} of Q4 forecast likely overstated`,
       finding: `Qualifies ${pct(r.conv.sqlToSqo)} of SQLs vs ${pct(team.sqlToSqo)} for the team, but wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)}. ${Math.round((topSdr[1] / sdr.length) * 100)}% of the deals come from one SDR (${topSdr[0]}).`,
+      evidence: `Wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)} for the team`,
       rule: `Fires when a rep's SQL→SQO rate is ≥ ${RULES.looseQual.qualPts * 100} pts above the team AND their win rate is ≥ ${RULES.looseQual.winPts * 100} pts below.`,
       recommendation: `Re-review ${r.repName.split(" ")[0]}'s ${r.dealsOpen} open SQOs against MEDDPICC exit criteria in this week's 1:1; route ${topSdr[0]}'s meetings round-robin instead of to one AE.`,
       owner: managerOf(r.segment),
@@ -125,6 +129,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: missing,
       impactLabel: `${usd(missing)} of pipeline not yet built`,
       finding: `${r.ramp!.sqos} SQO${r.ramp!.sqos === 1 ? "" : "s"} vs a ramp target of ${r.ramp!.target} by day ${r.daysSinceHire}. Q4 quota is already set at ${Math.round((ds.quotas.find((q) => q.repId === r.repId && q.quarter === CURRENT_QUARTER)?.rampPct ?? 0.5) * 100)}% ramp (${usd(r.quota)}).`,
+      evidence: `${r.ramp!.sqos} of ${r.ramp!.target} ramp SQOs`,
       rule: `Fires when a rep in their first 180 days holds < ${RULES.ramp.share * 100}% of their ramp SQO target.`,
       recommendation: `Tie the rest of the draw to qualified opportunities (conditional draw); route the next 4 ${r.segment} inbound leads to ${r.repName.split(" ")[0]} and pair with a tenured AE on discovery calls.`,
       owner: managerOf(r.segment),
@@ -148,6 +153,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: slippedEv,
       impactLabel: `${usd(slippedPrev)} slipped (${usd(slippedEv)} of expected value)`,
       finding: `${slipped.length} open deals moved their close date out of Q4 in the last 7 days; ${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} have now been pushed 2+ times.`,
+      evidence: `${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} of ${slipped.length} pushed 2+ times`,
       rule: `Fires when deals worth ≥ ${usd(RULES.slip.minTotal)} move out of the quarter in one week.`,
       recommendation: "In Thursday's forecast call, each owner gives the reason and a dated next step; managers join the next customer call on any deal pushed 2+ times.",
       owner: `${MANAGERS.SMB}, ${MANAGERS.MM}, ${MANAGERS.ENT} (each deal's manager)`,
@@ -178,6 +184,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: lift,
       impactLabel: `≈${usd(lift)}/yr upside`,
       finding: `Partner-sourced deals win ${pct(partner.conv.winRate)} vs ${pct(other.winRate)} for other sources and close in ${Math.round(partner.avgWonCycleDays ?? 0)} days, yet they are ${pct(partner.shareOfNewLogoOpps)} of new-logo opportunities.`,
+      evidence: `Wins ${pct(partner.conv.winRate)} vs ${pct(other.winRate)} for other sources`,
       rule: `Fires when partner win rate ≥ ${RULES.partner.winLift}x other sources and partner share < ${RULES.partner.maxShare * 100}%.`,
       recommendation: `Set a partner-sourced target of ${RULES.partner.targetShare * 100}% of new-logo opps in the FY27 plan; start co-selling with the warehouse and cloud-marketplace partners on open ENT deals.`,
       owner: `${MANAGERS.Partnerships} (Partnerships) + RevOps`,
@@ -201,11 +208,12 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: atRisk,
       impactLabel: `${usd(atRisk)} of stage 3–4 pipeline unverified`,
       finding: `${junkReps.map((r) => `${r.ownerName.split(" ")[0]} ${pct(r.junkShare)}`).join(", ")}: share of MEDDPICC fields filled with placeholders (everyone else ≤ ${pct(Math.max(...dq.byRep.filter((r) => r.junkShare <= RULES.junk.maxShare).map((r) => r.junkShare)))}).`,
+      evidence: `${junkReps.length} reps above ${RULES.junk.maxShare * 100}% placeholders`,
       rule: `Fires when a rep's junk share of entered MEDDPICC fields > ${RULES.junk.maxShare * 100}%.`,
       recommendation: "Block stage moves when a required field is a placeholder; pre-fill Metrics, Pain and Champion from call notes so reps only confirm; review these reps' stage 3–4 deals first.",
       owner: "RevOps, with each rep's manager",
       timing: "Before next forecast call",
-      evidenceHref: "/data-quality",
+      evidenceHref: dealsHref({ ids: atRiskDeals(ds, junkReps.map((r) => r.ownerId)).map((o) => o.oppId), title: "Open stage 3–4 deals of the placeholder-heavy reps" }),
       evidenceLabel: "Data quality by rep",
     });
   }
