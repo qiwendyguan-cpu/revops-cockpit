@@ -71,7 +71,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impactLabel: `${usd(shortBy)} expected short of quota (win-rate method)`,
       finding: `${s.segment} coverage is ${s.coverage.toFixed(1)}x on a ${usd(s.gap)} gap, ${usd(pace.shortfall)} of pipeline short of 3x (target 3x; historical win rate implies ${s.requiredCoverage?.toFixed(1)}x). ${s.segment} outbound fell from ${before.toFixed(1)} to ${after.toFixed(1)} new opps a month after mid-July.`,
       rule: `Fires when a segment's coverage < ${RULES.coverage.threshold}x from week ${RULES.coverage.fromWeek} (now week ${week}).`,
-      recommendation: `This quarter: run a close plan on the ${late.length} late-stage ${s.segment} deals (${usd(sum(late.map((o) => o.amount)))}), with an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so rebuild ${s.segment} outbound as a Q1 target (current pace ${usd(pace.runRate)}/week of SQOs).`,
+      recommendation: `This quarter: run a close plan on the ${late.length} late-stage ${s.segment} deals, with an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so rebuild ${s.segment} outbound as a Q1 target (current pace ${usd(pace.runRate)}/week of SQOs).`,
       owner: `${managerOf(s.segment)}; ${MANAGERS.SDR} (SDR lead) for Q1 outbound`,
       timing: "Start this week; checkpoint at week 9 (Nov 27)",
       evidenceHref: dealsHref({ ids: late.map((o) => o.oppId), title: `The ${late.length} late-stage ${s.segment} deals closing this quarter` }),

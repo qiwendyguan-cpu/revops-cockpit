@@ -92,7 +92,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         </div>
         <p className="tabular mt-4 text-sm">
           <span className="text-2xl font-semibold">{usd(total)}</span> <span className="text-ink-2">across {deals.length} deals</span>
-          <span className="ml-2 text-xs text-ink-2">({usd(prevTotal)} on Nov 6)</span>
+          <span className="ml-2 text-xs text-ink-2">(the same deals were {usd(prevTotal)} on Nov 6)</span>
           {isBare && (
             <Link href="/deals?all=1" className="ml-3 text-xs font-medium text-series-1 hover:underline">
               Show all deals →
