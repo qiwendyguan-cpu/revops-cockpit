@@ -17,6 +17,7 @@ import {
 } from "@/lib/planner";
 import { CapacityChart, WaterfallChart } from "./charts";
 import { ASSUMPTIONS } from "@/lib/assumptions";
+import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { InfoTip, Pill, Section, SimpleTable, SourceNote } from "./ui";
 
 interface Pace {
@@ -84,7 +85,14 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
       {/* 1. The answer: who to hire, by when, at what cost */}
       <Section
         title={`${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
-        subtitle={`Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier. Switch scenario to compare.`}
+        subtitle={(() => {
+          const days = plan.hireBy.length ? daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) : null;
+          const base = `Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier.`;
+          if (days === null) return base;
+          if (days < 0) return `${base} The first offer date has passed: the January start is already at risk, so plan on February.`;
+          if (days <= 14) return `${base} At risk: the first offers are due in ${days} day${days === 1 ? "" : "s"}. Open the reqs this week, or the January starts slip to February.`;
+          return base;
+        })()}
         takeaway={`The CFO ask: ${usd(plan.hireCostOte)} of new AE OTE for ${usd(plan.newLogoNeeded)} of new-logo ARR${plan.hireBy.length ? `, with the first offers out by ${shortDate(plan.hireBy[0].offerBy)}` : ""}.`}
         actions={
           <div role="tablist" aria-label="Scenario" className="flex gap-1 text-xs">

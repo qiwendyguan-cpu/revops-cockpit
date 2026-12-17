@@ -273,7 +273,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   </td>
                   <td className="px-3 py-1.5 text-right"><L strong href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })}>{usd(r.winRateForecast)}</L></td>
                   <td className="px-3 py-1.5 text-right">
-                    <Pill tone={(r.projectedAttainment ?? 0) >= 0.97 ? "good" : (r.projectedAttainment ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.projectedAttainment)}</Pill>
+                    {r.flags.includes("Loose qualification") ? (
+                      // The forecast applies the segment win rate; this AE wins far less, so the % is overstated.
+                      <Pill tone="warn" title="Uses the segment win rate; this AE wins far less, so the real figure is lower.">{pct(r.projectedAttainment)} · overstated</Pill>
+                    ) : (
+                      <Pill tone={(r.projectedAttainment ?? 0) >= 0.97 ? "good" : (r.projectedAttainment ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.projectedAttainment)}</Pill>
+                    )}
                   </td>
                   <td className="px-3 py-1.5">
                     <div className="flex flex-wrap gap-1">

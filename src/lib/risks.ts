@@ -4,6 +4,7 @@
  */
 import type { Dataset, Opportunity } from "./dataset";
 import { atRiskDeals, dataQualitySummary, dealQuality } from "./dataQuality";
+import { consistencyFlags } from "./dqReview";
 import { pct, shortDate, usd } from "./format";
 import { creationPace, slippedDeals, winRateForecast } from "./history";
 import { dealsHref } from "./links";
@@ -224,7 +225,7 @@ export function computeRisks(ds: Dataset): Risk[] {
 
 // ---------- deal-level flags ----------
 export interface DealFlag {
-  code: "stale" | "pushed" | "slipped" | "default-amount" | "meddpicc";
+  code: "stale" | "pushed" | "slipped" | "default-amount" | "meddpicc" | "fit";
   label: string;
   reason: string;
 }
@@ -250,7 +251,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
     if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)}; 75% of deals move within ${p75[o.stage]} days.` });
   }
-  if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times.` });
+  if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
   if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: "Slipped this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
   if (o.isSqo && o.amountSource.startsWith("Default") && !o.stage.startsWith("1")) {
     flags.push({ code: "default-amount", label: "Default amount", reason: "Still carries the segment default value after discovery." });
@@ -258,6 +259,11 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const q = dealQuality(o);
   if (q.junk + q.missing > 0) {
     flags.push({ code: "meddpicc", label: `MEDDPICC ${q.ok}/${q.required.length}`, reason: `${q.junk} placeholder and ${q.missing} blank required field(s) for this stage.` });
+  }
+  // Same consistency checks as the data-quality second opinion: filled fields that contradict the deal.
+  const misfit = consistencyFlags([o]);
+  if (misfit.length) {
+    flags.push({ code: "fit", label: `${misfit[0].field} doesn't fit`, reason: misfit.length === 1 ? misfit[0].reason : misfit.map((f) => `${f.field}: ${f.reason}`).join(" ") });
   }
   return flags;
 }

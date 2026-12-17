@@ -144,7 +144,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="px-3 py-1.5">
                       <div className="flex flex-wrap gap-1">
                         {flags.map((x) => (
-                          <Pill key={x.code} tone={x.code === "meddpicc" || x.code === "default-amount" ? "warn" : "bad"} title={x.reason}>{x.label}</Pill>
+                          <Pill key={x.code} tone={x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" ? "warn" : "bad"} title={x.reason}>{x.label}</Pill>
                         ))}
                       </div>
                       {flags[0] && <div className="mt-0.5 max-w-[16rem] text-[11px] text-ink-2">{flags[0].reason}</div>}
