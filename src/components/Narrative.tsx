@@ -91,18 +91,11 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
         {result.body.bullets.map((b, k) => (
           <li key={k} className="text-sm">
             {b.text}{" "}
-            <span className="text-[11px] text-ink-2">
-              [
-              {b.cites.map((c, i) => (
-                <span key={c}>
-                  {i > 0 && ", "}
-                  <Link href={citeHref(c, wbr)} className="text-series-1 hover:underline" title={`Source: ${c}`}>
-                    {c}
-                  </Link>
-                </span>
-              ))}
-              ]
-            </span>
+            {b.cites[0] && (
+              <Link href={citeHref(b.cites[0], wbr)} className="text-[11px] text-series-1 hover:underline" title={`Data: ${b.cites.join(", ")}`}>
+                source
+              </Link>
+            )}
           </li>
         ))}
       </ul>

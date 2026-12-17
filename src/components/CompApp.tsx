@@ -3,6 +3,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { dealPayout, DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
 import { pct, usd } from "@/lib/format";
+import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { GroupedBars, PayoutChart } from "./charts";
 import { InfoTip, Pill, Section, SimpleTable, SourceNote, TableView } from "./ui";
 
@@ -72,11 +73,13 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   const owen = reps.find((r) => r.ramp) ?? rep;
   const draw = drawSchedule({ ...c, ote: owen.ote }, certified, owen.ramp?.sqos ?? 0, owen.ramp?.target ?? 6);
 
-  // Team cost of sales: every AE on a plan design (own OTE), paid on FY26 bookings to date.
+  // Team cost of sales: every AE on a plan design (own OTE), paid on FY26 bookings annualized to a full year,
+  // so attainment and accelerators reflect a whole plan year rather than ~87% of one.
+  const yearElapsed = Math.min(1, daysBetween("2026-01-01", SNAPSHOT) / 365);
   const teamOn = (design: CompInputs) =>
     reps.map((r) => {
       const rc = { ...design, ote: r.ote };
-      const booked = r.bookings.reduce((a, x) => a + x, 0);
+      const booked = r.bookings.reduce((a, x) => a + x, 0) / yearElapsed;
       const q = planBasics(rc).quota;
       return { r, booked, attainment: booked / q, commission: payoutAt(rc, booked / q).commission };
     });
@@ -93,7 +96,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   const draws = recoverableDraw({ ...c, ote: owen.ote });
   const team = reps.map((r) => {
     const rc = { ...c, ote: r.ote };
-    const booked = r.bookings.reduce((a, x) => a + x, 0);
+    const booked = r.bookings.reduce((a, x) => a + x, 0) / yearElapsed;
     const q = planBasics(rc).quota;
     return { r, booked, attainment: booked / q, commission: payoutAt(rc, booked / q).commission };
   });
@@ -227,14 +230,14 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
           subtitle="Variable cost of sales for the same FY26 bookings under three plan designs."
         >
           <SimpleTable
-            head={["Plan", { label: "Commission", metric: "commission" }, { label: "Cost of sales", metric: "costOfSales" }, "AEs at ≥100%"]}
+            head={["Plan", { label: "Commission", metric: "commission" }, { label: "Cost of sales", metric: "costOfSales" }, "AEs at ≥100% (annualized)"]}
             rows={options.map((o) => [o.name, usd(o.commission), <Pill key={o.name} tone={o.cos <= 0.15 ? "good" : "bad"}>{pct(o.cos, 1)}</Pill>, `${o.above} of ${reps.length}`])}
           />
           <SourceNote>Guardrail: variable cost of sales ≤ 15% of new ARR. Raising quota lowers cost but also the number of reps who make plan, which drives attrition.</SourceNote>
         </Section>
       </div>
 
-      <Section title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR`} subtitle="Every AE on this plan design, paid on FY26 bookings to date (annualized quota, so ramping AEs look low).">
+      <Section title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR`} subtitle={`Every AE on this plan design, paid on FY26 bookings annualized to a full year (${pct(yearElapsed)} of the year has passed). Ramping AEs still look low.`}>
         <div className="mb-4 flex flex-wrap gap-2">
           {rails.map((g) => (
             <Pill key={g.label} tone={g.ok ? "good" : "bad"}>
@@ -242,7 +245,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             </Pill>
           ))}
         </div>
-        <SimpleTable rightFrom={2} head={["AE", "Segment", { label: "Booked FY26", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, t.r.segment, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
+        <SimpleTable rightFrom={2} head={["AE", "Segment", { label: "FY26 annualized", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, t.r.segment, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
         <SourceNote>Cost of sales here is AE variable pay only. Fully loaded cost of sales also includes base pay, SDRs, SEs and managers.</SourceNote>
       </Section>
     </div>

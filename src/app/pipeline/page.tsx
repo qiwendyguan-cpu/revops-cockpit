@@ -519,11 +519,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="reps"
         title={(() => {
-          const out = reps.filter((r) => Math.abs(zQual(r.conv.sqls >= SMALL_SAMPLE ? r.conv.sqlToSqo : null) ?? 0) >= 1.5 && Math.abs(zWin(r.conv.closedSqos >= SMALL_SAMPLE ? r.conv.winRate : null) ?? 0) >= 1.5);
-          return out.length ? `${out.map((r) => r.repName).join(", ")} ${out.length === 1 ? "is a statistical outlier" : "are statistical outliers"} on both qualification and win rate` : "No AE is an outlier on both qualification and win rate";
+          // Same rules as the WBR risk cards, so both pages name the same AEs.
+          const need = reps.filter((r) => r.flags.includes("Loose qualification") || r.flags.includes("Behind ramp"));
+          return need.length ? `${need.map((r) => r.repName).join(" and ")} need attention` : "No AE needs special attention this week";
         })()}
         subtitle="Q4 new-logo, per AE. z = standard deviations from the AE average (|z| ≥ 1.5 in red); n = deals behind each rate."
-        takeaway="Tyler Brooks qualifies far more of his SQLs than peers and wins far fewer, so his pipeline overstates what will close. Owen Patel is behind his ramp target for SQOs."
+        takeaway="Tyler Brooks qualifies far more SQLs than peers and wins far fewer, so that pipeline overstates what will close. Owen Patel is behind the ramp target for SQOs."
       >
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">

@@ -74,7 +74,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             return `These weights don't predict outcomes: ${spread}`;
           })()}
           subtitle="Closed new-logo SQOs at accounts in each tier, scored with the weights above. Move a weight and watch the spread: the best weights widen it."
-          takeaway="This is an out-of-sample test. In the generator, wins depend on a hidden fit signal (the account's data-team maturity, plus industry and funding at different weights) that the ICP formula never sees. A clean A > B > C ladder with a wide spread would mean the formula picks good accounts; a flat or inverted ladder means re-weighting, which you can try with the sliders."
+          takeaway="A clean A > B > C ladder with a wide spread means the score picks good accounts; a flat or inverted ladder means the weights need re-tuning, which you can try with the sliders."
         >
           <SimpleTable
             rightFrom={1}
