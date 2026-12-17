@@ -105,7 +105,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         {deals.length === 0 ? (
           <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals?all=1" className="text-series-1 hover:underline">Clear filters</Link></p>
         ) : (
-          <table className="tabular w-full min-w-max text-sm">
+          <table className="tabular w-full min-w-[640px] text-sm">
             <caption className="sr-only">Deals matching the filters, largest first</caption>
             <thead className="border-b border-black/10">
               <tr>
@@ -135,13 +135,13 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="px-3 py-1.5">{o.ownerName}</td>
                     <td className="px-3 py-1.5">
                       {o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage}
-                      {o.prev && o.prev.stage !== o.stage && <div className="text-[11px] text-ink-2">was {o.prev.stage} (changed Nov 6–13)</div>}
+                      {o.prev && o.prev.stage !== o.stage && <div className="text-[11px] text-ink-2">was {o.prev.stage.slice(4)}</div>}
                       {!o.prev && <div className="text-[11px] text-ink-2">created {shortDate(o.createdDate)}</div>}
                       {!o.isClosed && <div className="text-[11px] text-ink-2">{o.forecastCategory}</div>}
                     </td>
                     <td className="px-3 py-1.5 text-right">
                       {shortDate(o.closeDate)}
-                      {dateChanged && <div className="text-[11px] text-[#a32020]">was {shortDate(o.prev!.closeDate)} (moved Nov 6–13)</div>}
+                      {dateChanged && <div className="text-[11px] text-[#a32020]">was {shortDate(o.prev!.closeDate)}</div>}
                     </td>
                     <td className="px-3 py-1.5">
                       <div className="flex flex-wrap gap-1">

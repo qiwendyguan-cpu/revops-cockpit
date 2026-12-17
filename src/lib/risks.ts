@@ -32,6 +32,8 @@ export interface Risk {
   finding: string;
   rule: string;
   recommendation: string;
+  /** One imperative line for the WBR card; the full recommendation stays alongside it. */
+  action: string;
   owner: string;
   timing: string;
   evidenceHref: string;
@@ -64,6 +66,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     );
     risks.push({
       id: `coverage-${s.segment}`,
+      action: `Close plan on the ${late.length} late-stage ${s.segment} deals, an executive sponsor on each`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
@@ -92,6 +95,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     ).sort((a, b) => b[1] - a[1])[0];
     risks.push({
       id: `loose-${r.repId}`,
+      action: `Re-qualify ${r.repName.split(" ")[0]}'s open pipeline in this week's 1:1`,
       title: `${r.repName}'s pipeline is likely overstated`,
       scope: `${r.repName} (${r.segment} AE)`,
       horizon: "quarter",
@@ -114,12 +118,13 @@ export function computeRisks(ds: Dataset): Risk[] {
     const missing = (r.ramp!.target - r.ramp!.sqos) * acv;
     risks.push({
       id: `ramp-${r.repId}`,
+      action: `Tie the rest of ${r.repName.split(" ")[0]}'s draw to qualified opportunities`,
       title: `${r.repName} is behind ramp`,
       scope: `${r.repName} (${r.segment} AE, day ${r.daysSinceHire})`,
       horizon: "structural",
       impact: missing,
       impactLabel: `${usd(missing)} of pipeline not yet built`,
-      finding: `${r.ramp!.sqos} SQO${r.ramp!.sqos === 1 ? "" : "s"} vs a ramp target of ${r.ramp!.target} by day ${r.daysSinceHire}. Quota starts next month at 50%.`,
+      finding: `${r.ramp!.sqos} SQO${r.ramp!.sqos === 1 ? "" : "s"} vs a ramp target of ${r.ramp!.target} by day ${r.daysSinceHire}. Q4 quota is already set at ${Math.round((ds.quotas.find((q) => q.repId === r.repId && q.quarter === CURRENT_QUARTER)?.rampPct ?? 0.5) * 100)}% ramp (${usd(r.quota)}).`,
       rule: `Fires when a rep in their first 180 days holds < ${RULES.ramp.share * 100}% of their ramp SQO target.`,
       recommendation: `Tie the rest of the draw to qualified opportunities (conditional draw); route the next 4 ${r.segment} inbound leads to ${r.repName.split(" ")[0]} and pair with a tenured AE on discovery calls.`,
       owner: managerOf(r.segment),
@@ -136,6 +141,7 @@ export function computeRisks(ds: Dataset): Risk[] {
   if (slippedPrev >= RULES.slip.minTotal) {
     risks.push({
       id: "slipped",
+      action: "Get a reason and a dated next step on each slipped deal",
       title: `${slipped.length} deals slipped out of Q4 this week`,
       scope: "All segments",
       horizon: "quarter",
@@ -165,6 +171,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     const lift = shifted * sqoRate * (partner.conv.winRate - other.winRate) * (partner.avgWonAmount ?? 0);
     risks.push({
       id: "partner",
+      action: "Set a partner-sourced target in the FY27 plan",
       title: "Partner deals win more but get the least investment",
       scope: "Partner source · all segments",
       horizon: "structural",
@@ -187,6 +194,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     const atRisk = sum(junkReps.map((r) => r.openAtRisk));
     risks.push({
       id: "junk",
+      action: "Coach the placeholder-heavy reps; block placeholders at save",
       title: "Late-stage forecast rests on placeholder data",
       scope: junkReps.map((r) => r.ownerName).join(", "),
       horizon: "structural",
