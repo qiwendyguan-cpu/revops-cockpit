@@ -8,7 +8,9 @@ import { dealQuality } from "@/lib/dataQuality";
 import { pct, shortDate, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { daysBetween, SNAPSHOT, STAGE_PROB } from "@/lib/metrics";
+import { consistencyFlags } from "@/lib/dqReview";
 import { dealFlags, stageAgeP75 } from "@/lib/risks";
+import { MANAGERS } from "@/lib/team";
 
 export async function generateStaticParams() {
   const ds = await getDataset();
@@ -34,6 +36,18 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   const others = ds.opportunities.filter((x) => x.accountId === o.accountId && x.oppId !== o.oppId);
   const age = o.stageEnteredDate ? daysBetween(o.stageEnteredDate, SNAPSHOT) : null;
   const status = o.isWon ? "Won" : o.isClosed ? "Lost" : o.isSqo ? "Open SQO" : "SQL (not qualified)";
+  const misfit = new Set(consistencyFlags([o]).map((f) => f.field));
+  // One next step for the deal review, built from the flags: what to ask the owner, who asks, by when.
+  const first = o.ownerName.split(" ")[0];
+  const gaps = q.fields.filter((f) => f.status !== "ok").map((f) => f.field);
+  const asks = [
+    flags.some((f) => f.code === "stale") && `what moves it out of ${o.stage.replace(/^\d - /, "")} this week`,
+    flags.some((f) => f.code === "pushed" || f.code === "slipped") && "why the close date keeps moving, and the next dated step with the buyer",
+    gaps.length > 0 && `fill in ${gaps.join(" and ")}`,
+    misfit.size > 0 && `confirm the ${[...misfit].join(" and ").toLowerCase()}`,
+    flags.some((f) => f.code === "default-amount") && "confirm the amount with the buyer",
+  ].filter(Boolean) as string[];
+  const nextStep = !o.isClosed && asks.length ? `Ask ${first}: ${asks.join("; ")}.` : null;
   const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "font-semibold" : ""}>{now}</span>];
 
   return (
@@ -48,6 +62,23 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
           <p className="mt-1 text-sm text-ink-2">
             {o.oppId} · {o.type} · {o.segment} · {o.source} ({o.sourceDetail}) · {o.useCase} · owner {o.ownerName}
           </p>
+          {acct && (
+            <p className="mt-0.5 text-sm text-ink-2">
+              {acct.industry} · {acct.employees.toLocaleString("en-US")} employees · {acct.crm} · ICP score {acct.icpScore} <InfoTip metric="icpScore" />
+              {acct.currentArr > 0 && <> · current ARR {usd(acct.currentArr)}</>}
+              {others.length > 0 && (
+                <>
+                  {" "}· other deals:{" "}
+                  {others.map((x, i) => (
+                    <span key={x.oppId}>
+                      {i > 0 && ", "}
+                      <Link href={`/deals/${x.oppId}`} className="text-series-1 hover:underline">{x.oppId}</Link> ({x.isWon ? "won" : x.isClosed ? "lost" : "open"}, {usd(x.amount)})
+                    </span>
+                  ))}
+                </>
+              )}
+            </p>
+          )}
         </div>
         <div className="text-right">
           <div className="tabular text-2xl font-semibold">{usd(o.amount, { exact: true })}</div>
@@ -57,6 +88,12 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
 
       {flags.length > 0 && (
         <div className="mb-4 rounded-lg border border-[#f18a59]/50 bg-[#fff6f1] p-4">
+          {nextStep && (
+            <p className="mb-3 text-sm">
+              <span className="font-semibold">Next step for the deal review: </span>
+              {nextStep} <span className="text-ink-2">({MANAGERS[o.segment] ?? "Manager"}, before Thursday&apos;s forecast call)</span>
+            </p>
+          )}
           <h2 className="text-sm font-semibold">Why this deal is flagged</h2>
           <ul className="mt-1 list-disc pl-5 text-sm">
             {flags.map((f) => (
@@ -121,7 +158,11 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
               head={["Field", "Status", "Value"]}
               rows={q.fields.map((f) => [
                 f.field,
-                <Pill key={f.field} tone={f.status === "ok" ? "good" : f.status === "junk" ? "bad" : "warn"}>{f.status === "ok" ? "OK" : f.status === "junk" ? "Placeholder" : "Blank"}</Pill>,
+                f.status === "ok" && misfit.has(f.field) ? (
+                  <Pill key={f.field} tone="warn">Doesn&apos;t fit</Pill>
+                ) : (
+                  <Pill key={f.field} tone={f.status === "ok" ? "good" : f.status === "junk" ? "bad" : "warn"}>{f.status === "ok" ? "OK" : f.status === "junk" ? "Placeholder" : "Blank"}</Pill>
+                ),
                 <span key="v" className="text-ink-2">{f.value ?? "–"}</span>,
               ])}
             />
@@ -129,39 +170,6 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
         </Section>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Section title="Account">
-          {acct && (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <dt className="text-ink-2">Industry</dt>
-              <dd>{acct.industry}</dd>
-              <dt className="text-ink-2">Employees</dt>
-              <dd>{acct.employees.toLocaleString("en-US")}</dd>
-              <dt className="text-ink-2">CRM</dt>
-              <dd>{acct.crm}</dd>
-              <dt className="text-ink-2">
-                ICP score <InfoTip metric="icpScore" />
-              </dt>
-              <dd>{acct.icpScore}</dd>
-              <dt className="text-ink-2">Current ARR</dt>
-              <dd>{usd(acct.currentArr)}</dd>
-            </dl>
-          )}
-        </Section>
-        <Section title={`Other deals at ${o.accountName}`}>
-          {others.length === 0 ? (
-            <p className="text-sm text-ink-2">None.</p>
-          ) : (
-            <ul className="space-y-1 text-sm">
-              {others.map((x) => (
-                <li key={x.oppId}>
-                  <Link href={`/deals/${x.oppId}`} className="text-series-1 hover:underline">{x.oppId}</Link> · {x.type} · {usd(x.amount)} · {x.isWon ? "Won" : x.isClosed ? "Lost" : x.stage} · {shortDate(x.closeDate)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      </div>
     </>
   );
 }

@@ -74,11 +74,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Segment</Th>
+                <Th right metric="forecastRange">Forecast</Th>
+                <Th right metric="projectedAttainment">% of quota</Th>
                 <Th right metric="quota">Quota</Th>
                 <Th right metric="won">Won</Th>
                 <Th right metric="commit">Commit (incl. won)</Th>
-                <Th right metric="forecastRange">Forecast</Th>
-                <Th right metric="projectedAttainment">% of quota</Th>
               </tr>
             </thead>
             <tbody>
@@ -87,6 +87,10 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 return (
                   <tr key={s.segment} className="border-b border-black/5">
                     <td className="px-3 py-1.5 font-medium">{s.segment}</td>
+                    <td className="px-3 py-1.5 text-right"><L strong href={openQ4(s.segment)}>{usd(s.winRateForecast)}</L></td>
+                    <td className="px-3 py-1.5 text-right">
+                      <Pill tone={att >= 0.97 ? "good" : att >= 0.85 ? "warn" : "bad"}>{pct(att)}</Pill>
+                    </td>
                     <td className="px-3 py-1.5 text-right">{usd(s.quota)}</td>
                     <td className="px-3 py-1.5 text-right">
                       <Link className="text-series-1 hover:underline" href={dealsHref({ segment: s.segment, status: "won", type: "New Logo", quarter: "current", title: `${s.segment} closed won this quarter` })}>
@@ -96,22 +100,18 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     <td className="px-3 py-1.5 text-right">
                       <Link className="text-series-1 hover:underline" href={dealsHref({ segment: s.segment, forecast: "commit", type: "New Logo", quarter: "current", title: `${s.segment} Commit (won + open Commit)` })}>{usd(s.commit)}</Link>
                     </td>
-                    <td className="px-3 py-1.5 text-right"><L strong href={openQ4(s.segment)}>{usd(s.winRateForecast)}</L></td>
-                    <td className="px-3 py-1.5 text-right">
-                      <Pill tone={att >= 0.97 ? "good" : att >= 0.85 ? "warn" : "bad"}>{pct(att)}</Pill>
-                    </td>
                   </tr>
                 );
               })}
               <tr className="border-t border-black/20 font-semibold">
                 <td className="px-3 py-1.5">Total</td>
+                <td className="px-3 py-1.5 text-right"><L href={openQ4()}>{usd(w.forecast.value)}</L></td>
+                <td className="px-3 py-1.5 text-right">{pct(w.forecast.attainment)}</td>
                 <td className="px-3 py-1.5 text-right">{usd(w.quota)}</td>
                 <td className="px-3 py-1.5 text-right"><L href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>{usd(w.won.now)}</L></td>
                 <td className="px-3 py-1.5 text-right">
                   <Link className="text-series-1 hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit (won + open Commit)" })}>{usd(w.commit.now)}</Link>
                 </td>
-                <td className="px-3 py-1.5 text-right"><L href={openQ4()}>{usd(w.forecast.value)}</L></td>
-                <td className="px-3 py-1.5 text-right">{pct(w.forecast.attainment)}</td>
               </tr>
             </tbody>
           </table>
@@ -138,10 +138,10 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Segment</Th>
-                <Th right metric="gap">Gap</Th>
-                <Th right metric="openPipeline">Open pipeline</Th>
                 <Th right metric="coverage">Coverage</Th>
                 <Th right metric="requiredCoverage">Required</Th>
+                <Th right metric="gap">Gap</Th>
+                <Th right metric="openPipeline">Open pipeline</Th>
                 <Th right metric="createdPerWeek">Created / week (last 4)</Th>
               </tr>
             </thead>
@@ -152,18 +152,18 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 return (
                   <tr key={s.segment} className="border-b border-black/5">
                     <td className="px-3 py-1.5 font-medium">{s.segment}</td>
-                    <td className="px-3 py-1.5 text-right">{usd(s.gap)}</td>
-                    <td className="px-3 py-1.5 text-right">
-                      <Link className="text-series-1 hover:underline" href={openQ4(s.segment)}>
-                        {usd(s.openPipeline)}
-                      </Link>
-                    </td>
                     <td className="px-3 py-1.5 text-right">
                       <Pill tone={(s.coverage ?? 0) >= Math.max(3, s.requiredCoverage ?? 3) ? "good" : (s.coverage ?? 0) >= 0.85 * Math.max(3, s.requiredCoverage ?? 3) ? "warn" : "bad"}>{ratioX(s.coverage)}</Pill>
                     </td>
                     <td className="px-3 py-1.5 text-right">
                       {ratioX(s.requiredCoverage)}
                       {closed < SMALL_SAMPLE && <span className="ml-1 text-[11px] text-ink-2">(n={closed}, small sample)</span>}
+                    </td>
+                    <td className="px-3 py-1.5 text-right">{usd(s.gap)}</td>
+                    <td className="px-3 py-1.5 text-right">
+                      <Link className="text-series-1 hover:underline" href={openQ4(s.segment)}>
+                        {usd(s.openPipeline)}
+                      </Link>
                     </td>
                     <td className="px-3 py-1.5 text-right">{usd(pace.runRate)}</td>
                   </tr>
