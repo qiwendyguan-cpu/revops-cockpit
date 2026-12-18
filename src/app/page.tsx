@@ -45,7 +45,7 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
-              <Pill tone="bad" title={`${r.impactLabel}. Why it fired: ${r.rule}`}>{r.impactLabel.split(" (")[0]}</Pill>
+              <Pill tone="bad" title={`${r.impactLabel}. ${r.evidence}. Why it fired: ${r.rule}`}>{r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
             <p className="mt-2 text-sm">
@@ -55,7 +55,6 @@ export default async function Home() {
             <p className="mt-1 text-xs text-ink-2">
               {r.owner} · {r.timing}
             </p>
-            <p className="mt-3 border-t border-black/5 pt-2 text-xs text-ink-2">{r.evidence}</p>
             <Link href={r.evidenceHref} className="mt-auto pt-3 text-xs font-medium text-series-1 hover:underline">
               See the deals →
             </Link>
@@ -64,9 +63,8 @@ export default async function Home() {
       </div>
 
       {/* 4. For leadership, and what to fix next year */}
-      <GroupLabel className="mt-7">Summary for leadership, and what to fix in next year&apos;s plan</GroupLabel>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Narrative wbr={w} fallback={templateNarrative(w)} />
+      <GroupLabel className="mt-7">What to fix in next year&apos;s plan</GroupLabel>
+      <div className="space-y-4">
         <Section title="Fix in the plan, not this quarter" subtitle="These won't move Q4, but they shape next year's plan, comp and territories.">
           <ul className="divide-y divide-black/5">
             {structural.map((r) => (
@@ -87,6 +85,9 @@ export default async function Home() {
           </ul>
         </Section>
       </div>
+
+      <GroupLabel className="mt-7">Summary for leadership</GroupLabel>
+      <Narrative wbr={w} fallback={templateNarrative(w)} />
     </>
   );
 }

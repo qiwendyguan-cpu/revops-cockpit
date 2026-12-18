@@ -8,14 +8,13 @@ import {
   scenarioInputs,
   SCENARIOS,
   SEGS,
-  sensitivity,
   type ExistingAe,
   type PlannerInputs,
   type ScenarioName,
   type Seg,
   type TriggerActuals,
 } from "@/lib/planner";
-import { CapacityChart, WaterfallChart } from "./charts";
+import { CapacityChart } from "./charts";
 import { ASSUMPTIONS } from "@/lib/assumptions";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { InfoTip, Pill, Section, SimpleTable, SourceNote } from "./ui";
@@ -55,7 +54,6 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
   const plans = useMemo(() => Object.fromEntries(SCENARIOS.map((n) => [n, runPlan(scenarioInputs(base, n), existing, customers)])) as Record<ScenarioName, ReturnType<typeof runPlan>>, [base, existing, customers]);
   const inputs = scenarioInputs(base, scenario);
   const plan = plans[scenario];
-  const tornado = useMemo(() => sensitivity(inputs, existing, customers), [inputs, existing, customers]);
   const triggers = evaluateTriggers(actuals);
   const changed = KNOBS.some((k) => sp.get(k.key) !== null);
 
@@ -65,14 +63,6 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
     else next.set(key, value);
     router.replace(`${path}?${next.toString()}`, { scroll: false });
   };
-
-  const bridge = [
-    { name: "FY26 ARR", value: inputs.startArr, kind: "total" as const },
-    { name: "Churn", value: -plan.churn, kind: "out" as const },
-    { name: "Expansion", value: plan.expansion, kind: "in" as const },
-    { name: "New logo", value: plan.newLogoNeeded, kind: "in" as const },
-    { name: "FY27 target", value: inputs.targetArr, kind: "total" as const },
-  ];
 
   const capData = [0, 1, 2, 3].map((q) => {
     const existingCap = plan.segments.reduce((a, s) => a + s.existingByQuarter[q], 0);
@@ -125,16 +115,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
         title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? "capacity covers it once hires ramp" : "hiring can't close the gap at this pace"}`}
         subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} NRR. Quota is over-allocated ${ratioX(plan.overallocation, 2)} because only ${pct(inputs.attainmentFactor)} of quota is typically attained. Hires ramp at 0% for two months (three in ENT), so a Q3 hire adds little to FY27.`}
       >
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <h3 className="text-sm font-medium">FY26 ARR to the FY27 target</h3>
-            <WaterfallChart height={220} label="ARR bridge from FY26 to the FY27 target" data={bridge} />
-          </div>
-          <div>
-            <h3 className="text-sm font-medium">Quota capacity by quarter vs quota needed</h3>
-            <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />
-          </div>
-        </div>
+        <h3 className="text-sm font-medium">Quota capacity by quarter vs quota needed</h3>
+        <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />
       </Section>
 
       {/* 3. Scenarios and drivers */}
@@ -163,16 +145,9 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
               </button>
             )}
           </div>
-          <div className="mt-5 border-t border-black/10 pt-3 text-xs text-ink-2">
-            <p className="font-medium text-ink">Where the defaults come from</p>
-            <ul className="mt-1 list-disc space-y-1 pl-4">
-              <li>Starting ARR {usd(defaults.startArr)}: sum of current customer ARR.</li>
-              <li>Attainment factor {pct(defaults.attainmentFactor)}: FY26 won ÷ pro-rated quota across {pace.rows.length} fully ramped AEs.</li>
-              <li>ACV: average won new-logo deal, SMB {usd(defaults.acv.SMB)}, MM {usd(defaults.acv.MM)}, ENT {usd(defaults.acv.ENT)}.</li>
-              <li>OTE from the Reps sheet: SMB {usd(defaults.ote.SMB)}, MM {usd(defaults.ote.MM)}, ENT {usd(defaults.ote.ENT)} (San Francisco).</li>
-              <li>NRR, GRR, attrition and quota ÷ OTE are planning assumptions from the GTM notes, not data. {tornado[0] ? `${tornado[0].driver} moves the hiring need most.` : ""}</li>
-            </ul>
-          </div>
+          <p className="mt-5 border-t border-black/10 pt-3 text-xs text-ink-2">
+            Defaults come from the data (ARR, ACV, OTE, attainment factor {pct(defaults.attainmentFactor)} from {pace.rows.length} ramped AEs); NRR, GRR, attrition and quota ÷ OTE are planning assumptions.
+          </p>
         </Section>
 
         <div className="lg:col-span-2">

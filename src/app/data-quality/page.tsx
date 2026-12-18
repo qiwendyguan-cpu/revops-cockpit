@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountLine } from "@/components/charts";
-import { KpiTile, PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
+import { PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { DqReview } from "@/components/DqReview";
 import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk } from "@/lib/dataQuality";
@@ -37,18 +37,12 @@ export default async function DataQualityPage() {
         title="Data quality & AI governance"
         lead="Who enters placeholder MEDDPICC data, where the gaps are, and how much late-stage pipeline rests on it."
       />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <KpiTile metric="dqScore" value={pct(dq.dqScore)} sub={<span>{dq.ok.toLocaleString()} of {dq.required.toLocaleString()} required fields usable</span>} />
-        <KpiTile metric="placeholderShare" label="Placeholder share" value={pct(dq.junkShare)} sub={<span>of fields that were filled in</span>} />
-        <KpiTile metric="stageAtRisk" label="Pipeline at risk" value={usd(atRisk)} sub={<span>open stage 3–4 pipeline of the {worst.length} placeholder-heavy reps</span>} href={dealsHref({ ids: atRiskIds, title: `Open stage 3–4 deals with MEDDPICC gaps (${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")})` })} hrefLabel={`See the ${atRiskIds.length} deals`} />
-        <KpiTile metric="completeness" label="Deals with gaps" value={String(dq.dealsWithIssues.length)} sub={<span>missing or placeholder required fields</span>} href={dealsHref({ dq: "issues", title: "All deals with MEDDPICC gaps" })} />
-      </div>
 
       {/* 1. Who: placeholder-heavy reps */}
       <Section
         title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} enter placeholders in ${worst.map((r) => pct(r.junkShare)).join(" / ")} of fields`}
-        subtitle={`Placeholder share = placeholder values ÷ fields filled in. Everyone else stays at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}, so this is habit, not the form.`}
-        takeaway="Fix it at the source: make the fields required at stage entry with a picklist where possible, coach these three reps, and reject placeholders at save. Until then, their stage 3–4 deals get a manual inspection in forecast calls."
+        subtitle={`Overall, ${pct(dq.dqScore)} of required fields are usable. Placeholder share = placeholder values ÷ fields filled in. Everyone else stays at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}, so this is habit, not the form.`}
+        takeaway={`${usd(atRisk)} of open stage 3–4 pipeline rests on these reps' fields. Fix it at the source: required fields at stage entry with a picklist where possible, coaching, and rejecting placeholders at save. Until then, inspect those ${atRiskIds.length} deals by hand in forecast calls.`}
       >
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">

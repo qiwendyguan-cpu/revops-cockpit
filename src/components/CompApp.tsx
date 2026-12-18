@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { dealPayout, DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
+import { DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
 import { pct, usd } from "@/lib/format";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { GroupedBars, PayoutChart } from "./charts";
@@ -22,8 +22,6 @@ const KNOBS: { key: string; field: keyof CompInputs; label: string; min: number;
   { key: "qm", field: "quotaMultiple", label: "Quota ÷ OTE", min: 3, max: 7, step: 0.25, fmt: (v) => `${v.toFixed(2)}x` },
   { key: "acc", field: "acceleratorMultiple", label: "Accelerator above 100%", min: 1, max: 3, step: 0.25, fmt: (v) => `${v.toFixed(2)}x` },
   { key: "racc", field: "rollingAcceleratorMultiple", label: "In-year accelerator", min: 1, max: 2.5, step: 0.25, fmt: (v) => `${v.toFixed(2)}x` },
-  { key: "mpk", field: "multiProductKicker", label: "Multi-product kicker", min: 0, max: 0.05, step: 0.005, fmt: (v) => pct(v, 1) },
-  { key: "myk", field: "multiYearKicker", label: "Multi-year kicker", min: 0, max: 0.06, step: 0.005, fmt: (v) => pct(v, 1) },
 ];
 
 function MathTable({ lines }: { lines: MathLine[] }) {
@@ -60,15 +58,11 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     router.replace(`${path}?${next.toString()}`, { scroll: false });
   };
 
-  const [acv, setAcv] = useState(80_000);
-  const [years, setYears] = useState(3);
-  const [multi, setMulti] = useState(true);
   const [certified, setCertified] = useState(true);
 
   const b = planBasics(c);
   const curve = payoutCurve(c);
   const at = payoutAt(c, att);
-  const deal = dealPayout(c, acv, years, multi);
   const rvq = rollingVsQuarterly(c, rep.bookings);
   const owen = reps.find((r) => r.ramp) ?? rep;
   const draw = drawSchedule({ ...c, ote: owen.ote }, certified, owen.ramp?.sqos ?? 0, owen.ramp?.target ?? 6);
@@ -159,7 +153,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
 
       {/* 2. What it costs: the CFO view */}
       <Section
-        title={`Variable cost of sales: ${pct(costOfSales, 1)} of new ARR on this design`}
+        title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; variable cost of sales is ${pct(costOfSales, 1)} of new ARR`}
         subtitle={`Every AE paid on FY26 bookings annualized to a full year (${pct(yearElapsed)} of the year has passed). AE variable pay only; fully loaded cost of sales also includes base pay, SDRs, SEs and managers.`}
       >
         <div className="mb-4 flex flex-wrap gap-2">
@@ -187,14 +181,14 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
       </Section>
 
-      {/* 3. Mechanics: quota timing and deal kickers */}
+      {/* 3. Plan rules that change behaviour */}
       <Section
         title={
           Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1
             ? "Rolling and quarterly quota pay the same for these bookings"
             : `Rolling quota pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} than quarterly for the same bookings`
         }
-        subtitle={`${rep.repName}'s FY26 new-logo bookings by quarter (Q4 to date), and what one deal pays with kickers.`}
+        subtitle={`Left: ${rep.repName}'s FY26 new-logo bookings by quarter (Q4 to date). Right: the draw for the ramping hire.`}
         takeaway="A rolling (cumulative) quota stops deal-shifting between quarters: there is no prize for pushing a deal into a quarter that is already over plan."
       >
         <div className="grid gap-6 lg:grid-cols-2">
@@ -210,37 +204,11 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <SimpleTable head={["Quarter", { label: "Booked", metric: "bookings" }, { label: "Quarterly plan", metric: "commission" }, { label: "Rolling plan", metric: "commission" }]} rows={[...rvq.rows.map((r) => [r.quarter, usd(r.booked), usd(r.quarterly), usd(r.rolling)]), ["Total", usd(rep.bookings.reduce((a, x) => a + x, 0)), usd(rvq.quarterlyTotal), usd(rvq.rollingTotal)]]} />
           </div>
           <div>
-            <h3 className="text-sm font-medium">One deal: {usd(deal.total)} commission</h3>
-            <p className="mt-0.5 text-xs text-ink-2">Kickers reward multi-product and multi-year deals.</p>
-            <div className="mt-2 grid grid-cols-3 gap-3 text-sm">
-              <label className="text-xs font-medium">
-                ACV
-                <input type="number" min={5000} step={5000} value={acv} onChange={(e) => setAcv(Math.max(0, Number(e.target.value)))} className="mt-1 w-full rounded-md border border-black/15 px-2 py-1 text-sm" />
-              </label>
-              <label className="text-xs font-medium">
-                Contract years
-                <select value={years} onChange={(e) => setYears(Number(e.target.value))} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1 text-sm">
-                  {[1, 2, 3].map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
-              </label>
-              <label className="flex items-end gap-2 text-xs font-medium">
-                <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} />
-                Multi-product
-              </label>
-            </div>
-            <MathTable lines={[...deal.math, { label: "Total for this deal", formula: "sum", value: deal.total }]} />
-          </div>
-        </div>
-      </Section>
-
-      {/* 4. New-hire draw */}
-      <Section
-        title={`New-hire draw for ${owen.repName}: a recoverable draw claws back ${usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months`}
-        subtitle={`${owen.repName} is ramping (${owen.ramp?.sqos ?? 0} of ${owen.ramp?.target ?? 6} SQOs). Recoverable: unearned draw is repaid from later commission. Non-recoverable: the AE keeps it. Conditional: paid for certification and qualified opportunities.`}
-      >
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <label className="flex items-center gap-2 text-xs font-medium">
+            <h3 className="text-sm font-medium">New-hire draw for {owen.repName} ({owen.ramp?.sqos ?? 0} of {owen.ramp?.target ?? 6} ramp SQOs)</h3>
+            <p className="mt-0.5 text-xs text-ink-2">
+              A conditional draw pays for certification and qualified opportunities, so it buys the behaviour that builds pipeline. Made recoverable, it claws back {usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months if the hire doesn&apos;t ramp.
+            </p>
+            <label className="mt-2 flex items-center gap-2 text-xs font-medium">
               <input type="checkbox" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
             </label>
             <div className="mt-2 flex gap-4 text-sm">
@@ -249,15 +217,9 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             </div>
             <MathTable lines={draw.math} />
           </div>
-          <SimpleTable
-            head={["Month", { label: "Draw", metric: "draw" }, { label: "Earned", metric: "commission" }, "Recoverable", "Non-recoverable"]}
-            rows={[
-              ...draws.rows.map((r) => [`M${r.month}`, usd(r.draw, { exact: true }), usd(r.earned, { exact: true }), usd(r.paidRecoverable, { exact: true }), usd(r.paidNonRecoverable, { exact: true })]),
-              [<strong key="t">Total</strong>, "", "", <strong key="r">{usd(draws.totalRecoverable, { exact: true })}</strong>, <strong key="n">{usd(draws.totalNonRecoverable, { exact: true })}</strong>],
-            ]}
-          />
         </div>
       </Section>
+
     </div>
   );
 }

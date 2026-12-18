@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { WaterfallChart } from "@/components/charts";
-import { ChartLinks, PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
+import { ChartLinks, PageHeader, Pill, Section, SimpleTable, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import { creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
@@ -65,8 +65,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        subtitle="Forecast = closed won + each open Q4 SQO × its segment's historical win rate. Commit is the managers' roll-up and includes closed won."
-        takeaway={`Trust the win-rate method: rebuilt at week 7 of Q1–Q3 it missed by ${pct(w.forecast.backtestMeanAbsErr)} on average (worst ${pct(w.forecast.backtestMaxAbsErr)}), while the CRM's stage-probability number ran ${pct(w.stageForecast.backtestMeanErr)} high. Q4 quota is ${pct(w.quota / w.reach.bestQuarter.won - 1)} above our best quarter, worth raising in FY27 quota setting.`}
+        subtitle="Forecast = closed won + each open Q4 SQO × its segment's historical win rate. The range applies the best and worst Q1–Q3 backtest misses. Commit is the managers' roll-up and includes closed won."
+        takeaway={`Trust the win-rate method: rebuilt at week 7 of Q1–Q3 it missed by ${pct(w.forecast.backtestMeanAbsErr)} on average (worst ${pct(w.forecast.backtestMaxAbsErr)}), while the CRM's stage-probability number ran ${pct(w.stageForecast.backtestMeanErr)} high.`}
       >
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">
@@ -115,7 +115,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </div>
-        <SourceNote>The backtest is reconstructed from deal dates, not stored history, so treat the range as a guide.</SourceNote>
       </Section>
 
       {/* Coverage */}
@@ -217,16 +216,16 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           </div>
         )}
         <h3 id="slipped" className="mt-6 scroll-mt-20 text-sm font-semibold">{slipped.filter((s) => s.leftQuarter).length} deals slipped out of Q4 this week</h3>
-        <p className="mt-0.5 text-xs text-ink-2">{slipped.length} open deals pushed their close date in the last 7 days; those that left the quarter are listed first, in red.</p>
+        <p className="mt-0.5 text-xs text-ink-2">{slipped.length - slipped.filter((s) => s.leftQuarter).length} more pushed their date but stay in Q4: <Link className="text-series-1 hover:underline" href={dealsHref({ ids: slipped.filter((s) => !s.leftQuarter).map((s) => s.opp.oppId), title: "Deals pushed this week that stay in Q4" })}>see them →</Link></p>
         <div className="mt-2">
           <SimpleTable
             rightFrom={2}
             head={["Deal", "Owner", { label: "Amount", metric: "amount" }, { label: "Close date (Nov 6 → 13)", metric: "slipped" }, { label: "Times pushed", metric: "timesPushed" }]}
-            rows={slipped.map((s) => [
+            rows={slipped.filter((s) => s.leftQuarter).map((s) => [
               <Link key={s.opp.oppId} className="text-series-1 hover:underline" href={`/deals/${s.opp.oppId}`}>{s.opp.accountName}</Link>,
               s.opp.ownerName,
               usd(s.opp.amount),
-              <span key="d" className={s.leftQuarter ? "font-medium text-[#a32020]" : ""}>{shortDate(s.fromDate)} → {shortDate(s.toDate)}</span>,
+              <span key="d">{shortDate(s.fromDate)} → {shortDate(s.toDate)}</span>,
               s.opp.closeDatePushes,
             ])}
           />
