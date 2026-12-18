@@ -73,7 +73,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             </Link>
           ))}
           {active.length > 0 && (
-            <Link href="/deals" className="text-series-1 hover:underline">
+            <Link href="/deals" className="text-link hover:underline">
               Clear all
             </Link>
           )}
@@ -81,18 +81,18 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         <div className="mt-3 flex flex-wrap gap-4 text-xs">
           <span className="text-ink-2">Quick filters:</span>
           {SEGMENTS.map((s) => (
-            <Link key={s} className="text-series-1 hover:underline" href={dealsHref({ ...f, segment: s, title: undefined })}>{s}</Link>
+            <Link key={s} className="text-link hover:underline" href={dealsHref({ ...f, segment: s, title: undefined })}>{s}</Link>
           ))}
-          <Link className="text-series-1 hover:underline" href={dealsHref({ ...f, status: "open", title: undefined })}>Open</Link>
-          <Link className="text-series-1 hover:underline" href={dealsHref({ ...f, quarter: "current", title: undefined })}>Closing Q4</Link>
-          <Link className="text-series-1 hover:underline" href={dealsHref({ ...f, flag: "stale", title: undefined })}>Stale in stage</Link>
-          <Link className="text-series-1 hover:underline" href={dealsHref({ ...f, flag: "pushed", title: undefined })}>Pushed 2+ times</Link>
-          <Link className="text-series-1 hover:underline" href={dealsHref({ ...f, dq: "issues", title: undefined })}>MEDDPICC gaps</Link>
+          <Link className="text-link hover:underline" href={dealsHref({ ...f, status: "open", title: undefined })}>Open</Link>
+          <Link className="text-link hover:underline" href={dealsHref({ ...f, quarter: "current", title: undefined })}>Closing Q4</Link>
+          <Link className="text-link hover:underline" href={dealsHref({ ...f, flag: "stale", title: undefined })}>Stale in stage</Link>
+          <Link className="text-link hover:underline" href={dealsHref({ ...f, flag: "pushed", title: undefined })}>Pushed 2+ times</Link>
+          <Link className="text-link hover:underline" href={dealsHref({ ...f, dq: "issues", title: undefined })}>MEDDPICC gaps</Link>
         </div>
         <p className="tabular mt-4 text-sm">
           <span className="text-2xl font-semibold">{usd(total)}</span> <span className="text-ink-2">across {deals.length} deals</span>
           {isBare && (
-            <Link href="/deals?all=1" className="ml-3 text-xs font-medium text-series-1 hover:underline">
+            <Link href="/deals?all=1" className="ml-3 text-xs font-medium text-link hover:underline">
               Show all deals →
             </Link>
           )}
@@ -101,7 +101,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
 
       <div className="mt-4 overflow-x-auto rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         {deals.length === 0 ? (
-          <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals?all=1" className="text-series-1 hover:underline">Clear filters</Link></p>
+          <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals?all=1" className="text-link hover:underline">Clear filters</Link></p>
         ) : (
           <table className="tabular w-full min-w-[640px] text-sm">
             <caption className="sr-only">Deals matching the filters, largest first</caption>
@@ -123,23 +123,23 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 return (
                   <tr key={o.oppId} className="border-b border-black/5 hover:bg-black/[.02]">
                     <td className="px-3 py-1.5">
-                      <Link href={`/deals/${o.oppId}`} className="font-medium text-series-1 hover:underline">{o.accountName}</Link>
-                      <div className="text-[11px] text-ink-2">{o.oppId} · {o.segment} · {o.source}</div>
+                      <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
+                      <div className="text-xs text-ink-2">{o.oppId} · {o.segment} · {o.source}</div>
                     </td>
                     <td className="px-3 py-1.5 text-right">
                       {usd(o.amount, { exact: true })}
-                      {amtChanged && <div className="text-[11px] text-ink-2">was {usd(o.prev!.amount, { exact: true })}</div>}
+                      {amtChanged && <div className="text-xs text-ink-2">was {usd(o.prev!.amount, { exact: true })}</div>}
                     </td>
                     <td className="px-3 py-1.5">{o.ownerName}</td>
                     <td className="px-3 py-1.5">
                       {o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage}
-                      {o.prev && o.prev.stage !== o.stage && <div className="text-[11px] text-ink-2">was {o.prev.stage.slice(4)}</div>}
-                      {!o.prev && <div className="text-[11px] text-ink-2">created {shortDate(o.createdDate)}</div>}
-                      {!o.isClosed && <div className="text-[11px] text-ink-2">{o.forecastCategory}</div>}
+                      {o.prev && o.prev.stage !== o.stage && <div className="text-xs text-ink-2">was {o.prev.stage.slice(4)}</div>}
+                      {!o.prev && <div className="text-xs text-ink-2">created {shortDate(o.createdDate)}</div>}
+                      {!o.isClosed && <div className="text-xs text-ink-2">{o.forecastCategory}</div>}
                     </td>
                     <td className="px-3 py-1.5 text-right">
                       {shortDate(o.closeDate)}
-                      {dateChanged && <div className="text-[11px] text-[#a32020]">was {shortDate(o.prev!.closeDate)}</div>}
+                      {dateChanged && <div className="text-xs text-[#a32020]">was {shortDate(o.prev!.closeDate)}</div>}
                     </td>
                     <td className="px-3 py-1.5">
                       <div className="flex flex-wrap gap-1">
@@ -147,7 +147,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                           <Pill key={x.code} tone={x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" ? "warn" : "bad"} title={x.reason}>{x.label}</Pill>
                         ))}
                       </div>
-                      {flags[0] && <div className="mt-0.5 hidden max-w-[16rem] text-[11px] text-ink-2 sm:block">{flags[0].reason}</div>}
+                      {flags[0] && <div className="mt-0.5 hidden max-w-[16rem] text-xs text-ink-2 sm:block">{flags[0].reason}</div>}
                     </td>
                   </tr>
                 );

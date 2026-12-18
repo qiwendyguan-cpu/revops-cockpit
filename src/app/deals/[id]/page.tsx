@@ -54,7 +54,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
         <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back to list" /> ·{" "}
-        <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hover:underline">All of {o.ownerName}&apos;s deals</Link>
+        <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hit hover:underline">All of {o.ownerName}&apos;s deals</Link>
       </nav>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -72,7 +72,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
                   {others.map((x, i) => (
                     <span key={x.oppId}>
                       {i > 0 && ", "}
-                      <Link href={`/deals/${x.oppId}`} className="text-series-1 hover:underline">{x.oppId}</Link> ({x.isWon ? "won" : x.isClosed ? "lost" : "open"}, {usd(x.amount)})
+                      <Link href={`/deals/${x.oppId}`} className="text-link hover:underline">{x.oppId}</Link> ({x.isWon ? "won" : x.isClosed ? "lost" : "open"}, {usd(x.amount)})
                     </span>
                   ))}
                 </>

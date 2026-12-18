@@ -16,7 +16,7 @@ const SMALL_SAMPLE = 15;
 /** A number that drills to the deals behind it. */
 function L({ href, children, strong }: { href: string; children: React.ReactNode; strong?: boolean }) {
   return (
-    <Link className={`text-series-1 hover:underline ${strong ? "font-medium" : ""}`} href={href}>
+    <Link className={`text-link hover:underline ${strong ? "font-medium" : ""}`} href={href}>
       {children}
     </Link>
   );
@@ -93,12 +93,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     </td>
                     <td className="px-3 py-1.5 text-right">{usd(s.quota)}</td>
                     <td className="px-3 py-1.5 text-right">
-                      <Link className="text-series-1 hover:underline" href={dealsHref({ segment: s.segment, status: "won", type: "New Logo", quarter: "current", title: `${s.segment} closed won this quarter` })}>
+                      <Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, status: "won", type: "New Logo", quarter: "current", title: `${s.segment} closed won this quarter` })}>
                         {usd(s.won)}
                       </Link>
                     </td>
                     <td className="px-3 py-1.5 text-right">
-                      <Link className="text-series-1 hover:underline" href={dealsHref({ segment: s.segment, forecast: "commit", type: "New Logo", quarter: "current", title: `${s.segment} Commit (won + open Commit)` })}>{usd(s.commit)}</Link>
+                      <Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, forecast: "commit", type: "New Logo", quarter: "current", title: `${s.segment} Commit (won + open Commit)` })}>{usd(s.commit)}</Link>
                     </td>
                   </tr>
                 );
@@ -110,7 +110,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 <td className="px-3 py-1.5 text-right">{usd(w.quota)}</td>
                 <td className="px-3 py-1.5 text-right"><L href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>{usd(w.won.now)}</L></td>
                 <td className="px-3 py-1.5 text-right">
-                  <Link className="text-series-1 hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit (won + open Commit)" })}>{usd(w.commit.now)}</Link>
+                  <Link className="text-link hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit (won + open Commit)" })}>{usd(w.commit.now)}</Link>
                 </td>
               </tr>
             </tbody>
@@ -157,11 +157,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     </td>
                     <td className="px-3 py-1.5 text-right">
                       {ratioX(s.requiredCoverage)}
-                      {closed < SMALL_SAMPLE && <span className="ml-1 text-[11px] text-ink-2">(n={closed}, small sample)</span>}
+                      {closed < SMALL_SAMPLE && <span className="ml-1 text-xs text-ink-2">(n={closed}, small sample)</span>}
                     </td>
                     <td className="px-3 py-1.5 text-right">{usd(s.gap)}</td>
                     <td className="px-3 py-1.5 text-right">
-                      <Link className="text-series-1 hover:underline" href={openQ4(s.segment)}>
+                      <Link className="text-link hover:underline" href={openQ4(s.segment)}>
                         {usd(s.openPipeline)}
                       </Link>
                     </td>
@@ -203,7 +203,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               rows={stepDeals.map((id) => {
                 const o = byId.get(id)!;
                 return [
-                  <Link key={id} className="text-series-1 hover:underline" href={`/deals/${id}`}>{o.accountName}</Link>,
+                  <Link key={id} className="text-link hover:underline" href={`/deals/${id}`}>{o.accountName}</Link>,
                   o.ownerName,
                   o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage.slice(4),
                   usd(o.amount),
@@ -211,14 +211,14 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 ];
               })}
             />
-            <Link className="mt-2 inline-block text-xs font-medium text-series-1 hover:underline" href={dealsHref({ ids: stepDeals, quarter: undefined, title: `${step} this week${seg ? ` · ${seg}` : ""}` })}>
+            <Link className="mt-2 inline-block text-xs font-medium text-link hover:underline" href={dealsHref({ ids: stepDeals, quarter: undefined, title: `${step} this week${seg ? ` · ${seg}` : ""}` })}>
               Open these {stepDeals.length} deals in deal inspection →
             </Link>
           </div>
         )}
         <p id="slipped" className="mt-4 scroll-mt-20 text-sm">
           <span className="font-medium">{left.length} deals worth {usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} (last week&apos;s amounts) slipped out of Q4.</span>{" "}
-          <Link className="text-series-1 hover:underline" href={dealsHref({ ids: left.map((d) => d.opp.oppId), title: "Deals that slipped out of Q4 this week" })}>See them →</Link>{" "}
+          <Link className="text-link hover:underline" href={dealsHref({ ids: left.map((d) => d.opp.oppId), title: "Deals that slipped out of Q4 this week" })}>See them →</Link>{" "}
           <span className="text-ink-2">{slipped.length - left.length} more pushed their date but stay in Q4.</span>
         </p>
       </Section>
@@ -251,10 +251,10 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               {reps.map((r) => (
                 <tr key={r.repId} className="border-b border-black/5">
                   <td className="px-3 py-1.5 font-medium">
-                    <Link className="text-series-1 hover:underline" href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: Q4 new-logo deals` })}>
+                    <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: Q4 new-logo deals` })}>
                       {r.repName}
                     </Link>
-                    <span className="ml-1 text-[11px] text-ink-2">{r.segment}</span>
+                    <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
                   </td>
                   <td className="px-3 py-1.5 text-right">{usd(r.quota)}</td>
                   <td className="px-3 py-1.5 text-right"><L href={dealsHref({ owner: r.repId, status: "won", type: "New Logo", quarter: "current", title: `${r.repName}: won this quarter` })}>{usd(r.won)}</L></td>
@@ -277,12 +277,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                       ))}
                     </div>
                     {r.flags.includes("Loose qualification") && (
-                      <div className="mt-0.5 text-[11px] text-ink-2">
+                      <div className="mt-0.5 text-xs text-ink-2">
                         qualifies {pct(r.conv.sqlToSqo)} of SQLs, wins {pct(r.conv.winRate)}
                       </div>
                     )}
                     {r.ramp && r.flags.includes("Behind ramp") && (
-                      <div className="mt-0.5 text-[11px] text-ink-2">
+                      <div className="mt-0.5 text-xs text-ink-2">
                         {r.ramp.sqos} of {r.ramp.target} ramp SQOs
                       </div>
                     )}

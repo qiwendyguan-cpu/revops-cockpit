@@ -140,7 +140,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
               );
             })}
             {changed && (
-              <button type="button" onClick={() => router.replace(path + (scenario !== "Base" ? `?s=${scenario}` : ""), { scroll: false })} className="text-xs font-medium text-series-1 hover:underline">
+              <button type="button" onClick={() => router.replace(path + (scenario !== "Base" ? `?s=${scenario}` : ""), { scroll: false })} className="text-xs font-medium text-link hover:underline">
                 Reset drivers to data defaults
               </button>
             )}

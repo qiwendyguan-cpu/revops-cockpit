@@ -71,7 +71,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
               rows={balance.rows
                 .filter((r) => r.segment === segment)
                 .map((r) => [
-                  <Link key={r.ownerId} className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, title: `${name(r.ownerId)}: all deals` })}>{name(r.ownerId)}</Link>,
+                  <Link key={r.ownerId} className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, title: `${name(r.ownerId)}: all deals` })}>{name(r.ownerId)}</Link>,
                   r.accounts,
                   r.points.toFixed(0),
                   <span key="d" className={Math.abs(r.deviation) > 0.15 ? "font-medium text-[#a32020]" : ""}>{r.deviation >= 0 ? "+" : ""}{pct(r.deviation)}</span>,
@@ -134,7 +134,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
               {prospects.slice(0, 15).map(({ a, s }) => (
                 <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
                   <td className="px-3 py-1.5">
-                    <button type="button" onClick={() => setSelected(a.accountId)} className="text-left font-medium text-series-1 hover:underline">{a.accountName}</button>
+                    <button type="button" onClick={() => setSelected(a.accountId)} className="text-left font-medium text-link hover:underline">{a.accountName}</button>
                   </td>
                   <td className="px-3 py-1.5">{a.industry}</td>
                   <td className="px-3 py-1.5 text-right">{a.employees.toLocaleString("en-US")}</td>

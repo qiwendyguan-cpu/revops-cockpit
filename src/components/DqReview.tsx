@@ -44,7 +44,7 @@ export function DqReview() {
   return (
     <div className="rounded-md border-2 border-dashed border-[#7b61c9]/50 bg-[#f6f3fd] p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded bg-[#7b61c9] px-1.5 py-0.5 text-[11px] font-semibold text-white">Proposed, not applied</span>
+        <span className="rounded bg-[#7b61c9] px-1.5 py-0.5 text-xs font-semibold text-white">Proposed, not applied</span>
         <button type="button" onClick={run} disabled={loading} className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
           {loading ? "Reviewing…" : result ? "Run again" : "Review late-stage deals"}
         </button>
@@ -67,7 +67,7 @@ export function DqReview() {
               <li key={k} className={`rounded border border-black/10 bg-white p-3 text-sm ${d === "rejected" ? "opacity-50" : ""}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span>
-                    <Link href={`/deals/${f.oppId}`} className="font-medium text-series-1 hover:underline">{f.oppId}</Link>{" "}
+                    <Link href={`/deals/${f.oppId}`} className="font-medium text-link hover:underline">{f.oppId}</Link>{" "}
                     <span className="text-ink-2">· {f.ownerName} · {f.segment} · {usd(f.amount)}</span>
                   </span>
                   <span className="flex gap-1.5">
@@ -91,7 +91,7 @@ export function DqReview() {
           })}
         </ul>
       )}
-      <p className="mt-3 text-[11px] text-ink-2">
+      <p className="mt-3 text-xs text-ink-2">
         Scope: open deals at stage 3–4 whose fields all pass the placeholder rule. The model sees only those fields, segment, stage, amount and close date. Accepting a flag records your decision in this browser; it does not edit the CRM.
       </p>
     </div>

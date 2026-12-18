@@ -29,7 +29,7 @@ export default async function Home() {
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
         </h2>
         <p className="mt-2 text-sm">
-          <Link href="/pipeline#forecast" className="font-medium text-series-1 hover:underline">
+          <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
             Range, change vs last week and how the forecast is built →
           </Link>
         </p>
@@ -52,7 +52,7 @@ export default async function Home() {
             <p className="mt-1 text-xs text-ink-2">
               {r.owner} · {r.timing}
             </p>
-            <Link href={r.evidenceHref} className="mt-auto pt-3 text-xs font-medium text-series-1 hover:underline">
+            <Link href={r.evidenceHref} className="hit mt-auto self-start pt-2 text-xs font-medium text-link hover:underline">
               See the deals →
             </Link>
           </article>
@@ -68,7 +68,7 @@ export default async function Home() {
               <li key={r.id} className="py-3 first:pt-0">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-medium">{r.title}</p>
-                  <Link href={r.evidenceHref} className="shrink-0 text-xs font-medium text-series-1 hover:underline">
+                  <Link href={r.evidenceHref} className="hit shrink-0 text-xs font-medium text-link hover:underline">
                     See the deals →
                   </Link>
                 </div>

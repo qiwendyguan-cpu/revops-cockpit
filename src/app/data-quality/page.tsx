@@ -63,12 +63,12 @@ export default async function DataQualityPage() {
               {reps.map((r) => (
                 <tr key={r.ownerId} className="border-b border-black/5">
                   <td className="px-3 py-1.5 font-medium">
-                    <Link className="text-series-1 hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>
+                    <Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>
                       {r.ownerName}
                     </Link>
                     {(() => {
                       const role = ds.reps.find((x) => x.repId === r.ownerId)?.role;
-                      return role && role !== "AE" ? <span className="ml-1 text-[11px] font-normal text-ink-2">{role === "AM" ? "account manager" : role}</span> : null;
+                      return role && role !== "AE" ? <span className="ml-1 text-xs font-normal text-ink-2">{role === "AM" ? "account manager" : role}</span> : null;
                     })()}
                   </td>
                   <td className="px-3 py-1.5 text-right">{r.deals}</td>
@@ -108,10 +108,10 @@ export default async function DataQualityPage() {
             ? "Hygiene rules: no open deal has a past-due close date or a placeholder amount."
             : `Hygiene rules: ${hy.pastDue} open deals have a past-due close date and ${hy.junkAmount} late-stage deals carry a default amount.`}{" "}
           {hy.pastDue > 0 && (
-            <Link className="text-series-1 hover:underline" href={dealsHref({ hygiene: "pastdue", title: "Open deals with a past close date" })}>Past-due deals →</Link>
+            <Link className="text-link hover:underline" href={dealsHref({ hygiene: "pastdue", title: "Open deals with a past close date" })}>Past-due deals →</Link>
           )}{" "}
           {hy.junkAmount > 0 && (
-            <Link className="text-series-1 hover:underline" href={dealsHref({ hygiene: "amount", title: "Late-stage deals on a default amount" })}>Default-amount deals →</Link>
+            <Link className="text-link hover:underline" href={dealsHref({ hygiene: "amount", title: "Late-stage deals on a default amount" })}>Default-amount deals →</Link>
           )}
         </SourceNote>
       </Section>

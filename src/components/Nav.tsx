@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Table2,
   TrendingUp,
+  ChartNoAxesCombined,
   Users,
   X,
 } from "lucide-react";
@@ -57,11 +58,11 @@ export function locate(path: string): { folder: string; item: Item } {
   return { folder: "Fieldline RevOps", item: WBR };
 }
 
-/** The workspace's emoji tile, as in the reference: a pastel rounded square. */
+/** The workspace tile, as in the reference: a pastel rounded square with an SVG icon (no emoji). */
 export function WorkspaceTile({ size = 28 }: { size?: number }) {
   return (
-    <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#fde2ec]" style={{ width: size, height: size, fontSize: size * 0.55 }}>
-      📈
+    <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#fde2ec] text-[#b4235a]" style={{ width: size, height: size }}>
+      <ChartNoAxesCombined style={{ width: size * 0.6, height: size * 0.6 }} strokeWidth={2} />
     </span>
   );
 }
@@ -93,7 +94,7 @@ function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path:
       <I className={`h-[17px] w-[17px] shrink-0 ${on ? "text-ink" : "text-[#6b7280]"}`} strokeWidth={1.75} />
       <span className="truncate">{item.label}</span>
       {item.step && (
-        <span className="ml-auto rounded bg-black/[.06] px-1.5 text-[10px] leading-4 text-ink-2" title="Two-minute tour step">
+        <span className="ml-auto rounded bg-black/[.06] px-1.5 text-xs leading-4 text-ink-2" title="Two-minute tour step">
           {item.step}
         </span>
       )}
@@ -103,7 +104,7 @@ function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path:
 
 function SectionLabel({ children, open, onToggle }: { children: string; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} aria-expanded={open} className="mt-5 flex w-full items-center gap-1.5 px-2 py-1 text-[13px] text-[#8a909b] hover:text-ink-2">
+    <button type="button" onClick={onToggle} aria-expanded={open} className="mt-5 flex w-full items-center gap-1.5 px-2 py-1 text-[13px] text-[#636a76] hover:text-ink-2">
       {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
       {children}
     </button>
@@ -141,7 +142,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
                   aria-expanded={open}
                   className="flex w-full items-center gap-1.5 rounded-md py-1.5 pl-0.5 pr-2 text-[14.5px] text-[#3d4451] hover:bg-black/[.04]"
                 >
-                  {open ? <ChevronDown className="h-3.5 w-3.5 text-[#8a909b]" /> : <ChevronRight className="h-3.5 w-3.5 text-[#8a909b]" />}
+                  {open ? <ChevronDown className="h-3.5 w-3.5 text-[#636a76]" /> : <ChevronRight className="h-3.5 w-3.5 text-[#636a76]" />}
                   <Folder className="h-[17px] w-[17px] text-[#6b7280]" strokeWidth={1.75} />
                   {g.folder}
                 </button>
@@ -158,7 +159,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       )}
 
-      <p className="mt-auto px-2 pt-6 text-[11.5px] leading-relaxed text-[#8a909b]">
+      <p className="mt-auto px-2 pt-6 text-xs leading-relaxed text-[#636a76]">
         Numbers 1–3 mark the two-minute tour (verdict → why → next year). Fieldline is a fictional company; all data is synthetic.
       </p>
     </div>
@@ -183,7 +184,7 @@ export function MobileNav() {
   }, [path]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="-ml-1 rounded-md p-1.5 text-ink-2 hover:bg-black/5 lg:hidden">
+      <button type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-black/5 lg:hidden">
         <Menu className="h-5 w-5" />
       </button>
       {open &&
@@ -191,7 +192,7 @@ export function MobileNav() {
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <button type="button" aria-label="Close navigation" className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
           <nav aria-label="Modules" className="absolute inset-y-0 left-0 w-[280px] overflow-y-auto bg-[#f6f7f9] shadow-xl">
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close navigation" className="absolute right-3 top-4 rounded-md p-1 text-ink-2 hover:bg-black/5">
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close navigation" className="absolute right-2 top-2.5 inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-2 hover:bg-black/5">
               <X className="h-5 w-5" />
             </button>
             <SidebarBody onNavigate={() => setOpen(false)} />
@@ -210,7 +211,7 @@ export function Breadcrumb() {
   return (
     <div className="flex min-w-0 items-center gap-2 text-[15px]">
       <WorkspaceTile size={26} />
-      <span className="hidden truncate text-[#8a909b] sm:inline">{folder}</span>
+      <span className="hidden truncate text-[#636a76] sm:inline">{folder}</span>
       <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
       <span className="truncate font-medium text-ink">{item.label}</span>
     </div>

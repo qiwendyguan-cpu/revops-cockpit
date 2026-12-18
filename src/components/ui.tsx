@@ -11,9 +11,11 @@ export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: st
       <button
         type="button"
         aria-label={`Definition: ${label ?? def?.label ?? "info"}`}
-        className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-black/20 text-[10px] leading-none text-ink-2 hover:border-black/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-series-1"
+        className="group -my-1 ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
       >
-        i
+        <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-black/20 text-xs leading-none text-ink-2 group-hover:border-black/40">
+          i
+        </span>
       </button>
       <span
         role="tooltip"
@@ -96,7 +98,7 @@ export function KpiTile({
         {sub}
       </div>
       {href && (
-        <Link href={href} className="mt-2 inline-block text-xs font-medium text-series-1 hover:underline">
+        <Link href={href} className="mt-2 inline-block text-xs font-medium text-link hover:underline">
           {hrefLabel ?? "See deals"} →
         </Link>
       )}
@@ -153,7 +155,7 @@ export function PageHeader({ title, lead, children }: { title: string; lead: Rea
 export function TableView({ summary = "View as table", children }: { summary?: string; children: ReactNode }) {
   return (
     <details className="mt-3 text-sm">
-      <summary className="cursor-pointer text-xs font-medium text-series-1">{summary}</summary>
+      <summary className="cursor-pointer text-xs font-medium text-link">{summary}</summary>
       <div className="mt-2 overflow-x-auto">{children}</div>
     </details>
   );
@@ -201,7 +203,7 @@ export function GroupLabel({ children, className = "" }: { children: ReactNode; 
 }
 
 export function SourceNote({ children }: { children: ReactNode }) {
-  return <p className="mt-2 text-[11px] text-ink-2">{children}</p>;
+  return <p className="mt-2 text-xs text-ink-2">{children}</p>;
 }
 
 /** Keyboard-reachable drill links for a chart (the bars are clickable too, but not focusable). */
@@ -210,7 +212,7 @@ export function ChartLinks({ label = "Drill into", links }: { label?: string; li
     <nav aria-label={`${label} chart data`} className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
       <span className="text-ink-2">{label}:</span>
       {links.map((l) => (
-        <a key={l.href} href={l.href} className="text-series-1 hover:underline">
+        <a key={l.href} href={l.href} className="text-link hover:underline">
           {l.label}
         </a>
       ))}

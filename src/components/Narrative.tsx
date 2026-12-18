@@ -81,7 +81,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
         <h2 id="ai-summary" className="text-base font-semibold">
           Summary for leadership
         </h2>
-        <span className="text-[11px] text-ink-2">
+        <span className="text-xs text-ink-2">
           {result.source === "claude" ? `Written by Claude (${result.model})` : "Template summary, no AI"}
         </span>
       </div>
@@ -92,7 +92,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
           <li key={k} className="text-sm">
             {b.text}{" "}
             {b.cites[0] && (
-              <Link href={citeHref(b.cites[0], wbr)} className="text-[11px] text-series-1 hover:underline" title={`Data: ${b.cites.join(", ")}`}>
+              <Link href={citeHref(b.cites[0], wbr)} className="hit text-xs text-link hover:underline" title={`Data: ${b.cites.join(", ")}`}>
                 source
               </Link>
             )}
@@ -125,7 +125,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
         <button type="button" onClick={() => decide("rejected")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
           Reject
         </button>
-        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md px-2 py-1.5 text-xs font-medium text-series-1">
+        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md px-2 py-1.5 text-xs font-medium text-link">
           {showInputs ? "Hide inputs" : "View inputs"}
         </button>
       </div>
@@ -136,10 +136,10 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
       )}
       {showInputs && (
         <div className="mt-3">
-          <p className="text-[11px] text-ink-2">
+          <p className="text-xs text-ink-2">
             The exact payload sent to the model. It is built on the server from the dataset; nothing else is sent. Every $, % and x figure in the summary is checked against it.
           </p>
-          <pre className="mt-1 max-h-64 overflow-auto rounded bg-black/[.03] p-2 text-[10px] leading-snug">{JSON.stringify(wbr, null, 2)}</pre>
+          <pre className="mt-1 max-h-64 overflow-auto rounded bg-black/[.03] p-2 text-xs leading-snug">{JSON.stringify(wbr, null, 2)}</pre>
         </div>
       )}
     </section>

@@ -8,9 +8,9 @@ const subscribe = () => () => {};
 export function BackLink({ fallback, label = "Back" }: { fallback: string; label?: string }) {
   const router = useRouter();
   const hasHistory = useSyncExternalStore(subscribe, () => window.history.length > 1, () => false);
-  if (!hasHistory) return <Link href={fallback} className="font-medium text-series-1 hover:underline">← {label}</Link>;
+  if (!hasHistory) return <Link href={fallback} className="hit font-medium text-link hover:underline">← {label}</Link>;
   return (
-    <button type="button" onClick={() => router.back()} className="font-medium text-series-1 hover:underline">
+    <button type="button" onClick={() => router.back()} className="hit font-medium text-link hover:underline">
       ← {label}
     </button>
   );

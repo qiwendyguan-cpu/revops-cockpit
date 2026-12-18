@@ -30,11 +30,11 @@ export function TourBar() {
         <span className="text-ink-2">{STEPS[i].look}</span>
         <span className="ml-auto flex items-center gap-3">
           {next ? (
-            <Link href={next.href} className="font-medium text-series-1 hover:underline">
+            <Link href={next.href} className="hit font-medium text-link hover:underline">
               Next: {next.title} →
             </Link>
           ) : (
-            <Link href="/deals" className="font-medium text-series-1 hover:underline">
+            <Link href="/deals" className="hit font-medium text-link hover:underline">
               Done. Explore any deal →
             </Link>
           )}
@@ -44,7 +44,7 @@ export function TourBar() {
               localStorage.setItem(KEY, "1");
               setHidden(true);
             }}
-            className="text-ink-2 hover:text-ink"
+            className="hit px-1 text-ink-2 hover:text-ink"
             aria-label="Hide the tour"
           >
             Hide
