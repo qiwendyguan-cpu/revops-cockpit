@@ -137,13 +137,13 @@ export const METRICS = {
   },
   nrr: {
     label: "Net dollar retention",
-    definition: "(Starting ARR − churn − downgrades + expansion) ÷ starting ARR, over 12 months.",
-    source: "planner.ts",
+    definition: "(Starting ARR − churn − downgrades + expansion) ÷ starting ARR, over 12 months. Actuals come from the Retention sheet; the planner uses a separate planning assumption.",
+    source: "analysis.ts retentionSummary(); planner.ts",
   },
   grr: {
     label: "Gross revenue retention",
     definition: "(Starting ARR − churn − downgrades) ÷ starting ARR. Ignores expansion, so it can't exceed 100%.",
-    source: "planner.ts",
+    source: "analysis.ts retentionSummary(); planner.ts",
   },
   attainmentFactor: {
     label: "Plan attainment factor",
@@ -299,6 +299,81 @@ export const METRICS = {
     label: "Open stage 3–4 at risk",
     definition: "Open pipeline at Validation/POC or Proposal whose required MEDDPICC fields include a placeholder or a blank. This is the forecast dollars resting on unverifiable qualification.",
     source: "dataQuality.ts dataQualitySummary()",
+  },
+  leadToWon: {
+    label: "Lead → won rate",
+    definition: "New-logo deals won ÷ all leads in the group. The end-to-end yield of the funnel.",
+    source: "analysis.ts fullFunnel()",
+  },
+  velocityDays: {
+    label: "Days per step (median)",
+    definition: "Median days between funnel steps: lead created → SQL created → SQO date → closed won. New logo only.",
+    source: "analysis.ts velocity()",
+  },
+  stageMedian: {
+    label: "Days in stage (median)",
+    definition: "Median days open deals have sat in their current stage, as of the snapshot. 'Stuck' = longer than 75% of deals at that stage.",
+    source: "analysis.ts stageAge()",
+  },
+  weeklyCreated: {
+    label: "Pipeline created per week",
+    definition: "SQO amount created each week (by the date the deal became an SQO), by source and by segment. A leading indicator of bookings one to two quarters out.",
+    source: "analysis.ts pipelineCreatedByWeek()",
+  },
+  forecastAccuracy: {
+    label: "Forecast accuracy",
+    definition: "Forecast rebuilt at week 7 of a past quarter ÷ what actually closed, minus 1. Negative = the forecast was low.",
+    source: "history.ts backtest()",
+  },
+  avgDeal: {
+    label: "Average deal size",
+    definition: "Average amount of FY2026 closed-won new-logo deals.",
+    source: "analysis.ts dealSizeAndCycle()",
+  },
+  attainmentFy: {
+    label: "FY2026 attainment",
+    definition: "FY2026 new-logo bookings ÷ quota to date (Q1–Q3 in full, Q4 pro-rated), using each AE's ramped quota. 99.5% and above counts as at quota.",
+    source: "analysis.ts attainmentDistribution()",
+  },
+  productivity: {
+    label: "Productivity per ramped AE",
+    definition: "FY2026 new-logo bookings annualized, per AE hired before the data window. Also shown per $1 of OTE.",
+    source: "analysis.ts rampAndProductivity()",
+  },
+  magicNumber: {
+    label: "Magic number",
+    definition: "Net new ARR in a quarter ÷ sales & marketing spend in the prior quarter. Above 0.75 is efficient; above 1 means invest more.",
+    source: "analysis.ts efficiencyByQuarter()",
+  },
+  cacPayback: {
+    label: "CAC payback",
+    definition: "Months of gross profit to recover acquisition cost: prior-quarter S&M ÷ (new ARR × gross margin ÷ 12). Under 18 months is healthy.",
+    source: "analysis.ts efficiencyByQuarter()",
+  },
+  netNewArr: {
+    label: "Net new ARR",
+    definition: "New-logo ARR + expansion ARR − contraction − churn in the period.",
+    source: "analysis.ts efficiencyByQuarter()",
+  },
+  logoRetention: {
+    label: "Logo retention",
+    definition: "Customers at the start of the 12 months who are still customers ÷ customers at the start.",
+    source: "analysis.ts retentionSummary()",
+  },
+  expansionPipeline: {
+    label: "Expansion pipeline",
+    definition: "Open expansion SQOs (upsell and cross-sell to existing customers), owned by account managers.",
+    source: "analysis.ts expansionPipeline()",
+  },
+  churnRisk: {
+    label: "ARR at churn risk",
+    definition: "ARR of active customers who renew in the next 180 days and have a health score under 50.",
+    source: "analysis.ts churnRisk()",
+  },
+  healthScore: {
+    label: "Health score",
+    definition: "0–100 customer health from usage and engagement signals (Retention sheet). Under 50 = at risk.",
+    source: "Retention sheet",
   },
 } satisfies Record<string, MetricDef>;
 

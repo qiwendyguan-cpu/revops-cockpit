@@ -29,7 +29,9 @@ const money = (n: number) => {
   const s = a >= 1e6 ? `$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, "")}M` : a >= 1e3 ? `$${Math.round(a / 1e3)}K` : `$${Math.round(a)}`;
   return n < 0 ? `−${s}` : s;
 };
-const axisProps = { stroke: C.axis, tick: { fill: C.ink2, fontSize: 11 }, tickLine: false } as const;
+/** Legend labels in ink: the series colours are fine for swatches but too light for text. */
+const legendText = (v: unknown) => <span style={{ color: C.ink }}>{String(v)}</span>;
+const axisProps = { stroke: C.axis, tick: { fill: C.ink2, fontSize: 12 }, tickLine: false } as const;
 const tooltipStyle = {
   contentStyle: { borderRadius: 6, border: "1px solid rgba(0,0,0,.1)", fontSize: 12, color: C.ink },
   labelStyle: { color: C.ink, fontWeight: 600 },
@@ -118,7 +120,7 @@ export function CoverageChart({ data, label, hrefs }: { data: { segment: string;
         <XAxis type="number" {...axisProps} domain={[0, 4]} tickFormatter={(v) => `${v}x`} />
         <YAxis type="category" dataKey="segment" {...axisProps} width={44} />
         <Tooltip {...tooltipStyle} formatter={(v) => [`${Number(v).toFixed(2)}x`, "Coverage"]} />
-        <ReferenceLine x={3} stroke={C.ink} strokeDasharray="4 3" label={{ value: "3x target", position: "top", fontSize: 11, fill: C.ink }} />
+        <ReferenceLine x={3} stroke={C.ink} strokeDasharray="4 3" label={{ value: "3x target", position: "top", fontSize: 12, fill: C.ink }} />
         <Bar
           dataKey="coverage"
           radius={[0, 3, 3, 0]}
@@ -128,7 +130,7 @@ export function CoverageChart({ data, label, hrefs }: { data: { segment: string;
           onClick={(d) => {
             const seg = (d as unknown as { payload?: { segment: string } }).payload?.segment;
             if (hrefs && seg && hrefs[seg]) router.push(hrefs[seg]);
-          }} label={{ position: "right", fontSize: 11, fill: C.ink, formatter: (v: unknown) => `${Number(v).toFixed(1)}x` }}>
+          }} label={{ position: "right", fontSize: 12, fill: C.ink, formatter: (v: unknown) => `${Number(v).toFixed(1)}x` }}>
           {rows.map((r) => (
             <Cell key={r.segment} fill={r.fill} />
           ))}
@@ -147,7 +149,7 @@ export function BacktestChart({ data, label }: { data: { quarter: string; stage:
         <XAxis dataKey="quarter" {...axisProps} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} />
         <Tooltip {...tooltipStyle} formatter={(v, n) => [money(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" />
+        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />
         <Bar dataKey="stage" name="Stage-probability forecast (week 7)" fill="#9ec5f2" isAnimationActive={false} />
         <Bar dataKey="winRate" name="Win-rate forecast (week 7)" fill={C.accent} isAnimationActive={false} />
         <Bar dataKey="actual" name="Actual closed won" fill={C.ink} isAnimationActive={false} />
@@ -179,8 +181,8 @@ export function SourceStackChart({
         <XAxis dataKey="label" {...axisProps} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} />
         <Tooltip {...tooltipStyle} formatter={(v, n) => [money(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" />
-        {annotateX && <ReferenceLine x={annotateX} stroke={C.ink2} strokeDasharray="3 3" label={{ value: annotateText, position: "insideTopLeft", fontSize: 11, fill: C.ink }} />}
+        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />
+        {annotateX && <ReferenceLine x={annotateX} stroke={C.ink2} strokeDasharray="3 3" label={{ value: annotateText, position: "insideTopLeft", fontSize: 12, fill: C.ink }} />}
         {sources.map((s, k) => (
           <Bar key={s} dataKey={s} stackId="s" fill={SERIES[s]} stroke="#fff" strokeWidth={1} isAnimationActive={false} radius={k === sources.length - 1 ? [2, 2, 0, 0] : 0} />
         ))}
@@ -214,9 +216,9 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
         <XAxis dataKey="x" type="number" domain={[0, 200]} ticks={[0, 25, 50, 75, 100, 125, 150, 175, 200]} {...axisProps} tickFormatter={(v) => `${v}%`} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} />
         <Tooltip {...tooltipStyle} labelFormatter={(v) => `${v}% attainment`} formatter={(v, n) => [money(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} />
-        <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideTopLeft", fontSize: 11, fill: C.ink }} />
-        {marker !== undefined && <ReferenceLine x={Math.round(marker * 10) * 10} stroke={C.accent} label={{ value: `Selected ${Math.round(marker * 100)}%`, position: "insideBottomRight", fontSize: 11, fill: C.ink }} />}
+        <Legend wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
+        <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideTopLeft", fontSize: 12, fill: C.ink }} />
+        {marker !== undefined && <ReferenceLine x={Math.round(marker * 10) * 10} stroke={C.accent} label={{ value: `Selected ${Math.round(marker * 100)}%`, position: "insideBottomRight", fontSize: 12, fill: C.ink }} />}
         <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} />
         <Line type="linear" dataKey="commission" name="Commission" stroke={C.accent} strokeWidth={2} dot={false} isAnimationActive={false} />
       </LineChart>
@@ -234,7 +236,7 @@ export function TornadoChart({ data, label, unit = "$" }: { data: { driver: stri
         <XAxis type="number" {...axisProps} tickFormatter={fmt} />
         <YAxis type="category" dataKey="driver" {...axisProps} width={150} />
         <Tooltip {...tooltipStyle} formatter={(v, n) => [fmt(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" />
+        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />
         <ReferenceLine x={0} stroke={C.ink} />
         <Bar dataKey="low" name="Driver −10%" stackId="t" fill="#9ec5f2" isAnimationActive={false} />
         <Bar dataKey="high" name="Driver +10%" stackId="t" fill={C.accent} isAnimationActive={false} />
@@ -252,7 +254,7 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
         <XAxis dataKey="label" {...axisProps} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} />
         <Tooltip {...tooltipStyle} formatter={(v, n) => [money(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" />
+        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />
         <Bar dataKey="existing" name="Today's AEs (after attrition)" stackId="c" fill="#9ec5f2" isAnimationActive={false} />
         <Bar dataKey="hires" name="Planned hires" stackId="c" fill={C.accent} isAnimationActive={false} radius={[2, 2, 0, 0]} />
         <Line dataKey="needed" name="Quota needed" stroke={C.ink} strokeWidth={2} strokeDasharray="5 3" dot={false} isAnimationActive={false} />
@@ -270,10 +272,47 @@ export function GroupedBars({ data, keys, label, height = 220 }: { data: Record<
         <XAxis dataKey="label" {...axisProps} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} />
         <Tooltip {...tooltipStyle} formatter={(v, n) => [money(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" />
+        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />
         {keys.map((k) => (
           <Bar key={k.key} dataKey={k.key} name={k.name} fill={k.color} isAnimationActive={false} />
         ))}
+      </BarChart>
+    </Frame>
+  );
+}
+
+// ---------- stacked bars with caller-supplied keys (e.g. weekly pipeline by segment) ----------
+export function StackedBars({ data, keys, label, height = 240 }: { data: Record<string, string | number>[]; keys: { key: string; name: string; color: string }[]; label: string; height?: number }) {
+  return (
+    <Frame label={label} height={height}>
+      <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke={C.grid} />
+        <XAxis dataKey="label" {...axisProps} />
+        <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} />
+        <Tooltip {...tooltipStyle} formatter={(v, n) => [money(Number(v)), String(n)]} />
+        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />
+        {keys.map((k, i) => (
+          <Bar key={k.key} dataKey={k.key} name={k.name} stackId="s" fill={k.color} stroke="#fff" strokeWidth={1} isAnimationActive={false} radius={i === keys.length - 1 ? [2, 2, 0, 0] : 0} />
+        ))}
+      </BarChart>
+    </Frame>
+  );
+}
+
+// ---------- count histogram (e.g. reps per attainment band) ----------
+export function CountBars({ data, label, name, color = SERIES.Inbound, highlight }: { data: { label: string; value: number }[]; label: string; name: string; color?: string; highlight?: string }) {
+  return (
+    <Frame label={label} height={200}>
+      <BarChart data={data} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke={C.grid} />
+        <XAxis dataKey="label" {...axisProps} />
+        <YAxis {...axisProps} axisLine={false} allowDecimals={false} width={32} />
+        <Tooltip {...tooltipStyle} />
+        <Bar dataKey="value" name={name} isAnimationActive={false} radius={[2, 2, 0, 0]} label={{ position: "top", fontSize: 12, fill: C.ink }}>
+          {data.map((d) => (
+            <Cell key={d.label} fill={d.label === highlight ? SERIES.Partner : color} />
+          ))}
+        </Bar>
       </BarChart>
     </Frame>
   );

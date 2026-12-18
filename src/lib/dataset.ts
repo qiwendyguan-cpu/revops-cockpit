@@ -118,7 +118,36 @@ export interface GlossaryTerm {
   definition: string;
 }
 
+/** Trailing-12-month customer cohort (Retention sheet). */
+export interface RetentionRow {
+  accountId: string;
+  accountName: string;
+  segment: Segment;
+  status: "Active" | "Churned";
+  customerSince: string | null;
+  arrStart: number;
+  expansionArr: number;
+  contractionArr: number;
+  churnedArr: number;
+  arrNow: number;
+  contractionDate: string | null;
+  churnDate: string | null;
+  renewalDate: string | null;
+  healthScore: number | null;
+}
+
+/** Quarterly sales & marketing spend (Spend sheet). */
+export interface SpendRow {
+  quarter: string;
+  salesSpend: number;
+  marketingSpend: number;
+  totalSmSpend: number;
+  note: string;
+}
+
 export interface Dataset {
+  retention: RetentionRow[];
+  spend: SpendRow[];
   accounts: Account[];
   leads: Lead[];
   opportunities: Opportunity[];
@@ -256,5 +285,30 @@ export function parseWorkbook(bytes: Uint8Array | Buffer): Dataset {
     definition: str(r.definition),
   }));
 
-  return { accounts, leads, opportunities, reps, quotas, glossary };
+  const retention: RetentionRow[] = sheet(wb, "Retention").map((r) => ({
+    accountId: str(r.account_id),
+    accountName: str(r.account_name),
+    segment: str(r.segment) as Segment,
+    status: str(r.status) as RetentionRow["status"],
+    customerSince: excelDate(r.customer_since),
+    arrStart: num(r.arr_start),
+    expansionArr: num(r.expansion_arr),
+    contractionArr: num(r.contraction_arr),
+    churnedArr: num(r.churned_arr),
+    arrNow: num(r.arr_now),
+    contractionDate: excelDate(r.contraction_date),
+    churnDate: excelDate(r.churn_date),
+    renewalDate: excelDate(r.renewal_date),
+    healthScore: r.health_score === null || r.health_score === undefined || r.health_score === "" ? null : num(r.health_score),
+  }));
+
+  const spend: SpendRow[] = sheet(wb, "Spend").map((r) => ({
+    quarter: str(r.quarter),
+    salesSpend: num(r.sales_spend),
+    marketingSpend: num(r.marketing_spend),
+    totalSmSpend: num(r.total_sm_spend),
+    note: str(r.note),
+  }));
+
+  return { accounts, leads, opportunities, reps, quotas, glossary, retention, spend };
 }

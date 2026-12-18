@@ -19,6 +19,7 @@ import {
   stageFunnel,
 } from "../src/lib/metrics";
 
+import { arrBridge, attainmentDistribution, efficiencyByQuarter, fullFunnel, retentionSummary } from "../src/lib/analysis";
 const ds = parseWorkbook(readFileSync(path.join(process.cwd(), "data", "revops_dataset.xlsx")));
 let failures = 0;
 const pct = (x: number | null) => (x === null ? "n/a" : `${(x * 100).toFixed(0)}%`);
@@ -118,6 +119,20 @@ expect("Only A06 flagged Loose qualification",
   expect("Stage funnel: lost-at-stage counts sum to lost SQOs", lostFunnel === lostSqos, `${lostFunnel} vs ${lostSqos}`);
   expect("Drill: slipped risk count = slipped deal list", !slipRisk || slipRisk.title.startsWith(String(slipped)), `${slipped} deals`);
   expect("Waterfall reconciles", w.waterfall.reconciles, "");
+
+  // Analysis hub
+  const bridge = arrBridge(ds);
+  expect("ARR bridge reconciles to today's ARR", Math.abs(bridge.end - bridge.today) < 1, `${bridge.end} vs ${bridge.today}`);
+  const ret = retentionSummary(ds);
+  expect("GRR is between 0 and 100%", (ret.grr ?? 2) > 0 && (ret.grr ?? 2) <= 1, `${ret.grr}`);
+  expect("NRR ≥ GRR", (ret.nrr ?? 0) >= (ret.grr ?? 1), `${ret.nrr} vs ${ret.grr}`);
+  const funnel = fullFunnel(ds, "source");
+  expect("Funnel totals = sum of sources", funnel.at(-1)!.won === funnel.slice(0, -1).reduce((x, r) => x + r.won, 0), "");
+  expect("Funnel wins = closed-won new-logo deals from leads", funnel.at(-1)!.won <= ds.opportunities.filter((o) => o.type === "New Logo" && o.isWon).length, "");
+  const dist = attainmentDistribution(ds);
+  expect("Attainment bands cover every AE", dist.bands.reduce((x, b) => x + b.reps.length, 0) === dist.measured, `${dist.measured} AEs`);
+  const eff = efficiencyByQuarter(ds);
+  expect("Magic number is computed for Q1–Q3", eff.filter((e) => !e.partial).every((e) => e.magicNumber !== null && e.magicNumber > 0), "");
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");

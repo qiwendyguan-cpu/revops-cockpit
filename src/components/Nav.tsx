@@ -4,6 +4,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import {
+  Activity,
+  Filter,
+  Repeat,
+  Zap,
   BookOpen,
   Calculator,
   ChevronDown,
@@ -39,6 +43,15 @@ const GROUPS: Group[] = [
       { href: "/planner", label: "Capacity & quota plan", short: "Planner", icon: Users, step: 3 },
       { href: "/comp", label: "Comp plan modeler", short: "Comp", icon: Calculator },
       { href: "/territory", label: "Accounts & territory", short: "Territory", icon: MapIcon },
+    ],
+  },
+  {
+    folder: "Analysis",
+    items: [
+      { href: "/analysis/funnel", label: "Funnel & conversion", short: "Funnel", icon: Filter },
+      { href: "/analysis/pipeline-health", label: "Pipeline health", short: "Pipeline health", icon: Activity },
+      { href: "/analysis/efficiency", label: "Sales efficiency", short: "Efficiency", icon: Zap },
+      { href: "/analysis/retention", label: "Revenue & retention", short: "Retention", icon: Repeat },
     ],
   },
   {

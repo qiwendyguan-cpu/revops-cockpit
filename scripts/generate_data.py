@@ -653,6 +653,80 @@ def set_arr(accounts, opps):
 
 
 # --------------------------------------------------------------------------------------
+# Retention and spend (added for the Analysis hub). Both draw from their own RNG, so every
+# sheet generated above is byte-for-byte unchanged.
+# --------------------------------------------------------------------------------------
+GROSS_MARGIN = 0.78                      # subscription gross margin, used for CAC payback
+CHURN_RISK = {"SMB": 0.16, "MM": 0.10, "ENT": 0.07}    # share of base customers that churn in the window
+CONTRACTION = {"SMB": 0.08, "MM": 0.12, "ENT": 0.10}   # share that contract (downgrade) in the window
+
+
+def make_retention(accounts, opps):
+    """One row per customer in the trailing-12-month cohort (customers before the window start),
+    plus customers who churned during it. ARR at the window start is backed out from today's ARR:
+    start = now - expansion won in the window + contraction. Health and renewal date for each active
+    customer feed the churn-risk view."""
+    r2 = random.Random(SEED + 101)
+    exp_won = defaultdict(int)
+    for o in opps:
+        if o["is_won"] and o["type"] == "Expansion" and o["close_date"] >= WINDOW_START:
+            exp_won[o["account_id"]] += o["amount"]
+    rows = []
+    base = [a for a in accounts if a["type"] == "Customer" and a["customer_since"] < WINDOW_START]
+    for a in base:
+        now = a["current_arr"]
+        exp = exp_won.get(a["account_id"], 0)
+        contr = 0
+        cdate = None
+        if r2.random() < CONTRACTION[a["segment"]]:
+            contr = int(round(now * r2.uniform(0.15, 0.4), -2))
+            cdate = WINDOW_START + timedelta(days=r2.randint(10, (SNAPSHOT - WINDOW_START).days - 5))
+        anniv = date(SNAPSHOT.year, a["customer_since"].month, min(a["customer_since"].day, 28))
+        if anniv <= SNAPSHOT:
+            anniv = date(SNAPSHOT.year + 1, anniv.month, anniv.day)
+        # Health: most customers healthy; a tail at risk, heavier in SMB and among contracted accounts.
+        health = int(max(5, min(98, r2.gauss(72, 14) - (12 if a["segment"] == "SMB" else 0) - (15 if contr else 0))))
+        rows.append({"account_id": a["account_id"], "account_name": a["account_name"], "segment": a["segment"],
+                     "status": "Active", "customer_since": a["customer_since"], "arr_start": now - exp + contr,
+                     "expansion_arr": exp, "contraction_arr": contr, "churned_arr": 0, "arr_now": now,
+                     "contraction_date": cdate, "churn_date": None, "renewal_date": anniv, "health_score": health})
+    # Churned customers: former accounts that are no longer in the book.
+    n_by_seg = {s: sum(1 for a in base if a["segment"] == s) for s in SEGMENTS}
+    # Churned accounts are sized like the base customers of their segment (not like new-logo deals).
+    avg_start = {s: sum(r["arr_start"] for r in rows if r["segment"] == s) / max(1, n_by_seg[s]) for s in SEGMENTS}
+    k = 0
+    for seg in SEGMENTS:
+        n = round(n_by_seg[seg] * CHURN_RISK[seg] / (1 - CHURN_RISK[seg]))
+        for _ in range(n):
+            k += 1
+            arr = int(round(avg_start[seg] * r2.lognormvariate(-0.1, 0.35), -2))
+            since = WINDOW_START - timedelta(days=r2.randint(200, 1100))
+            rows.append({"account_id": f"CHN-{k:03d}", "account_name": f"{r2.choice(NAME_A)}{r2.choice(NAME_B)} {r2.choice(NAME_C)} (former)",
+                         "segment": seg, "status": "Churned", "customer_since": since, "arr_start": arr,
+                         "expansion_arr": 0, "contraction_arr": 0, "churned_arr": arr, "arr_now": 0,
+                         "contraction_date": None,
+                         "churn_date": WINDOW_START + timedelta(days=r2.randint(5, (SNAPSHOT - WINDOW_START).days - 2)),
+                         "renewal_date": None, "health_score": None})
+    return rows
+
+
+def make_spend(opps):
+    """Quarterly sales & marketing spend. Sales = loaded cost of the sales team (OTE x 1.3 for
+    benefits, managers and tools); marketing scales with it. Q4 FY2025 is included so every FY2026
+    quarter has a prior-quarter spend for the magic number."""
+    r2 = random.Random(SEED + 202)
+    team_ote = sum(OTE.get(r[3]) if r[2] == "AE" else (AM_OTE.get(r[0]) if r[2] == "AM" else SDR_OTE) for r in REPS)
+    rows = []
+    for i, (q, y) in enumerate([(4, 2025), (1, 2026), (2, 2026), (3, 2026), (4, 2026)]):
+        growth = 0.9 + 0.04 * i
+        sales = int(round(team_ote * 1.3 / 4 * growth * r2.uniform(0.97, 1.03), -3))
+        marketing = int(round(sales * r2.uniform(0.62, 0.72), -3))
+        rows.append({"quarter": f"Q{q} FY{y}", "sales_spend": sales, "marketing_spend": marketing,
+                     "total_sm_spend": sales + marketing, "note": "Budget (quarter in progress)" if (q, y) == (4, 2026) else "Actual"})
+    return rows
+
+
+# --------------------------------------------------------------------------------------
 # Checks: does each planted problem actually show up?
 # --------------------------------------------------------------------------------------
 def checks(accounts, opps, quotas, leads, med):
@@ -780,7 +854,7 @@ def write_kv(ws, title, rows, note=None):
     ws.column_dimensions["C"].width = 90
 
 
-def save(accounts, opps, leads, quotas):
+def save(accounts, opps, leads, quotas, retention, spend):
     wb = Workbook()
     readme = wb.active
     readme.title = "README"
@@ -798,6 +872,8 @@ def save(accounts, opps, leads, quotas):
         ["Accounts", "", "Customers, prospects, partners and competitors with ICP attributes, score and owner (book of business)."],
         ["Leads", "", "Top of funnel by source. Converted leads link to an opp_id."],
         ["Opportunities", "", "Pipeline from SQL onward: stage, amounts, forecast category, MEDDPICC, plus prev_* columns = values as of one week earlier (2026-11-06)."],
+        ["Retention", "", "Trailing-12-month customer cohort: ARR at window start, expansion, contraction, churn, ARR now, renewal date and health score."],
+        ["Spend", "", "Quarterly sales & marketing spend (Q4 FY2025 - Q4 FY2026), for magic number and CAC payback."],
         ["Glossary", "", "Standard definitions the app and dashboards use."],
     ])
     ws = wb.create_sheet("Assumptions")
@@ -822,7 +898,8 @@ def save(accounts, opps, leads, quotas):
     rows += [[], ["Planning targets", "", ""],
              ["Starting ARR", TARGET_ARR, "At snapshot"], ["Target ARR next year", 20_000_000, "Board / leadership number"],
              ["Net dollar retention", 1.15, "Planner input"], ["Gross revenue retention", 0.88, "Planner input"],
-             ["Plan attainment factor", 0.73, "Allocate more quota than target (≈70% of reps hit ≈70%)"]]
+             ["Plan attainment factor", 0.73, "Allocate more quota than target (≈70% of reps hit ≈70%)"],
+             ["Gross margin", GROSS_MARGIN, "Subscription gross margin, used for CAC payback"]]
     write_kv(ws, "Assumptions", rows, "Blue values are inputs. Change them in scripts/generate_data.py and re-run.")
     for row in ws.iter_rows(min_row=3, min_col=2, max_col=2):
         for c in row:
@@ -871,6 +948,10 @@ def save(accounts, opps, leads, quotas):
         ("Junk value", "A field filled to pass validation without real content, e.g. 'N/A', 'z', 'tbd', '-'."),
         ("Discount approval", "Rep up to 20%, manager up to 35%, VP up to 50%, beyond that CRO."),
     ]
+    write_table(wb.create_sheet("Retention"), list(retention[0]), retention,
+                money=("arr_start", "expansion_arr", "contraction_arr", "churned_arr", "arr_now"),
+                dates=("customer_since", "contraction_date", "churn_date", "renewal_date"))
+    write_table(wb.create_sheet("Spend"), list(spend[0]), spend, money=("sales_spend", "marketing_spend", "total_sm_spend"))
     write_table(wb.create_sheet("Glossary"), ["term", "definition"],
                 [{"term": t, "definition": d} for t, d in gl])
     wb["Glossary"].column_dimensions["B"].width = 110
@@ -905,8 +986,14 @@ def main():
     med = fill_meddpicc(opps)
     set_arr(accounts, opps)
     leads = make_leads(accounts, opps)
+    retention = make_retention(accounts, opps)
+    spend = make_spend(opps)
     checks(accounts, opps, quotas, leads, med)
-    save(accounts, opps, leads, quotas)
+    start = sum(r["arr_start"] for r in retention)
+    print(f"Retention (trailing 12 months): NRR {(start + sum(r['expansion_arr'] for r in retention) - sum(r['contraction_arr'] + r['churned_arr'] for r in retention)) / start:.1%}, "
+          f"GRR {(start - sum(r['contraction_arr'] + r['churned_arr'] for r in retention)) / start:.1%}, churned {sum(r['status'] == 'Churned' for r in retention)}")
+    print("Spend:", [(r["quarter"], r["total_sm_spend"]) for r in spend])
+    save(accounts, opps, leads, quotas, retention, spend)
 
 
 if __name__ == "__main__":
