@@ -5,7 +5,7 @@ import { DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasi
 import { pct, usd } from "@/lib/format";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { GroupedBars, PayoutChart } from "./charts";
-import { InfoTip, Pill, Section, SimpleTable, SourceNote, TableView } from "./ui";
+import { InfoTip, Pill, Section, SimpleTable, TableView } from "./ui";
 
 export interface CompRep {
   repId: string;
@@ -156,6 +156,9 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; variable cost of sales is ${pct(costOfSales, 1)} of new ARR`}
         subtitle={`Every AE paid on FY26 bookings annualized to a full year (${pct(yearElapsed)} of the year has passed). AE variable pay only; fully loaded cost of sales also includes base pay, SDRs, SEs and managers.`}
       >
+        <p className="mb-3 text-sm">
+          A tighter plan (5x quota, 1.5x accelerator) would cost {pct(options[2].cos, 1)} with {options[2].above} of {reps.length} AEs at quota. The planner&apos;s attainment factor is the team average; most AEs land below 100%, so few reach the accelerator.
+        </p>
         <div className="mb-4 flex flex-wrap gap-2">
           {rails.map((g) => (
             <Pill key={g.label} tone={g.ok ? "good" : "bad"}>
@@ -163,17 +166,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             </Pill>
           ))}
         </div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <h3 className="text-sm font-medium">Against a tighter plan</h3>
-            <SimpleTable
-              head={["Plan", { label: "Commission", metric: "commission" }, { label: "Cost of sales", metric: "costOfSales" }, "AEs at quota"]}
-              rows={options
-                .filter((o, i) => i !== 1 || o.commission !== options[0].commission)
-                .map((o) => [o.name, usd(o.commission), <Pill key={o.name} tone={o.cos <= 0.15 ? "good" : "bad"}>{pct(o.cos, 1)}</Pill>, `${o.above} of ${reps.length}`])}
-            />
-            <SourceNote>Guardrail: variable cost of sales ≤ 15% of new ARR. Raising quota lowers cost but also the number of reps who make plan, which drives attrition.</SourceNote>
-          </div>
+        <div>
           <div>
             <h3 className="text-sm font-medium">By AE on this design</h3>
             <SimpleTable rightFrom={1} head={["AE", { label: "FY26 annualized", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
@@ -201,7 +194,6 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
                 { key: "rolling", name: "Rolling quota", color: "#257de0" },
               ]}
             />
-            <SimpleTable head={["Quarter", { label: "Booked", metric: "bookings" }, { label: "Quarterly plan", metric: "commission" }, { label: "Rolling plan", metric: "commission" }]} rows={[...rvq.rows.map((r) => [r.quarter, usd(r.booked), usd(r.quarterly), usd(r.rolling)]), ["Total", usd(rep.bookings.reduce((a, x) => a + x, 0)), usd(rvq.quarterlyTotal), usd(rvq.rollingTotal)]]} />
           </div>
           <div>
             <h3 className="text-sm font-medium">New-hire draw for {owen.repName} ({owen.ramp?.sqos ?? 0} of {owen.ramp?.target ?? 6} ramp SQOs)</h3>

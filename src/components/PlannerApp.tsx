@@ -36,7 +36,7 @@ const KNOBS: Knob[] = [
   { key: "lag", field: "backfillLagMonths", label: "Backfill lag (months)", min: 1, max: 6, step: 1, fmt: (v) => `${v} mo` },
 ];
 
-export function PlannerApp({ defaults, existing, customers, actuals, pace }: { defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace }) {
+export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26NewLogo }: { defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace; fy26NewLogo: number }) {
   const sp = useSearchParams();
   const router = useRouter();
   const path = usePathname();
@@ -83,7 +83,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
           if (days <= 14) return `${base} At risk: the first offers are due in ${days} day${days === 1 ? "" : "s"}. Open the reqs this week, or the January starts slip to February.`;
           return base;
         })()}
-        takeaway={`The CFO ask: ${usd(plan.hireCostOte)} of new AE OTE for ${usd(plan.newLogoNeeded)} of new-logo ARR${plan.hireBy.length ? `, with the first offers out by ${shortDate(plan.hireBy[0].offerBy)}` : ""}.`}
+        takeaway={`The CFO ask: ${usd(plan.hireCostOte)} of new AE OTE for ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}${plan.hireBy.length ? `; first offers out by ${shortDate(plan.hireBy[0].offerBy)}` : ""}.`}
         actions={
           <div role="tablist" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -151,7 +151,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
         </Section>
 
         <div className="lg:col-span-2">
-          <Section title="Conservative, Base and Stretch side by side" subtitle="Conservative and Stretch move a few drivers from Base.">
+          <Section title="Conservative, Base and Stretch, and when to switch">
             <div className="overflow-x-auto">
               <table className="tabular w-full min-w-max text-sm">
                 <thead className="border-b border-black/10">
@@ -195,7 +195,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
                 return met.length ? `Switch signal fired: ${met.map((t) => t.label).join(", ")}` : near.length ? `Stay on Base for now; ${near.length} switch signal${near.length === 1 ? " is" : "s are"} close` : "Stay on Base: no switch signal is close";
               })()}
             </h3>
-            <p className="mt-0.5 text-xs text-ink-2">Triggers agreed before the year starts, checked against today&apos;s actuals.</p>
+            <p className="mt-0.5 text-xs text-ink-2">Switch triggers agreed before the year starts; only those fired or within 10% are listed.</p>
             <div className="mt-2 overflow-x-auto">
               <table className="tabular w-full min-w-max text-sm">
                 <thead className="border-b border-black/10">
@@ -207,7 +207,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace }: { d
                   </tr>
                 </thead>
                 <tbody>
-                  {triggers.map((t) => {
+                  {triggers.filter((t) => t.status !== "not met").map((t) => {
                     const f = (v: number) => (t.format === "pct" ? pct(v) : ratioX(v));
                     return (
                       <tr key={t.scenario + t.label} className="border-b border-black/5">

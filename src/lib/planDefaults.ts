@@ -82,5 +82,8 @@ export function plannerContext(ds: Dataset) {
     q4ProjectedAttainment: f.quota ? winRateForecast(ds) / f.quota : 0,
     partnerShare: funnelBySource(ds).find((x) => x.source === "Partner")?.shareOfNewLogoOpps ?? 0,
   };
-  return { defaults, existing, customers, actuals, pace, segments: segmentCoverage(ds) };
+  // FY26 new-logo bookings to date, annualized, so the FY27 need can be read against today's run-rate.
+  const fy26Won = ds.opportunities.filter((o) => o.type === "New Logo" && o.isWon && o.closeDate.startsWith("2026")).reduce((a, o) => a + o.amount, 0);
+  const fy26NewLogo = fy26Won / Math.max(0.01, pace.elapsed);
+  return { defaults, existing, customers, actuals, pace, fy26NewLogo, segments: segmentCoverage(ds) };
 }

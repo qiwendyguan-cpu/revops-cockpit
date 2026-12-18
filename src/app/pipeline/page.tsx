@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { WaterfallChart } from "@/components/charts";
 import { ChartLinks, PageHeader, Pill, Section, SimpleTable, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { pct, ratioX, shortDate, usd } from "@/lib/format";
+import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
 import { creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
 import { dealsHref } from "@/lib/links";
 import { repScorecard, SEGMENTS } from "@/lib/metrics";
@@ -54,6 +54,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const stepDeals = step ? wf.steps.find((s) => s.step === step)!.oppIds : [];
   const byId = new Map(ds.opportunities.map((o) => [o.oppId, o]));
   const slipped = slippedDeals(ds);
+  const left = slipped.filter((d) => d.leftQuarter);
   const reps = repScorecard(ds);
   const segName = (x: string) => ({ SMB: "SMB", MM: "Mid-Market", ENT: "Enterprise" })[x] ?? x;
 
@@ -65,8 +66,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        subtitle="Forecast = closed won + each open Q4 SQO × its segment's historical win rate. The range applies the best and worst Q1–Q3 backtest misses. Commit is the managers' roll-up and includes closed won."
-        takeaway={`Trust the win-rate method: rebuilt at week 7 of Q1–Q3 it missed by ${pct(w.forecast.backtestMeanAbsErr)} on average (worst ${pct(w.forecast.backtestMaxAbsErr)}), while the CRM's stage-probability number ran ${pct(w.stageForecast.backtestMeanErr)} high.`}
+        subtitle={`${delta(w.forecast.change)} vs last week. Forecast = won + open Q4 SQOs × segment win rate; the range applies the best and worst Q1–Q3 misses (average ${pct(w.forecast.backtestMeanAbsErr)}).`}
+        takeaway={`Managers commit ${usd(w.commit.now)} (won included); the model expects ${usd(w.forecast.value)} because it also counts Best Case and Pipeline deals at their win rate. ${(() => { const g = [...w.segments].sort((a, b) => (b.winRateForecast - b.commit) - (a.winRateForecast - a.commit))[0]; return `${g.segment} has the widest gap (${usd(g.winRateForecast - g.commit)}): ask its manager which uncommitted deals are real.`; })()}`}
       >
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">
@@ -215,21 +216,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </Link>
           </div>
         )}
-        <h3 id="slipped" className="mt-6 scroll-mt-20 text-sm font-semibold">{slipped.filter((s) => s.leftQuarter).length} deals slipped out of Q4 this week</h3>
-        <p className="mt-0.5 text-xs text-ink-2">{slipped.length - slipped.filter((s) => s.leftQuarter).length} more pushed their date but stay in Q4: <Link className="text-series-1 hover:underline" href={dealsHref({ ids: slipped.filter((s) => !s.leftQuarter).map((s) => s.opp.oppId), title: "Deals pushed this week that stay in Q4" })}>see them →</Link></p>
-        <div className="mt-2">
-          <SimpleTable
-            rightFrom={2}
-            head={["Deal", "Owner", { label: "Amount", metric: "amount" }, { label: "Close date (Nov 6 → 13)", metric: "slipped" }, { label: "Times pushed", metric: "timesPushed" }]}
-            rows={slipped.filter((s) => s.leftQuarter).map((s) => [
-              <Link key={s.opp.oppId} className="text-series-1 hover:underline" href={`/deals/${s.opp.oppId}`}>{s.opp.accountName}</Link>,
-              s.opp.ownerName,
-              usd(s.opp.amount),
-              <span key="d">{shortDate(s.fromDate)} → {shortDate(s.toDate)}</span>,
-              s.opp.closeDatePushes,
-            ])}
-          />
-        </div>
+        <p id="slipped" className="mt-4 scroll-mt-20 text-sm">
+          <span className="font-medium">{left.length} deals worth {usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} (last week&apos;s amounts) slipped out of Q4.</span>{" "}
+          <Link className="text-series-1 hover:underline" href={dealsHref({ ids: left.map((d) => d.opp.oppId), title: "Deals that slipped out of Q4 this week" })}>See them →</Link>{" "}
+          <span className="text-ink-2">{slipped.length - left.length} more pushed their date but stay in Q4.</span>
+        </p>
       </Section>
 
       {/* Reps */}

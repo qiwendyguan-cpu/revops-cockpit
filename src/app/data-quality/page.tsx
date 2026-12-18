@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CountLine } from "@/components/charts";
+import { Narrative } from "@/components/Narrative";
+import { templateNarrative } from "@/lib/narrative";
+import { buildWbr } from "@/lib/wbr";
 import { PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { DqReview } from "@/components/DqReview";
 import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk } from "@/lib/dataQuality";
 import { MEDDPICC_FIELDS } from "@/lib/dataset";
-import { monthLabel, pct, usd } from "@/lib/format";
+import { pct, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 
 export const metadata: Metadata = { title: "Data quality & AI" };
@@ -14,6 +16,7 @@ export const metadata: Metadata = { title: "Data quality & AI" };
 export default async function DataQualityPage() {
   const ds = await getDataset();
   const hy = hygiene(ds);
+  const w = buildWbr(ds);
   const trend = dqTrend(ds);
   const firstQ = trend.slice(0, 3);
   const lastQ = trend.slice(-3);
@@ -99,9 +102,8 @@ export default async function DataQualityPage() {
             <SimpleTable head={["Field", { label: "Usable", metric: "usable" }, { label: "Placeholder", metric: "placeholderShare" }, { label: "Blank", metric: "blankRequired" }]} rows={dq.byField.map((f) => [f.field, pct(f.ok / Math.max(1, f.required)), f.junk, f.missing])} />
           </div>
         </div>
-        <h3 className="mt-6 text-sm font-medium">Score by the month deals became SQOs</h3>
-        <CountLine label="Data-quality score by SQO month" name="Score (%)" data={trend.map((r) => ({ label: monthLabel(r.month), value: Math.round(r.score * 100) }))} />
         <SourceNote>
+          {`Placeholder rule: two characters or fewer, or a word such as ${junkValues.slice(0, 3).map(([v]) => v).join(", ")}. `}
           {hy.pastDue + hy.junkAmount === 0
             ? "Hygiene rules: no open deal has a past-due close date or a placeholder amount."
             : `Hygiene rules: ${hy.pastDue} open deals have a past-due close date and ${hy.junkAmount} late-stage deals carry a default amount.`}{" "}
@@ -123,22 +125,10 @@ export default async function DataQualityPage() {
         <DqReview />
       </Section>
 
-      {/* 4. How the rules and the AI summary work */}
-      <Section title="How the rules and the AI summary are kept honest">
-        <ul className="list-disc space-y-2 pl-5 text-sm">
-          <li>
-            <span className="font-medium">Placeholder rule.</span> A value counts as a placeholder if it is two characters or fewer or a placeholder word such as{" "}
-            {junkValues.slice(0, 5).map(([v], i) => (
-              <span key={v}>
-                {i > 0 && ", "}
-                <code>{v}</code>
-              </span>
-            ))}
-            . A rule, not a model, so every flag can be explained and disputed.
-          </li>
-          <li><span className="font-medium">Leadership summary.</span> The server builds one payload from the same numbers as the WBR; every $, % and x figure in the summary is checked against it, and a person accepts or rejects it. Without an API key a labelled template summary is shown.</li>
-        </ul>
-      </Section>
+      {/* 4. The AI-written leadership summary, with its number check */}
+      <div id="summary" className="scroll-mt-20">
+        <Narrative wbr={w} fallback={templateNarrative(w)} />
+      </div>
     </>
   );
 }

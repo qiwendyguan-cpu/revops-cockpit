@@ -25,5 +25,5 @@ export default function PlannerPage({ searchParams }: PageProps<"/planner">) {
 async function PlannerBody({ searchParams }: { searchParams: PageProps<"/planner">["searchParams"] }) {
   await searchParams;
   const ctx = plannerContext(await getDataset());
-  return <PlannerApp defaults={ctx.defaults} existing={ctx.existing} customers={ctx.customers} actuals={ctx.actuals} pace={ctx.pace} />;
+  return <PlannerApp defaults={ctx.defaults} existing={ctx.existing} customers={ctx.customers} actuals={ctx.actuals} pace={ctx.pace} fy26NewLogo={ctx.fy26NewLogo} />;
 }

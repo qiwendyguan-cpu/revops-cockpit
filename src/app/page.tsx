@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { Narrative } from "@/components/Narrative";
-import { Delta, GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
+import { GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { delta, pct, usd } from "@/lib/format";
+import { pct, usd } from "@/lib/format";
 import { buildWbr } from "@/lib/wbr";
-import { templateNarrative } from "@/lib/narrative";
 
 export default async function Home() {
   const ds = await getDataset();
@@ -30,10 +28,9 @@ export default async function Home() {
         <h2 id="verdict" className="mt-3 text-xl font-medium leading-snug tracking-tight sm:text-[24px]">
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
         </h2>
-        <p className="mt-2 text-sm text-ink-2">
-          <Delta text={delta(w.forecast.change)} good={w.forecast.change >= 0} /> vs last week · likely {usd(w.forecast.low)}–{usd(w.forecast.high)}.{" "}
+        <p className="mt-2 text-sm">
           <Link href="/pipeline#forecast" className="font-medium text-series-1 hover:underline">
-            How the forecast is built →
+            Range, change vs last week and how the forecast is built →
           </Link>
         </p>
       </section>
@@ -65,7 +62,7 @@ export default async function Home() {
       {/* 4. For leadership, and what to fix next year */}
       <GroupLabel className="mt-7">What to fix in next year&apos;s plan</GroupLabel>
       <div className="space-y-4">
-        <Section title="Fix in the plan, not this quarter" subtitle="These won't move Q4, but they shape next year's plan, comp and territories.">
+        <Section title="Fix in the plan, not this quarter" subtitle="They won't move Q4.">
           <ul className="divide-y divide-black/5">
             {structural.map((r) => (
               <li key={r.id} className="py-3 first:pt-0">
@@ -86,8 +83,6 @@ export default async function Home() {
         </Section>
       </div>
 
-      <GroupLabel className="mt-7">Summary for leadership</GroupLabel>
-      <Narrative wbr={w} fallback={templateNarrative(w)} />
     </>
   );
 }

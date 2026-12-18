@@ -170,11 +170,6 @@ export const METRICS = {
     definition: "The same measure computed on every deal's values as of Nov 6, 2026 (one week before the snapshot). Deals created this week count as zero.",
     source: "Opportunities prev_* columns · metrics.ts viewPrev()",
   },
-  neededPerWeek: {
-    label: "Pipeline needed / week",
-    definition: "Pipeline short of 3x coverage ÷ weeks left until week 9. After week 9, newly created pipeline rarely closes in-quarter.",
-    source: "history.ts creationPace()",
-  },
   createdPerWeek: {
     label: "Created / week",
     definition: "New-logo SQO pipeline closing this quarter that became an SQO in the last 4 weeks, ÷ 4.",
@@ -189,11 +184,6 @@ export const METRICS = {
     label: "Share of opps",
     definition: "This source's new-logo opportunities ÷ all new-logo opportunities in the window.",
     source: "metrics.ts funnelBySource()",
-  },
-  zScore: {
-    label: "Outlier (z)",
-    definition: "How many standard deviations a rep's rate sits from the AE average. |z| ≥ 1.5 is flagged. Rates on fewer than 15 deals are marked small-sample.",
-    source: "pipeline page · repOutliers()",
   },
   amount: {
     label: "Amount",
@@ -219,16 +209,6 @@ export const METRICS = {
     label: "Flags",
     definition: "Rule-based warnings on a deal: stale in stage (older than 75% of deals at that stage), pushed 2+ times, slipped this week, default amount after discovery, missing or placeholder MEDDPICC fields. The first flag's reason shows under the flags; the deal page lists all of them.",
     source: "risks.ts dealFlags()",
-  },
-  categoryMigration: {
-    label: "Forecast-category migration",
-    definition: "Q4 new-logo deals by their forecast category last week (rows) and today (columns), valued at last week's amount. Healthy weeks move down-and-right into Won; Commit → Lost or Left Q4 is the warning sign.",
-    source: "history.ts categoryMigration()",
-  },
-  managerCall: {
-    label: "Manager call",
-    definition: "The number each segment manager commits to Finance for the quarter, entered on this page. Compared with the model forecast to show where judgment and data disagree.",
-    source: "Entered by the manager (saved in this browser)",
   },
   draw: {
     label: "Draw",
@@ -310,26 +290,6 @@ export const METRICS = {
     definition: "Closed won this quarter + each open Q4 SQO × the segment's historical SQO win rate. The range applies the method's best and worst Q1–Q3 backtest errors.",
     source: "metrics.ts repScorecard()",
   },
-  closingsNeeded: {
-    label: "Needed / week after",
-    definition: "Bookings still needed to hit quota after that week (quota − closed won to date) ÷ weeks left in the quarter. This is closed-won dollars, not pipeline.",
-    source: "history.ts reachability()",
-  },
-  bestPaceEver: {
-    label: "Best pace ever, same stretch",
-    definition: "The highest weekly bookings any of Q1–Q3 sustained over its final N weeks, where N is the weeks left at that point in Q4.",
-    source: "history.ts reachability()",
-  },
-  callMinusModel: {
-    label: "Call − model",
-    definition: "Manager call minus the win-rate forecast. More than 10% apart in either direction is highlighted for discussion on the forecast call.",
-    source: "ManagerCalls.tsx",
-  },
-  daysPushed: {
-    label: "Days pushed",
-    definition: "Days the close date moved later this week (Nov 6 → Nov 13).",
-    source: "history.ts slippedDeals()",
-  },
   timesPushed: {
     label: "Times pushed",
     definition: "How many times this deal's close date has moved later since it became an SQO.",
@@ -339,11 +299,6 @@ export const METRICS = {
     label: "Open stage 3–4 at risk",
     definition: "Open pipeline at Validation/POC or Proposal whose required MEDDPICC fields include a placeholder or a blank. This is the forecast dollars resting on unverifiable qualification.",
     source: "dataQuality.ts dataQualitySummary()",
-  },
-  stageConversion: {
-    label: "Stage conversion",
-    definition: "Of closed new-logo SQOs that reached a stage, the share that reached the next one. Won deals passed every stage; lost deals stop at the stage recorded when they were lost.",
-    source: "metrics.ts stageFunnel()",
   },
 } satisfies Record<string, MetricDef>;
 

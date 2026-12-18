@@ -95,9 +95,16 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         </div>
       </Section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="ICP weights" subtitle="1.0 = the default model. Kept in the URL.">
-          <div className="space-y-4">
+      <div>
+        <Section
+          title="ICP weights"
+          subtitle={(() => {
+            const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
+            const spread = `closed SQOs win A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
+            return A > B && B > C && A - C >= 0.08 ? `These weights predict outcomes: ${spread}.` : `These weights only partly predict outcomes (${spread}); move a weight to widen the spread.`;
+          })()}
+        >
+          <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {W.map(({ key, label }) => (
               <div key={key}>
                 <div className="flex justify-between text-xs">
@@ -110,25 +117,6 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           </div>
           <SourceNote>Score = 20 base + industry + CRM + size + funding − layoffs, capped 0–100. Tier A ≥ 70, B ≥ 45, C below.</SourceNote>
         </Section>
-
-        <Section
-          title={(() => {
-            const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
-            const spread = `A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
-            if (A > B && B > C && A - C >= 0.08) return `The score predicts outcomes: ${spread}`;
-            if (A > C) return `The score only partly predicts outcomes: ${spread}. Tier A wins most, but ${B < C ? "B does no better than C" : "the spread is narrow"}, so these weights need tuning`;
-            return `These weights don't predict outcomes: ${spread}`;
-          })()}
-          subtitle="Closed new-logo SQOs at accounts in each tier, scored with the weights above. Move a weight and watch the spread: the best weights widen it."
-          takeaway="A clean A > B > C ladder with a wide spread means the score picks good accounts; a flat or inverted ladder means the weights need re-tuning, which you can try with the sliders."
-        >
-          <SimpleTable
-            rightFrom={1}
-            head={[{ label: "Tier", metric: "icpTier" }, "Accounts", { label: "Closed SQOs", metric: "closedSqos" }, { label: "Win rate", metric: "winRate" }]}
-            rows={tiers.map((t) => [t.tier, t.accounts, t.closed, <span key={t.tier}>{pct(t.winRate)}{t.closed < 30 && <span className="ml-1 text-[11px] text-ink-2">(small n)</span>}</span>])}
-          />
-        </Section>
-
       </div>
 
       <Section title={`Top 15 ${segment} prospects by ICP score`} subtitle="Click an account to see why it scores what it does.">

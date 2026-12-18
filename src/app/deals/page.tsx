@@ -61,7 +61,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
         <BackLink fallback="/pipeline" />
       </nav>
-      <PageHeader title={f.title ?? "Deal inspection"} lead="Filters live in the URL, so any view can be shared as a link." />
+      <PageHeader title={isBare ? `${usd(total)} open in Q4; ${deals.filter((o) => dealFlags(o, p75).some((x) => x.code === "stale" || x.code === "pushed" || x.code === "slipped")).length} of ${deals.length} deals are stale, pushed or slipped` : (f.title ?? "Deal inspection")} lead="Filters live in the URL, so any view can be shared as a link." />
 
       <div className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-4">
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -147,7 +147,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                           <Pill key={x.code} tone={x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" ? "warn" : "bad"} title={x.reason}>{x.label}</Pill>
                         ))}
                       </div>
-                      {flags[0] && <div className="mt-0.5 max-w-[16rem] text-[11px] text-ink-2">{flags[0].reason}</div>}
+                      {flags[0] && <div className="mt-0.5 hidden max-w-[16rem] text-[11px] text-ink-2 sm:block">{flags[0].reason}</div>}
                     </td>
                   </tr>
                 );
