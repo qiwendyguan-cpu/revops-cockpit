@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FunnelArrows, type FunnelGroup } from "@/components/FunnelArrows";
 import { PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { fullFunnel, stageAge, velocity } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
@@ -27,6 +28,16 @@ export default async function FunnelPage() {
   const smb = vel.find((v) => v.segment === "SMB")!;
   const ent = vel.find((v) => v.segment === "ENT")!;
 
+  const toGroup = (r: (typeof bySource)[number], by?: "source" | "segment"): FunnelGroup => ({
+    ...r,
+    key: r.key === "Total" ? "All" : r.key,
+    href: dealsHref({ ...(by ? { [by]: r.key } : {}), type: "New Logo", status: "won", title: `${r.key === "Total" ? "All" : r.key} new-logo deals won` }),
+  });
+  const groups: FunnelGroup[] = [
+    toGroup(bySource.at(-1)!),
+    ...bySource.slice(0, -1).map((r) => toGroup(r, "source")),
+    ...bySegment.slice(0, -1).map((r) => toGroup(r, "segment")),
+  ];
   const funnelRows = (rows: typeof bySource, by: "source" | "segment") =>
     rows.map((r) => [
       r.key === "Total" ? <strong key="t">Total</strong> : (
@@ -53,7 +64,8 @@ export default async function FunnelPage() {
           subtitle="Lead → SQL → SQO → won, by source and by segment. SQL → SQO counts SQLs that have been qualified or closed."
           takeaway={`${best.key} is ${pct(src.find((r) => r.key === best.key)!.leads / bySource.at(-1)!.leads)} of leads but converts best at every step; more ${best.key.toLowerCase()} volume is the cheapest pipeline.`}
         >
-          <h3 className="text-sm font-medium">By source</h3>
+          <FunnelArrows groups={groups} />
+          <h3 className="mt-6 text-sm font-medium">By source</h3>
           <SimpleTable head={head} rows={funnelRows(bySource, "source")} />
           <h3 className="mt-5 text-sm font-medium">By segment</h3>
           <SimpleTable head={head} rows={funnelRows(bySegment, "segment")} />
