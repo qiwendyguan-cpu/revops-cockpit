@@ -97,7 +97,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 ])}
             />
             <div className="mt-2">
-            <SourceNote>Amber = more than 15% from the average. Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
+            <SourceNote>Amber = more than 15% from the average; bars run to 50% either side. Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
             </div>
           </div>
           <div>
@@ -134,7 +134,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#e9f2fc]" : "hover:bg-black/[.02]"}`}>
                   <td className="h-9 px-2 py-1 sm:px-3">
                     <button type="button" aria-pressed={sel?.a.accountId === a.accountId} onClick={() => { setSelected(a.accountId); if (window.matchMedia("(max-width: 1023px)").matches) document.getElementById("why-score")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="hit w-full justify-between gap-2 whitespace-nowrap text-left font-medium text-ink">{a.accountName}<span aria-hidden className="text-ink-2">›</span></button>
-                    <span className="block text-xs text-ink-2 sm:hidden">{a.ownerId ? name(a.ownerId) : "No owner"}</span>
+                    <span className="block text-xs text-ink-2 sm:hidden">{moveTo.has(a.accountId) ? `${name(a.ownerId!).split(" ")[0]} → ${name(moveTo.get(a.accountId)!).split(" ")[0]}` : a.ownerId ? name(a.ownerId) : "No owner"}</span>
                   </td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{s.total.toFixed(0)}</td>
                   <td className="whitespace-nowrap h-9 px-2 py-1 sm:px-3">{moveTo.has(a.accountId) ? <>{name(a.ownerId!).split(" ")[0]} → {name(moveTo.get(a.accountId)!).split(" ")[0]}</> : a.ownerId ? name(a.ownerId) : "–"}</td>

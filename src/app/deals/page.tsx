@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
-import { PageHeader, Th } from "@/components/ui";
+import { PageHeader, Pill, Th, type Tone } from "@/components/ui";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
 import { repeatPushers } from "@/lib/analysis";
@@ -83,8 +83,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const segs = segmentCoverage(ds);
   const winRate = (s: string) => 1 / (segs.find((x) => x.segment === s)?.requiredCoverage ?? 3);
   const needed = (s: string) => Math.max(3, segs.find((x) => x.segment === s)?.requiredCoverage ?? 3);
-  // Flagged Commit deals come first: the forecast call starts with them.
-  const tier = (o: Opportunity) => (!moving(o) ? 2 : o.forecastCategory === "Commit" ? 0 : 1);
+  // Commit deals come first, flagged ones on top: the forecast call starts with them.
+  const tier = (o: Opportunity) => (o.forecastCategory === "Commit" ? 0 : moving(o) ? 1 : 2);
   // A list opened for one reason shows that reason first on every row.
   const leadFlag = f.flag ?? (f.dq || /placeholder|MEDDPICC/i.test(f.title ?? "") ? "meddpicc" : undefined);
   const settled = (o: Opportunity) => (o.isWon ? 1 : o.isClosed ? 2 : 0);
@@ -93,7 +93,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   // A list of open deals from a risk runs by close date, so the ones due before the forecast call lead.
   const picked = applyDealFilters(ds, f);
   const closeFirst = !!f.ids && !f.sort && picked.every((o) => !o.isClosed);
-  const deals = [...picked].sort((a, b) => (f.sort ? bySort[f.sort](a, b) : isBare ? tier(a) - tier(b) || (tier(a) === 1 ? SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) : 0) : closeFirst ? Number(a.closeDate > CALL_DATE) - Number(b.closeDate > CALL_DATE) || a.closeDate.localeCompare(b.closeDate) : f.owner ? settled(a) - settled(b) || Number(moving(b)) - Number(moving(a)) : 0) || b.amount - a.amount);
+  const deals = [...picked].sort((a, b) => (f.sort ? bySort[f.sort](a, b) : isBare ? tier(a) - tier(b) || (tier(a) === 0 ? Number(moving(b)) - Number(moving(a)) : 0) || (tier(a) === 1 ? SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) : 0) : closeFirst ? Number(a.closeDate > CALL_DATE) - Number(b.closeDate > CALL_DATE) || a.closeDate.localeCompare(b.closeDate) : f.owner ? settled(a) - settled(b) || Number(moving(b)) - Number(moving(a)) : 0) || b.amount - a.amount);
   const flagged = deals.filter(moving).length;
   const rep = f.owner ? repCoaching(ds).find((r) => r.repId === f.owner) : undefined;
   // "Close late-stage deals" lists the deals nearest to signing; other points list the flagged ones.
@@ -158,19 +158,19 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   for (const o of [...defend, ...rest, ...pushedSome]) {
     if (o.isClosed) continue;
     const gap = dealQuality(o).fields.find((x) => x.status !== "ok")?.field;
-    const out = o.forecastCategory === "Commit" ? " by Thursday, or move it out of Commit" : "";
+    const out = o.forecastCategory === "Commit" ? " by Thursday, or move it out of Commit" : " by the next 1:1";
     const what = `${o.closeDatePushes > 1 || !gap ? "a dated next step" : `${gap} confirmed`}${out}`;
-    outcomes.set(what, [...(outcomes.get(what) ?? []), o.accountName]);
+    outcomes.set(what, [...(outcomes.get(what) ?? []), `${o.accountName} (${usd(o.amount)})`]);
   }
   const takeaways = [...outcomes].map(([what, names]) => `${names.join(", ").replace(/, ([^,]*)$/, " and $1")}: ${names.length > 1 ? what.replace("move it", "move them") : what}`);
   // The headline's own action always comes first.
   const promise = !rep ? "" : ({
-    "Agree a 30-day ramp plan": "A 30-day ramp plan with a weekly SQO target",
+    "Agree a 30-day ramp plan": "A 30-day ramp plan with a weekly SQO target, agreed this week",
     "Qualify harder": "Every open Q4 deal re-checked against the exit criteria, starting this week",
-    "Review recent losses": "One change to discovery calls, agreed from the losses above",
-    "Close late-stage deals, then build Q1": "A weekly SQO goal for Q1 pipeline",
+    "Review recent losses": "One change to discovery calls, tried from this week",
+    "Close late-stage deals, then build Q1": "A weekly SQO goal for Q1 pipeline, starting this week",
     "Set a meetings goal": "A weekly meetings goal",
-    "Fix activity logging": "Email and calendar sync switched on",
+    "Fix activity logging": "Email and calendar sync switched on by Friday",
   } as Record<string, string>)[rep.coach.text];
   if (promise) takeaways.unshift(promise);
 
@@ -239,7 +239,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       )}
       <PageHeader
         title={isBare ? `${flagged} of ${deals.length} open Q4 deals are stale or pushed` : (drill ?? (rep && !f.ids ? `${rep.repName}: 1:1 view` : plainTitle))}
-        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? `${f.sort ? "" : "; the flagged ones come first"}. Managers: get a dated next step on each flagged deal before Thursday's forecast call` : flagged ? `; ${flagged} stale or pushed` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
+        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? `. Commit deals before Thursday's call; the other flagged ones in this week's 1:1s` : flagged ? `; ${flagged} stale or pushed` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
       />
 
       {onlyForecast && !f.owner && !f.segment && (
@@ -267,7 +267,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             {[
               ["FY26 attainment", pct(rep.attainment), "of quota to date"],
               ["Q4 forecast", usd(rep.score?.winRateForecast ?? 0), `${pct(rep.score?.projectedAttainment ?? null)} of quota${rep.score?.flags.includes("Loose qualification") ? `, overstated by ${usd(computeRisks(ds).find((x) => x.id === `loose-${rep.repId}`)?.impact ?? 0)}` : ""}`],
-              ["Q4 won", usd(rep.score?.won ?? 0), `commit ${usd(rep.score?.commit ?? 0)}`],
+              ["Q4 won", usd(rep.score?.won ?? 0), `of ${usd(rep.score?.quota ?? 0)} quota, commit ${usd(rep.score?.commit ?? 0)}`],
               ["Coverage", ratioX(rep.score?.coverage ?? null), `needs ${ratioX(needed(rep.segment))}`],
               ["Win rate", rep.win?.closed ? pct(rep.win.winRate) : "–", `${rep.segment} team ${pct(winRate(rep.segment))}`],
               ...(rep.score?.ramp ? [["Ramp SQOs", `${rep.score.ramp.sqos} of ${rep.score.ramp.target}`, "in the first 180 days"]] : []),
@@ -323,7 +323,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 // Flagged deals outside Commit are split by the manager who will ask about them.
                 const same = (x: Opportunity) => tier(x) === tier(o) && (tier(o) !== 1 || x.segment === o.segment);
                 const inGroup = isBare && !f.sort && (i === 0 || !same(deals[i - 1])) ? deals.filter(same) : null;
-                const group = inGroup && `${tier(o) === 0 ? "In Commit and flagged" : tier(o) === 1 ? `Flagged: ${MANAGERS[o.segment]}'s ${o.segment} deals` : "No date or stage flags"} (${inGroup.length}, ${usd(inGroup.reduce((a, x) => a + x.amount, 0))})`;
+                const group = inGroup && `${tier(o) === 0 ? "Commit: dated next step before Thursday's call" : tier(o) === 1 ? `Flagged: ${MANAGERS[o.segment]}'s ${o.segment} deals` : "No date or stage flags"} (${inGroup.length}, ${usd(inGroup.reduce((a, x) => a + x.amount, 0))})`;
                 const half = f.owner && !f.sort && !f.status && (i === 0 || settled(o) !== settled(deals[i - 1])) ? deals.filter((x) => settled(x) === settled(o)) : null;
                 const dueSoon = closeFirst && deals[0].closeDate <= CALL_DATE && (i === 0 || (o.closeDate > CALL_DATE && deals[i - 1].closeDate <= CALL_DATE)) ? (i === 0 ? `Closes before Thursday's call (${deals.filter((x) => x.closeDate <= CALL_DATE).length})` : `Closes later (${deals.length - i})`) : null;
                 const head = group ?? dueSoon ?? (half && `${["Open", "Won", "Lost"][settled(o)]} (${half.length}, ${usd(half.reduce((a, x) => a + x.amount, 0))})`);
@@ -360,15 +360,15 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="hidden h-9 px-2 py-1 sm:table-cell sm:px-3">
                       <div className="flex flex-wrap gap-1">
                         {flags.slice(0, 1).map((x) => (
-                          <span key={x.code} title={x.reason} className={`text-xs ${tone(x) === "bad" ? "font-medium text-[#a32020]" : tone(x) === "warn" ? "font-medium text-[#7a5300]" : "text-ink-2"}`}>{tone(x) !== "neutral" && <span aria-hidden>{tone(x) === "bad" ? "✕ " : "! "}</span>}{x.label}</span>
+                          tone(x) === "neutral" ? <span key={x.code} title={x.reason} className="text-xs text-ink-2">{x.label}</span> : <Pill key={x.code} tone={tone(x) as Tone} title={x.reason}>{x.label}</Pill>
                         ))}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}
                       {(() => {
                         // One line under the label: the detail behind it, then any other flags by name.
-                        const detail = flags[0]?.code === "pushed" || flags[0]?.code === "slipped" || !flags[0] ? "" : flags[0].reason.replace(/^(\d+) days in (.+); most deals take (\d+).*/, "$1 days in $2; most take $3 or less").replace(/\.$/, "");
+                        const detail = flags[0]?.code === "pushed" || flags[0]?.code === "slipped" || !flags[0] ? "" : flags[0].reason.replace(/^(\d+) days in (.+); 75% of open .+ deals are at (\d+).*/, "$1 days in $2; 75% are at $3 or less").replace(/\.$/, "");
                         const line = [detail, ...flags.slice(1).map((x) => x.label)].filter(Boolean).join(" · ");
-                        return line && <div className="mt-0.5 hidden text-xs text-ink-2 sm:line-clamp-2">{line}</div>;
+                        return line && <div className="mt-0.5 hidden text-xs text-ink-2 sm:line-clamp-1" title={line}>{line}</div>;
                       })()}
                     </td>
                   </tr>

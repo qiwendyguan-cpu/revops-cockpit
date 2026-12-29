@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountBars } from "@/components/charts";
-import { AttBar, CellBar, PageHeader, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { AttBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { attainmentDistribution, rampAndProductivity } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
@@ -44,16 +44,15 @@ export default async function RepsPage() {
                 <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.todo}{r.score?.flags.includes("Loose qualification") ? "; overstated" : ""}. FY26 {pct(r.attainment)}</span>
               </span>,
               <span key="q">
-                <AttBar value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
-                
+                <AttBar value={r.score?.projectedAttainment} />
               </span>,
               pct(r.attainment),
-              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.todo}{r.score?.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (forecast overstated)</span>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
+              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.todo}{r.score?.flags.includes("Loose qualification") && <> <Pill tone="warn">Forecast overstated</Pill></>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. ✕ is under 75%, ! is under 97% or overstated.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. ✕ is under 75%, ! is under 97%.</SourceNote>
         </Section>
 
         <Section
@@ -80,7 +79,7 @@ export default async function RepsPage() {
           id="sdrs"
           title={(low.heldRate ?? 1) < 0.7 ? `${low.repName}'s meetings are held only ${pct(low.heldRate)} of the time, against ${pct(othersRate)} for the rest` : `SDR meetings are held ${pct(othersRate)} of the time`}
           subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks. Red is under 65%.`}
-          takeaway={`Do: pay SDRs on meetings held, not booked, and confirm each meeting the day before. Owner: ${MANAGERS.SDR} (SDR manager), from next month's plan.`}
+          takeaway={`Do: review ${low.repName.split(" ")[0]}'s no-shows this week, and confirm each meeting the day before. For the FY27 plan, propose paying SDRs on meetings held. Owner: ${MANAGERS.SDR} (SDR manager).`}
         >
           <SimpleTable
             phoneHide={[2, 3]}

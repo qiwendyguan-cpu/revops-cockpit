@@ -31,7 +31,7 @@ export default async function OnboardingPage() {
         <Section
           id="open"
           title={`${open.length} customers aren't live yet; ${stalled.length} are stalled with ${usd(stalledArr)} of ARR`}
-          subtitle="Days since close ÷ the segment target; the line marks the target. Red = stalled, more than 1.5x."
+          subtitle="Days since close ÷ the segment target; the line marks the target. Red = stalled, over 1.5x; amber = past target."
           takeaway={`Do: the AE and AM call each stalled customer this week and agree a go-live date. Owner: ${[...new Set(stalled.map((o) => repName(o.amId)))].join(" and ")} (AM), reported at the next weekly review.`}
         >
           <SimpleTable
@@ -75,14 +75,14 @@ export default async function OnboardingPage() {
           <SimpleTable
             phoneHide={[2, 3]}
             head={["AE", "Complete (line = 85% goal)", "Missing notes", "Deals"]}
-            rows={byAe.map((a) => [
+            rows={byAe.filter((a) => (a.rate ?? 0) < 0.85).map((a) => [
               <span key="n"><Link className="text-link hover:underline" href={oneOnOne(ds.reps.find((r) => r.repName === a.repName)!.repId, a.repName)}>{a.repName}</Link><span className="block text-xs text-ink-2 sm:hidden">{a.missing.length} of {a.deals} missing notes</span></span>,
               <CellBar key="r" value={a.rate ?? 0} max={1} target={0.85} tone={(a.rate ?? 0) < 0.5 ? "bad" : (a.rate ?? 0) < 0.85 ? "warn" : "neutral"} text={pct(a.rate)} />,
               a.missing.length ? <Link key="m" className="num-link" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.missing.length}</Link> : 0,
               a.deals,
             ])}
           />
-          <SourceNote>Red = under 50%, amber = under the goal.</SourceNote>
+          <SourceNote>Red = under 50%, amber = under the goal. The other {byAe.filter((a) => (a.rate ?? 0) >= 0.85).length} AEs meet it.</SourceNote>
           </div>
           </div>
         </Section>

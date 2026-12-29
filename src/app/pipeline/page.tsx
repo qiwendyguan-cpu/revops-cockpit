@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { WaterfallChart } from "@/components/charts";
-import { AttBar, attTone, CellBar, ChartLinks, PageHeader, Section, SimpleTable, SourceNote, Th, ZeroBar } from "@/components/ui";
+import { AttBar, attTone, CellBar, ChartLinks, PageHeader, Pill, Section, SimpleTable, SourceNote, Th, ZeroBar } from "@/components/ui";
 import { repCoaching } from "@/lib/coach";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
@@ -88,7 +88,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const low = Math.min(...waterfallLevels(wfData));
   const axisFrom = low > 0.6 * wf.start ? Math.floor(low / 5e5) * 5e5 : 0;
 
+  const record = backtest(ds);
+  const span = (xs: number[]) => { const a = xs.map(Math.abs); return `${pct(Math.min(...a))}–${pct(Math.max(...a))}`; };
   const loose = w.risks.filter((x) => x.id.startsWith("loose-"));
+  // The same quota %, after taking the overstated part out of the forecast.
+  const nearer = (id: string, att: number | null, forecast: number) => (att ?? 0) * (1 - (loose.find((x) => x.id === `loose-${id}`)?.impact ?? 0) / Math.max(1, forecast));
   const shaky = atRiskDeals(ds, dataQualitySummary(ds).byRep.filter((r) => r.junkShare > 0.25).map((r) => r.ownerId));
   const need = (x: { requiredCoverage: number | null }) => Math.max(3, x.requiredCoverage ?? 3);
   const byShortfall = [...w.segments].sort((x, y) => (x.coverage ?? 0) / need(x) - (y.coverage ?? 0) / need(y));
@@ -161,12 +165,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         </ScrollArea>
         <ul className="mt-3 list-disc space-y-1 pl-4 text-sm">
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => (
-            <li key={s.segment}>{s.segment} commit is {usd(s.commit - s.winRateForecast)} above what past win rates support. {MANAGERS[s.segment].split(" ")[0]} defends {commitDeals(s.segment).map((o, k, xs) => <Fragment key={o.oppId}>{k ? (k === xs.length - 1 ? " and " : ", ") : ""}<Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link></Fragment>)} on the call.</li>
+            <li key={s.segment}>{s.segment} commit is {usd(s.commit - s.winRateForecast)} above what past win rates support. {MANAGERS[s.segment].split(" ")[0]} defends {commitDeals(s.segment).map((o, k, xs) => <Fragment key={o.oppId}>{k ? (k === xs.length - 1 ? " and " : ", ") : ""}<Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> ({usd(o.amount)})</Fragment>)} on the call.</li>
           ))}
           {loose.map((x) => <li key={x.id}><Link className="text-link hover:underline" href={x.evidenceHref}>{x.title.split("'s ")[0]}</Link>&apos;s forecast is about {usd(x.impact)} too high. {x.owner.split(" ")[0]}: re-qualify the open deals.</li>)}
           <li><Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> has placeholder or blank fields. {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}: fill them in before the call.</li>
         </ul>
-        <SourceNote>{`Won deals plus every open deal at its segment's past win rate, whatever its stage. ${delta(w.forecast.change)} vs last week. Range: this method's Q1–Q3 misses.`}</SourceNote>
+        <SourceNote>Won deals plus every open deal at its segment&apos;s past win rate, not a stage weight: at week 7 of Q1–Q3, stage weights missed by {span(record.map((b) => b.error))} and this method by {span(record.map((b) => b.winRateError))} (<Link className="text-link hover:underline" href="#accuracy">track record</Link>). The range uses those misses. {delta(w.forecast.change)} vs last week.</SourceNote>
       </Section>
 
       {/* Coverage */}
@@ -260,20 +264,15 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="px-2 py-1 font-medium sm:px-3">
                     <L strong href={oneOnOne(r.repId, r.repName)}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
-                    <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{todo.get(r.repId)}{r.flags.includes("Loose qualification") ? "; overstated" : ""}. Forecast {usd(r.winRateForecast)}</span>
+                    <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{todo.get(r.repId)}{r.flags.includes("Loose qualification") ? `; overstated, nearer ${pct(nearer(r.repId, r.projectedAttainment, r.winRateForecast))}` : ""}. Forecast {usd(r.winRateForecast)}</span>
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3">
-                    {r.flags.includes("Loose qualification") ? (
-                      // The forecast applies the segment win rate; this AE wins far less, so the % is overstated.
-                      <span title="Uses the segment win rate; this AE wins far less, so the real figure is lower."><AttBar value={r.projectedAttainment} tone="warn" /></span>
-                    ) : (
-                      <AttBar value={r.projectedAttainment} />
-                    )}
+                    <AttBar value={r.projectedAttainment} />
                   </td>
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
                     {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">{todo.get(r.repId)}</span> : todo.get(r.repId)}
                     {nextDeal.get(r.repId) && <span className="text-xs text-ink-2"> ({usd(nextDeal.get(r.repId)!.amount)})</span>}
-                    {r.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (forecast overstated: wins {pct(r.conv.winRate)})</span>}
+                    {r.flags.includes("Loose qualification") && <> <Pill tone="warn" title={`The forecast uses the segment win rate; this AE wins ${pct(r.conv.winRate)} of SQOs.`}>Overstated: nearer {pct(nearer(r.repId, r.projectedAttainment, r.winRateForecast))}</Pill></>}
                     {r.ramp && r.flags.includes("Behind ramp") && <span className="text-xs text-ink-2"> ({r.ramp.sqos} of {r.ramp.target} SQOs)</span>}
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3"><L href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })}>{usd(r.winRateForecast)}</L></td>
@@ -337,11 +336,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         )}
         {stayed > 0 && <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{stayed} more {stayed === 1 ? "deal" : "deals"} pushed the date but {stayed === 1 ? "stays" : "stay"} in Q4.</p>}
         <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
-        <p className="mb-3 mt-0.5 text-xs text-ink-2">All segments; the filter above doesn&apos;t change it. Rebuilt at week 7 of each past quarter. It can&apos;t see deals that slipped, so real misses would likely be larger.</p>
+        <p className="mb-3 mt-0.5 text-xs text-ink-2">All segments; the filter above doesn&apos;t change it. Rebuilt at week 7 of each past quarter. It can&apos;t see deals that slipped, so real misses would likely be larger. Bars run to 60% either side of the actual.</p>
         <SimpleTable
           phoneHide={[2, 3, 4]}
           head={["Quarter", { label: "Our forecast, error", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
-          rows={backtest(ds).map((b) => [<span key="q">{b.quarter}<span className="block text-xs text-ink-2 sm:hidden">CRM: {miss(b.error)}</span></span>, <ZeroBar key="f" value={b.winRateError} max={0.6} text={miss(b.winRateError)} />, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
+          rows={record.map((b) => [<span key="q">{b.quarter}<span className="block text-xs text-ink-2 sm:hidden">CRM: {miss(b.error)}</span></span>, <ZeroBar key="f" value={b.winRateError} max={0.6} text={miss(b.winRateError)} />, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
         />
       </Section>
     </div>

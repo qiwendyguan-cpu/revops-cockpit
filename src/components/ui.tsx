@@ -61,7 +61,7 @@ export function ZeroBar({ value, max, text, strong }: { value: number; max: numb
   const half = Math.min(50, (Math.abs(value) / max) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-24">
+      <span aria-hidden data-bar className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-24">
         <span className="absolute inset-y-0" style={{ background: strong ? "#3f4d63" : "#8b9bb0", width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
@@ -84,7 +84,7 @@ export function AttBar({ value, max = 1.6, strong, tone, phoneBar = true }: { va
   const w = (x: number) => `${Math.min(100, Math.max(0, (x / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className={`relative ${phoneBar ? "inline-block" : "hidden sm:inline-block"} h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-20`}>
+      <span aria-hidden data-bar className={`relative ${phoneBar ? "inline-block" : "hidden sm:inline-block"} h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-20`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(v), background: strong ? "#3f4d63" : "#8b9bb0" }} />
         <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(1) }} />
       </span>
@@ -99,7 +99,7 @@ export function CellBar({ value, max, target, tone = "neutral", text, strong, wi
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className={`relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
+      <span aria-hidden data-bar className={`relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : "#8b9bb0" }} />
         {lowerIsBetter && target != null && value > target && <span className="absolute inset-y-0 rounded-r-sm" style={{ background: lowerIsBetter === "amber" ? "#d9a441" : "#cf6a6b", left: w(target), width: `${Math.min(100, (value / max) * 100) - (target / max) * 100}%` }} />}
         {target != null && <span className={reference ? "absolute -inset-y-1 border-l-2 border-dashed border-[#5b6675]" : "absolute -inset-y-1 w-0.5 bg-ink"} style={{ left: w(target) }} />}

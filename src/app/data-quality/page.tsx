@@ -116,11 +116,9 @@ export default async function DataQualityPage() {
             </tbody>
           </table>
         </ScrollArea>
-        <ul id="trend" className="mt-4 list-disc scroll-mt-20 space-y-1 pl-4 text-sm">
-          <li>{stageShort(thinnest.stage)} is the least complete stage, at {pct(thinnest.completeness)}: require usable fields before a deal enters it.</li>
-          <li>The score {avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"} over the year ({pct(avg(firstQ))} → {pct(avg(lastQ))}).</li>
-          <li>No single field is the problem: every one is {pct(Math.min(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))}–{pct(Math.max(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))} usable.</li>
-        </ul>
+        <p id="trend" className="mt-4 scroll-mt-20 text-sm">
+          {stageShort(thinnest.stage)} is the least complete stage, at {pct(thinnest.completeness)}: require usable fields before a deal enters it. The score {avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"} over the year ({pct(avg(firstQ))} → {pct(avg(lastQ))}).
+        </p>
         <SourceNote>
           {`Placeholder rule: two characters or fewer, or a word such as ${junkValues.slice(0, 3).map(([v]) => v).join(", ")}. `}
           {hy.pastDue + hy.junkAmount === 0

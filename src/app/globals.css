@@ -103,6 +103,10 @@ section h3:has(+ .overflow-x-auto) {
 }
 
 /* The name that opens a row reads the same in every table. */
+main h2 {
+  text-wrap: balance;
+}
+
 td:first-child a {
   font-weight: 500;
 }
@@ -118,6 +122,11 @@ td:first-child a {
     padding-right: 0;
   }
   /* Tables that keep only their first two columns on a phone; the rest is said under the row name. */
+  /* With only a name and one figure showing, the bar has room to be longer. */
+  section table:not(.phone-2) td:nth-child(2):not(:has(~ :not(.hidden))) [data-bar],
+  .phone-2 td:nth-child(2) [data-bar] {
+    width: 44px;
+  }
   .phone-2 :is(th, td):nth-child(n + 3) {
     display: none;
   }

@@ -93,7 +93,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     const soon = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate <= CALL_DATE).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 2).map((o) => o.accountName);
     risks.push({
       id: `coverage-${s.segment}`,
-      action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} will sign before the call, then put a` : "Put a"} close plan and an executive sponsor on the three largest deals` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
+      action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} will sign by Wednesday. By Thursday's call, put a` : "Put a"} close plan and an executive sponsor on the three largest: ${lead.join(", ").replace(/, ([^,]*)$/, " and $1")}` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
@@ -287,7 +287,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const flags: DealFlag[] = [];
   if (o.stageEnteredDate && p75[o.stage] !== undefined) {
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
-    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${stageShort(o.stage)}; most deals take ${p75[o.stage]} or less.` });
+    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${stageShort(o.stage)}; 75% of open ${stageShort(o.stage)} deals are at ${p75[o.stage]} or less.` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
   if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: quarterOf(o.prev.closeDate) !== quarterOf(o.closeDate) ? "Slipped a quarter" : "Pushed this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
@@ -301,7 +301,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   // Same consistency checks as the data-quality second opinion: filled fields that contradict the deal.
   const misfit = consistencyFlags([o]);
   if (misfit.length) {
-    flags.push({ code: "fit", label: `Check ${misfit[0].field.toLowerCase()}`, reason: misfit.length === 1 ? misfit[0].reason : misfit.map((f) => `${f.field}: ${f.reason}`).join(" ") });
+    flags.push({ code: "fit", label: `Check ${misfit[0].field.toLowerCase()}`, reason: `${misfit.length === 1 ? misfit[0].reason : misfit.map((f) => `${f.field}: ${f.reason}`).join(" ")} (Not yet reviewed.)` });
   }
   return flags;
 }

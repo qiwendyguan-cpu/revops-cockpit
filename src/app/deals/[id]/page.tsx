@@ -107,7 +107,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
           {nextStep && (
             <p className="mt-3 border-t border-[#e4e6ea] pt-3 text-sm">
               <span className="font-medium">Leave the call with: </span>
-              {(() => { const gap = q.fields.find((x) => x.status !== "ok")?.field; return gap ? `${gap} confirmed and a dated next step` : "a dated next step"; })()} by Thursday, or move the close date.
+              {(() => { const gaps = q.fields.filter((x) => x.status !== "ok").map((x) => x.field).slice(0, 2); return gaps.length ? `${gaps.join(" and ")} confirmed, and a dated next step` : "a dated next step"; })()} by Thursday, or move the close date.
             </p>
           )}
         </div>
@@ -154,7 +154,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <dt className="text-ink-2">
               Days in stage <InfoTip metric="stageAge" />
             </dt>
-            <dd>{age !== null ? `${age} (most take ${p75[o.stage] ?? "–"} or less)` : "–"}</dd>
+            <dd>{age !== null ? `${age} (75% of open ${stageShort(o.stage)} deals: ${p75[o.stage] ?? "–"} or less)` : "–"}</dd>
             <dt className="text-ink-2">Close date pushes</dt>
             <dd>{o.closeDatePushes}</dd>
             <dt className="text-ink-2">Weight in the forecast</dt>

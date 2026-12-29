@@ -46,8 +46,8 @@ export default async function RetentionPage() {
       <div className="space-y-4">
         <Section
           id="churn-risk"
-          title={`${risk.accounts.length} low-health customers renew in the next 180 days: ${usd(riskTotal)} of ARR, mostly ${[...risk.bySegment].sort((a, c) => c.arrAtRisk - a.arrAtRisk)[0].segment}`}
-          subtitle={`Health score under 50. By segment: ${[...risk.bySegment].filter((x) => x.arrAtRisk > 0).sort((a, c) => c.arrAtRisk - a.arrAtRisk).map((x) => `${x.segment} ${usd(x.arrAtRisk)}`).join(", ")}.`}
+          title={`${risk.accounts.length} low-health customers renew in the next 180 days; ${renewals[0].accountName} is first${renewals.every((r) => r.arrNow <= renewals[0].arrNow) ? " and largest" : ""}`}
+          subtitle={`${usd(riskTotal)} of ARR with a health score under 50: ${[...risk.bySegment].filter((x) => x.arrAtRisk > 0).sort((a, c) => c.arrAtRisk - a.arrAtRisk).map((x) => `${x.segment} ${usd(x.arrAtRisk)}`).join(", ")}.`}
           takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first. Owner: ${[...new Set(risk.accounts.map((r) => amOf(r.accountId)))].join(" and ")} (AMs), ${renewals[0].accountName} (renews ${shortDate(renewals[0].renewalDate!).split(",")[0]}) by November 17, the rest by November 27.`}
         >
           <SimpleTable
@@ -60,7 +60,7 @@ export default async function RetentionPage() {
                 return [
                   <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">Health {r.healthScore} of 100</span></span>,
                   shortDate(r.renewalDate!).split(",")[0],
-                  <span key="h"><span className="sm:hidden">{usd(r.arrNow)}</span><span className="hidden sm:inline"><CellBar value={r.arrNow} max={Math.max(...renewals.slice(0, 8).map((x) => x.arrNow))} text={usd(r.arrNow)} /></span></span>,
+                  <span key="h"><span className="sm:hidden">{usd(r.arrNow)}</span><span className="hidden sm:inline"><CellBar value={r.arrNow} max={Math.max(...renewals.slice(0, 8).map((x) => x.arrNow))} strong={r === renewals[0]} text={usd(r.arrNow)} /></span></span>,
                   r === lowest ? <span key="s"><span className="text-xs text-ink-2">lowest </span><strong>{r.healthScore ?? "–"}</strong></span> : String(r.healthScore ?? "–"),
                   amOf(r.accountId),
                 ];
@@ -71,8 +71,8 @@ export default async function RetentionPage() {
 
         <Section
           id="bridge"
-          title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months`}
-          subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since.`}
+          title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months${weak.length ? `, but ${weak.map((r) => r.segment).join(" and ")} miss${weak.length === 1 ? "es" : ""} the 90% retention goal` : ""}`}
+          subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since. Gross bars run to 10 points either side of the goal.`}
           takeaway={weak.length ? `Do: find what the lost ${weak.map((r) => r.segment).join(" and ")} customers had in common, and set a 90% gross retention goal for each in the FY27 plan. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), by the December planning review.` : undefined}
         >
           <WaterfallChart
@@ -119,7 +119,7 @@ export default async function RetentionPage() {
               <h3 className="text-sm font-semibold">Account managers, FY2026 to date</h3>
               <SimpleTable
                 wrap
-                phoneHide={[3]} head={["AM", "Attainment", "Won", "Quota"]}
+                phoneHide={[3]} head={["AM", "Attainment (line = 100%)", "Won", "Quota"]}
                 rows={exp.ams.map((a) => [
                   <span key="n">{a.repName} <span className="text-xs text-ink-2">{a.segment}</span></span>,
                   <AttBar key="t" value={a.attainment} />,
@@ -155,7 +155,7 @@ export default async function RetentionPage() {
           id="spend"
           title={`Blended CAC pays back in ${Math.round(avgPayback)} months`}
           subtitle={`Q1–Q3 average. Planning benchmark: payback under 18 months and a magic number above 0.75. Gross margin is assumed at ${pct(GROSS_MARGIN)}.`}
-          takeaway={`Do: hold spend per quarter steady until the FY27 hires are approved: ${low.quarter.slice(0, 2)} returned only ${low.magicNumber?.toFixed(2)}, ${(low.magicNumber ?? 0) < 0.75 ? "under" : "close to"} the 0.75 line. Owner: the CFO with RevOps, re-checked each quarter.`}
+          takeaway={`Do: release FY27 hiring spend in stages, and pause if a quarter falls below 0.75; the lowest this year was ${low.quarter.slice(0, 2)} at ${low.magicNumber?.toFixed(2)}. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable
             phoneHide={[2, 3, 4]}

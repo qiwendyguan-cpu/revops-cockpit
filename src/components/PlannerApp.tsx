@@ -14,6 +14,7 @@ import {
   type ScenarioName,
   type Seg,
   type TriggerActuals,
+  q1WithDelay,
 } from "@/lib/planner";
 import { segment as segmentButton } from "@/lib/controls";
 import { useLiveParams } from "@/lib/useLiveParams";
@@ -75,12 +76,14 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
   // Which driver changes the hiring plan most: one plausible miss on each, everything else held.
   const moves = ([
     ["Attainment 5 pts lower", { attainmentFactor: inputs.attainmentFactor - 0.05 }],
-    ["Net retention 5 pts lower", { nrr: inputs.nrr - 0.05 }],
-    ["Attrition 5 pts higher", { attritionAnnual: inputs.attritionAnnual + 0.05 }],
+    ["NDR 5 pts lower", { nrr: inputs.nrr - 0.05 }],
     ["Target $1M higher", { targetArr: inputs.targetArr + 1e6 }],
   ] as [string, Partial<PlannerInputs>][])
     .map(([label, patch]) => { const p = runPlan({ ...inputs, ...patch }, existing, customers); return { label, hires: p.totalHires - plan.totalHires, ote: totalOte(p) - totalOte(plan) }; })
     .sort((x, y) => y.ote - x.ote);
+
+  // A late start doesn't change the hires; it costs Q1 capacity.
+  const lateCost = plan.totalHires ? plan.segments.reduce((a, s) => a + s.capacityByQuarter[0], 0) - q1WithDelay(plan, inputs, 1) : 0;
 
   const late = plan.hireBy.length > 0 && daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) < 0;
   // Reqs the Conservative plan needs too are safe to open first; the rest can wait for the signals.
@@ -113,7 +116,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       <Section
         title={plan.totalHires === 0 ? `Today's AEs cover the target: no AE hires${plan.seHires + plan.csmHires ? `, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}` : ""}` : `${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
         subtitle={`${plan.totalHires ? `Offers go out ${ASSUMPTIONS.offerLeadDays.value} days before each start month. ` : ""}The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
-        takeaway={`Do: ${scenario === "Base" ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `the first ${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE)` : `${usd(totalOte(plan))} of new OTE${plan.totalHires ? "" : ` for ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy) - 864e5).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? `\nDecide the other ${plan.totalHires - firmCount}${plan.seHires + plan.csmHires ? `, the SE${plan.seHires === 1 ? "" : "s"} and the CSM${plan.csmHires === 1 ? "" : "s"}` : ""} on ${held}: go if ${scenario === "Stretch" ? `Q4 is heading for ${pct(ASSUMPTIONS.triggers.value.projectedAttainmentAbove)} of quota or coverage reaches ${ASSUMPTIONS.triggers.value.coverageAbove}x` : `ENT win rate is at least ${pct(ASSUMPTIONS.triggers.value.entWinRateBelow)} and coverage ${ASSUMPTIONS.triggers.value.coverageBelow}x`}.` : ""} Owner: the CRO, with the CFO.`}
+        takeaway={`Do: ${scenario === "Base" ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `the first ${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE)` : `${usd(totalOte(plan))} of new OTE${plan.totalHires ? "" : ` for ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy)).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? `\nDecide the other ${plan.totalHires - firmCount}${plan.seHires + plan.csmHires ? `, the SE${plan.seHires === 1 ? "" : "s"} and the CSM${plan.csmHires === 1 ? "" : "s"}` : ""} on ${held}: go if ${scenario === "Stretch" ? `Q4 is heading for ${pct(ASSUMPTIONS.triggers.value.projectedAttainmentAbove)} of quota or coverage reaches ${ASSUMPTIONS.triggers.value.coverageAbove}x` : `ENT win rate is at least ${pct(ASSUMPTIONS.triggers.value.entWinRateBelow)} and coverage ${ASSUMPTIONS.triggers.value.coverageBelow}x`}.` : ""} Owner: the CRO, with the CFO.`}
         actions={
           <div role="group" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -236,9 +239,15 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 {moves.map((m) => (
                   <div key={m.label} className="flex justify-between gap-3 py-1.5">
                     <dt>{m.label}</dt>
-                    <dd className="whitespace-nowrap text-right">{m.hires === 0 ? "0 AEs" : `${signed(m.hires)} AE${Math.abs(m.hires) === 1 ? "" : "s"}`}<span className="block text-xs text-ink-2">{Math.abs(m.ote) < 1 ? "same OTE" : `${m.ote < 0 ? "−" : "+"}${usd(Math.abs(m.ote))} OTE`}</span></dd>
+                    <dd className="whitespace-nowrap text-right">{m.hires === 0 ? "No change" : `${signed(m.hires)} AE${Math.abs(m.hires) === 1 ? "" : "s"}`}{Math.abs(m.ote) >= 1 && <span className="text-xs text-ink-2">{m.hires === 0 ? "" : ", "}{m.ote < 0 ? "−" : "+"}{usd(Math.abs(m.ote))} OTE</span>}</dd>
                   </div>
                 ))}
+                {lateCost > 0 && (
+                  <div className="flex justify-between gap-3 py-1.5">
+                    <dt>Hires a month late</dt>
+                    <dd className="whitespace-nowrap text-right">−{usd(lateCost)}<span className="text-xs text-ink-2"> Q1 capacity</span></dd>
+                  </div>
+                )}
               </dl>
             </div>
           </div>
@@ -292,7 +301,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                     <Fragment key={label}>
                       {(k === 0 || k === 6) && (
                         <tr>
-                          <th scope="colgroup" colSpan={COLS.length + 1} className="pb-1 pt-3 text-left text-xs font-medium text-ink-2">{k === 0 ? "Results" : "Assumptions"}</th>
+                          <th scope="colgroup" className="pb-1 pt-3 text-left text-xs font-medium text-ink-2">{k === 0 ? "Results" : "Assumptions"}</th>
+                          {COLS.map((n) => <td key={n} className={n === scenario ? "bg-[#257de0]/10" : ""} />)}
                         </tr>
                       )}
                     <tr className="border-b border-black/5">
@@ -318,7 +328,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 return met.length ? `Switch signal fired: ${met.map((t) => t.label).join(", ")}` : near.length ? `Stay on Base for now; ${near.length} switch signal${near.length === 1 ? " is" : "s are"} close` : "Stay on Base: no switch signal is close";
               })()}
             </h3>
-            <p className="mt-0.5 text-xs text-ink-2">Every signal, closest first, with how far today is from firing it. Owner: RevOps with the CFO, checked at each month-end. The 2.5x coverage floor is for keeping Base; hitting quota needs more.</p>
+            <p className="mt-0.5 text-xs text-ink-2">Closest first. Owner: RevOps with the CFO, checked at each month-end.</p>
             <ScrollArea label="Switch signals" className="mt-2">
               <table className="tabular w-full text-sm">
                 <thead className="border-b border-black/10">

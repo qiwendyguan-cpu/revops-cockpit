@@ -17,6 +17,8 @@ export const metadata: Metadata = { title: "Funnel & velocity" };
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 
+const signedPts = (v: number) => `${Math.round(v * 100) < 0 ? "−" : "+"}${Math.abs(Math.round(v * 100))} pts`;
+
 export default async function FunnelPage() {
   const ds = await getDataset();
   const bySource = fullFunnel(ds, "source");
@@ -84,7 +86,7 @@ export default async function FunnelPage() {
           id="created"
           title={`Pipeline creation: ${[...created].sort((a, b) => (a.change ?? 0) - (b.change ?? 0)).map((c) => `${c.s} ${(c.change ?? 0) >= 0 ? "rose" : "fell"} ${pct(Math.abs(c.change ?? 0))}`).join(", ")}`}
           subtitle={`${usd(recent)} a week in total over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before. Dashed lines are the two averages; the last 4 weeks are shaded.`}
-          takeaway={falling.length ? `Do: get ${falling.map((c) => `${c.s} back to ${usd(c.prior)}`).join(" and ")} of new pipeline a week. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")}, plan by the next weekly review.` : undefined}
+          takeaway={falling.length ? `Do: set weekly outbound and partner targets that bring ${falling.map((c) => `${c.s} back to ${usd(c.prior)}`).join(" and ")} a week. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")} with Ben Carter (SDRs), by the next weekly review.` : undefined}
         >
           {/* One chart per segment on a shared axis, so the segment that fell is visible */}
           <div className="grid gap-x-6 gap-y-5 lg:grid-cols-3">
@@ -115,7 +117,7 @@ export default async function FunnelPage() {
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`${all.deals} closed new-logo SQOs. Shaded = lowest in its segment.`}
+          subtitle={`${all.deals} closed new-logo SQOs. Shaded = lowest in its segment. Bars run to 8 points either side of the average.`}
           takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
@@ -130,7 +132,7 @@ export default async function FunnelPage() {
                   return low.length > 0 && <span className="block w-[150px] text-xs text-ink-2 sm:hidden">Lowest for {low.map(({ s, f }) => `${s} ${pct(f.steps[k].rate)}`).join(", ")}</span>;
                 })()}
               </span>,
-              <ZeroBar key="b" value={(st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0))} max={0.08} text={pct(st.rate)} strong={st === worst} />,
+              <ZeroBar key="b" value={(st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0))} max={0.08} text={<>{pct(st.rate)} <span className="text-xs font-normal text-ink-2">({signedPts((st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0)))})</span></>} strong={st === worst} />,
               ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
               st.lostHere,
               stuckLink(st.stage),

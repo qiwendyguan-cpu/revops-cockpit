@@ -25,7 +25,7 @@ import {
 } from "recharts";
 
 export const SERIES = { Inbound: "#257de0", Outbound: "#f47230", Partner: "#00b894", Expansion: "#f2a600" } as const;
-const C = { ink: "#191919", ink2: "#666666", grid: "#e7e7e7", axis: "#c2c2c2", good: "#0aac23", bad: "#dc3c3d", warn: "#fbb315", warnLine: "#e07b00", accent: "#257de0", muted: "#c3ccd9", strong: "#4c5b73", won: "#3f8f9b", slate: "#8b9bb0", up: "#5fa873", down: "#cf6a6b" };
+const C = { ink: "#191919", ink2: "#666666", grid: "#e7e7e7", axis: "#c2c2c2", good: "#0aac23", bad: "#dc3c3d", warn: "#fbb315", warnLine: "#e07b00", accent: "#257de0", muted: "#c3ccd9", strong: "#4c5b73", won: "#3f4d63", slate: "#8b9bb0", up: "#5fa873", down: "#cf6a6b" };
 /** Axis ticks on round steps (1, 2, 2.5 or 5 × a power of ten). */
 function niceTicks(max: number, min = 0, count = 5) {
   const raw = (max - min) / count || 1;
@@ -114,7 +114,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
   const rows = waterfallRows(data, axisFrom);
   const ticks = niceTicks(Math.max(...rows.map((r) => r.base + r.bar)), axisFrom, phone ? 3 : 5);
   const scale = { domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks, allowDataOverflow: true };
-  const color = (k: string) => (k === "total" ? C.slate : k === "won" ? C.won : k === "in" ? C.up : C.down);
+  const color = (k: string) => (k === "total" ? (axisFrom > 0 ? C.muted : C.slate) : k === "won" ? C.won : k === "in" ? C.up : C.down);
   const text = (r: (typeof rows)[number]) => (r.value === 0 ? "$0" : r.kind === "total" ? label2(r.value) : `${r.value >= 0 ? "+" : "−"}${money(Math.abs(r.value))}`);
   const barLabel = (props: unknown) => {
     const { x, y, width, height: h, index } = props as { x: number; y: number; width: number; height: number; index: number };

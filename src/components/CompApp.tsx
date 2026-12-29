@@ -111,7 +111,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       {/* 1. What it costs: the CFO view */}
       <Section
         title={c.quotaMultiple === 4 && options[2].above <= team.length / 2 ? `Keep quota at 4x OTE: cutting it to 3x adds ${usd(options[2].commission - team.reduce((a, t) => a + t.commission, 0))} of commission, and only ${options[2].above - reached} more AEs reach quota` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
-        subtitle={`${reached} of ${team.length} AEs reach quota on this design, and commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR. Based on FY26 bookings scaled to a full year.`}
+        subtitle={`${reached} of ${team.length} AEs reach quota on this design, for ${usd(teamCommission)} of commission, or ${pct(costOfSales, 1)} of new ARR. The risk: AEs who keep missing leave. Based on FY26 bookings scaled to a full year.`}
         takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : c.quotaMultiple !== 4 ? `compare this ${+c.quotaMultiple.toFixed(2)}x design with the 4x row before changing quota: it puts ${reached} of ${team.length} AEs at quota for ${pct(costOfSales, 1)} of new ARR` : options[2].above <= team.length / 2 ? `keep quota at 4x. A 3x quota costs ${pct(options[2].cos, 1)} of new ARR and most AEs still miss, so fix win rate and pipeline first and review quota at mid-year` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">

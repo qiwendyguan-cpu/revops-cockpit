@@ -23,7 +23,7 @@ export interface FunnelGroup {
 }
 
 // One slate for the three steps and a darker one for the outcome; a full ramp would read as a value scale.
-const FILL = ["#566680", "#566680", "#566680", "#2e394b"];
+const FILL = ["#5f6f88", "#5f6f88", "#5f6f88", "#3f4d63"];
 
 /**
  * Lead → SQL → SQO → Won as a row of arrows (a column of down-arrows on phones). Each arrow shows the
@@ -82,8 +82,8 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
             </div>
             {/* Conversion badge between this arrow and the next */}
             {k < rates.length && (
-              <div className="z-10 -my-3 flex justify-center md:-mx-2 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
-                <span className={`rounded-full border border-black/10 bg-white px-2 py-1 text-center md:min-w-[84px] text-xs shadow-sm`}>
+              <div className="z-10 -my-3 flex justify-center md:-mx-4 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
+                <span className={`rounded-xl border border-black/10 bg-white px-3 py-1.5 text-center md:min-w-[100px] text-xs shadow-sm`}>
                   <span className="tabular block text-[16px] font-semibold leading-tight text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
                   <span className="block text-ink-2">{g.key === "All" ? best : "all"} {pct([ref.leadToSql, ref.sqlToSqo, ref.winRate][k])}</span>

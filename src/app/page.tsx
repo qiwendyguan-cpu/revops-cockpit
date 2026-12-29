@@ -1,9 +1,10 @@
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import Link from "next/link";
 import { Narrative } from "@/components/Narrative";
 import { GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { usd } from "@/lib/format";
+import { CURRENT_QUARTER, quarterOf, segmentCoverage } from "@/lib/metrics";
 import { templateNarrative } from "@/lib/narrative";
 import { buildWbr } from "@/lib/wbr";
 
@@ -13,6 +14,19 @@ export default async function Home() {
   const tone: Tone = w.status === "on track" ? "good" : w.status === "at risk" ? "warn" : "bad";
   const quarterRisks = w.risks.filter((r) => r.horizon === "quarter").slice(0, 3);
   const structural = w.risks.filter((r) => r.horizon === "structural");
+
+  // The fewest uncommitted Q4 deals that would lift the forecast to quota: the forecast already counts each at its segment's win rate.
+  const segs = segmentCoverage(ds);
+  const uncommitted = ds.opportunities
+    .filter((o) => o.type === "New Logo" && o.isSqo && !o.isClosed && o.forecastCategory !== "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER)
+    .sort((a, b) => b.amount - a.amount);
+  const closers: typeof uncommitted = [];
+  let lift = 0;
+  for (const o of uncommitted) {
+    if (lift >= w.shortfall) break;
+    lift += o.amount * (1 - 1 / (segs.find((s) => s.segment === o.segment)?.requiredCoverage ?? 3));
+    closers.push(o);
+  }
 
   const rank = (t: string) => (/forecast call/.test(t) ? 0 : /FY27/.test(t) ? 2 : 1);
 
@@ -48,7 +62,7 @@ export default async function Home() {
               <div role="img" aria-label={`Won ${usd(w.won.now)}, commit ${usd(w.commit.now)}, forecast ${usd(w.forecast.value)} (range ${usd(w.forecast.low)} to ${usd(w.forecast.high)}), quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
                 {w.shortfall > 0 && <span className="absolute inset-y-0 rounded-sm bg-[#f6d5d5]" style={{ left: at(w.forecast.value), width: at(w.shortfall) }} />}
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
-                <span className="absolute inset-y-0 left-0 rounded-sm bg-[#4c5b73]" style={{ width: at(w.won.now) }} />
+                <span className="absolute inset-y-0 left-0 rounded-sm bg-[#3f4d63]" style={{ width: at(w.won.now) }} />
                 {showCommit && <span className="absolute inset-y-0 bg-[#8b9bb0]" style={{ left: at(w.won.now), width: at(w.commit.now - w.won.now) }} />}
                 {showCommit && <span className="absolute inset-y-0 w-0.5 bg-white" style={{ left: at(w.commit.now) }} />}
                 {/* The range the forecast could land in, so a high end short of quota shows. */}
@@ -57,7 +71,7 @@ export default async function Home() {
               </div>
               {/* Each mark is named where it ends; the headline already gives the amounts */}
               <div aria-hidden className="relative mt-2 h-8 text-xs text-ink-2 sm:h-4">
-                <span className="absolute left-0 whitespace-nowrap">Won<span className="block sm:inline"> {usd(w.won.now)}</span></span>
+                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.won.now) }}>Won<span className="block text-right sm:inline"> {usd(w.won.now)}</span></span>
                 {showCommit && <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.commit.now) }}>Commit<span className="block text-right sm:inline"> {usd(w.commit.now)}</span></span>}
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast<span className="block text-right sm:inline"> {usd(w.forecast.value)}</span></span>
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota<span className="block text-right sm:inline"> {usd(w.quota)}</span></span>
@@ -67,6 +81,11 @@ export default async function Home() {
         })()}
         {w.commit.now < w.forecast.value && (
           <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end of the range misses quota. " : ""}<span className="text-ink-2">Your call before Thursday&apos;s forecast call.</span></p>
+        )}
+        {closers.length > 0 && (
+          <p className="mt-1.5 text-sm">
+            <span className="font-medium">To close the gap: </span>also win {closers.map((o, k) => <Fragment key={o.oppId}>{k ? (k === closers.length - 1 ? " and " : ", ") : ""}<Link href={`/deals/${o.oppId}`} className="text-link hover:underline">{o.accountName}</Link></Fragment>)}, the largest open deals outside Commit.
+          </p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
