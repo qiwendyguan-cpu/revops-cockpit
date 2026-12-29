@@ -118,7 +118,7 @@ expect("Only A06 flagged Loose qualification",
   const lostFunnel = stageFunnel(ds).steps.reduce((x, st) => x + st.lostHere, 0);
   const lostSqos = ds.opportunities.filter((o) => o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).length;
   expect("Stage funnel: lost-at-stage counts sum to lost SQOs", lostFunnel === lostSqos, `${lostFunnel} vs ${lostSqos}`);
-  expect("Drill: slipped risk count = slipped deal list", !slipRisk || slipRisk.title.startsWith(String(slipped)), `${slipped} deals`);
+  expect("Drill: slipped risk count = slipped deal list", !slipRisk || slipRisk.evidenceLabel === `${slipped} slipped deals`, `${slipped} deals`);
   expect("Waterfall reconciles", w.waterfall.reconciles, "");
 
   // Analysis hub

@@ -111,9 +111,9 @@ export default async function FunnelPage() {
           <ul className="mt-2 grid max-w-xl gap-y-1.5 text-sm">
             {reasons.map((r) => (
               <li key={r.reason} className="flex items-center gap-3">
-                <Link className="hit w-44 shrink-0 text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link>
-                <span aria-hidden className="h-2.5 rounded-sm bg-[#8b9bb0]" style={{ width: `${(r.deals / reasons[0].deals) * 40}%` }} />
-                <span className="tabular">{r.deals}</span>
+                <Link className="hit w-32 shrink-0 text-link sm:w-44 hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link>
+                <span aria-hidden className="min-w-0 flex-1"><span className={`block h-2.5 rounded-sm ${r === reasons[0] ? "bg-[#4c5b73]" : "bg-[#c3ccd9]"}`} style={{ width: `${(r.deals / reasons[0].deals) * 100}%` }} /></span>
+                <span className="tabular w-6 shrink-0 text-right">{r.deals}</span>
               </li>
             ))}
           </ul>
@@ -139,14 +139,14 @@ export default async function FunnelPage() {
         <Section
           id="created"
           title={`New-logo pipeline is running at ${usd(recent)} a week over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before`}
-          subtitle={`New deals by the week they qualified. Dashed lines: the 9-week average (${usd(before)}), then the last 4 weeks (${usd(recent)}).`}
+          subtitle={`New deals by the week they qualified. Dashed lines show each period's average.`}
           takeaway={falling.length ? `Do: rebuild ${falling.map((c) => c.s).join(" and ")} pipeline creation for next quarter. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")}, plan by the next weekly review.` : undefined}
         >
           <StackedBars
             label="New-logo pipeline created per week by segment"
             averages={[
-              { from: String(weeks[0].label), to: String(weeks[8].label), y: before },
-              { from: String(weeks[9].label), to: String(weeks[12].label), y: recent },
+              { from: String(weeks[0].label), to: String(weeks[8].label), y: before, name: "9 weeks before" },
+              { from: String(weeks[9].label), to: String(weeks[12].label), y: recent, name: "Last 4 weeks", shade: true },
             ]}
             data={weeks}
             keys={[

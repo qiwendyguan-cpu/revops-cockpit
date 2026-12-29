@@ -56,8 +56,8 @@ export const METRICS = {
     source: "metrics.ts STAGE_PROB, rollup()",
   },
   forecastRange: {
-    label: "Forecast range",
-    definition: "The win-rate forecast (won + open Q4 SQOs × segment win rate), widened by that method's best and worst week-7 errors in Q1–Q3 (reconstructed backtest). The headline uses this method; the stage-probability forecast is shown for comparison.",
+    label: "Forecast",
+    definition: "The win-rate forecast (won + open Q4 SQOs × segment win rate), widened by that method's best and worst week-7 errors in Q1–Q3 (reconstructed backtest). The headline uses this method.",
     source: "history.ts winRateForecast(), forecastRange(…, \"winRate\")",
   },
   projectedAttainment: {
@@ -116,7 +116,7 @@ export const METRICS = {
     source: "risks.ts dealFlags()",
   },
   junkValue: {
-    label: "Junk value",
+    label: "Placeholder",
     definition: "A required field filled only to pass validation: 'N/A', 'tbd', '-', single characters, keyboard mashes.",
     source: "dataQuality.ts isJunk()",
   },
@@ -137,7 +137,7 @@ export const METRICS = {
   },
   bookBalance: {
     label: "Book balance (CV)",
-    definition: "Coefficient of variation of total ICP points per AE within a segment. Lower is fairer; above 20% suggests rebalancing.",
+    definition: "How unevenly fit points are spread across the AEs in a segment (the coefficient of variation: standard deviation ÷ average). Lower is fairer; above 20% suggests moving accounts.",
     source: "territory.ts bookBalance()",
   },
   nrr: {
@@ -241,7 +241,7 @@ export const METRICS = {
     source: "dataQuality.ts hygiene()",
   },
   junkAmount: {
-    label: "Junk amount",
+    label: "Placeholder amount",
     definition: "An open SQO at stage 2 or later that still carries the segment default amount, or an amount under $1,000.",
     source: "dataQuality.ts hygiene()",
   },

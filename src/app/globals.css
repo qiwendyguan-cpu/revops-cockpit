@@ -75,9 +75,10 @@ section table:not([data-pad]) :is(th, td):last-child {
 
 /* On phones, a soft edge shows while more columns remain. */
 @media (max-width: 639px) {
-  section .overflow-x-auto {
+  section .overflow-x-auto,
+  .edge-fade {
     background:
-      linear-gradient(to left, #fff 40%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to left, #fff 60%, transparent) right -2px top 0 / 42px 100% no-repeat local,
       linear-gradient(to left, rgba(16, 24, 40, 0.14), transparent) right / 14px 100% no-repeat scroll;
   }
 }

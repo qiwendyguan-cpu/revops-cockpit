@@ -5,7 +5,7 @@ import { DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasi
 import { pct, usd } from "@/lib/format";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { GroupedBars, PayoutChart, NEUTRAL } from "./charts";
-import { CellBar, InfoTip, Section, SimpleTable, TableView } from "./ui";
+import { attBar, CellBar, InfoTip, Section, SimpleTable, SourceNote } from "./ui";
 
 export interface CompRep {
   repId: string;
@@ -97,6 +97,10 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   });
   const teamBooked = team.reduce((a, t) => a + t.booked, 0);
   const costOfSales = team.reduce((a, t) => a + t.commission, 0) / Math.max(1, teamBooked);
+  const atPlan = reps.reduce((a, r) => {
+    const rc = { ...c, ote: r.ote };
+    return { commission: a.commission + payoutAt(rc, 1).commission, quota: a.quota + planBasics(rc).quota };
+  }, { commission: 0, quota: 0 });
   const rails = guardrails(c, costOfSales);
 
   return (
@@ -105,7 +109,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       <Section
         title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR`}
         subtitle={`Every AE paid on FY26 bookings, scaled to a full year. AE variable pay only.`}
-        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above - options[1].above <= 1 ? `keep the 4x quota. Dropping to 3.75x gets ${options[2].above} of ${reps.length} AEs to quota instead of ${options[1].above}, and costs ${pct(options[2].cos, 1)} of new ARR` : `move to a 3.75x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
+        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above - options[1].above <= 1 ? `hold quota at 4x and fix win rate and pipeline first. At 3.75x only ${options[2].above} of ${reps.length} AEs reach quota, and commission rises to ${pct(options[2].cos, 1)} of new ARR` : `move to a 3.75x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
         <dl className="mb-5 grid gap-x-10 gap-y-1 text-sm sm:grid-cols-2">
           {rails.map((g) => (
@@ -120,7 +124,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         <div>
           <div>
             <h3 className="text-sm font-medium">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [t.r.repName, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={t.attainment < 0.5 ? "bad" : "neutral"} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [t.r.repName, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={attBar(t.attainment)} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
+            <SourceNote>Red is under 75% of quota, amber under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR.</SourceNote>
           </div>
         </div>
       </Section>
@@ -168,11 +173,9 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
           <div className="order-1 lg:order-2 lg:col-span-2">
             <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />
             <label htmlFor="att" className="mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
-            <input id="att" type="range" min={0} max={2} step={0.05} value={att} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" />
+            {/* Inset to the plot area, so the thumb sits under the marker */}
+            <div className="pl-14 pr-[76px]"><input id="att" type="range" min={0} max={2} step={0.05} value={att} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" /></div>
             <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base + commission`, value: b.base + at.commission }]} />
-            <TableView>
-              <SimpleTable head={["Attainment", { label: "Commission", metric: "commission" }, "Total pay"]} rows={curve.filter((_, k) => k % 2 === 0).map((p) => [pct(p.attainment), usd(p.commission), usd(p.totalPay)])} />
-            </TableView>
           </div>
         </div>
       </Section>

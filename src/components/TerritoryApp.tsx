@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { segment as segmentButton } from "@/lib/controls";
 import { pct } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { managerOf } from "@/lib/team";
@@ -72,7 +73,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         actions={
           <div role="tablist" aria-label="Segment" className="flex gap-1 text-xs">
             {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
-              <button key={s} role="tab" aria-selected={segment === s} onClick={() => set("segment", s === "MM" ? null : s)} className={`rounded-md border px-2.5 py-1 ${segment === s ? "border-ink bg-ink text-white" : "border-black/15"}`}>
+              <button key={s} role="tab" aria-selected={segment === s} onClick={() => set("segment", s === "MM" ? null : s)} className={segmentButton(segment === s)}>
                 {s}
               </button>
             ))}
@@ -172,7 +173,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             return A > B && B > C && A - C >= 0.08 ? `These weights predict outcomes: ${spread}.` : `These weights only partly predict outcomes (${spread}); move a weight to widen the spread.`;
           })()}
         >
-          <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
             {W.map(({ key, label }) => (
               <div key={key}>
                 <div className="flex justify-between text-xs">

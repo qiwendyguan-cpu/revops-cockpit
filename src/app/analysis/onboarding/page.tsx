@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CellBar, PageHeader, Pill, Section, SimpleTable } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { pct, usd } from "@/lib/format";
+import { dealsHref } from "@/lib/links";
 import { handoffByAe, handoffImpact, onboardingBySegment, openOnboardings } from "@/lib/growth";
 
 export const metadata: Metadata = { title: "Onboarding & activation" };
@@ -70,8 +71,13 @@ export default async function OnboardingPage() {
           <div>
           <h3 className="text-sm font-medium">Handoff completion by AE</h3>
           <SimpleTable
-            head={["AE", "Complete handoffs", "Deals won", "Completed"]}
-            rows={byAe.map((a) => [a.repName, (a.rate ?? 0) >= 0.85 ? pct(a.rate) : <Pill key="r" tone={(a.rate ?? 0) >= 0.7 ? "warn" : "bad"}>{pct(a.rate)}</Pill>, a.deals, a.complete])}
+            narrow
+            head={["AE", "Complete handoffs", "Deals"]}
+            rows={byAe.map((a) => [
+              <Link key="n" className="text-link hover:underline" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.repName}</Link>,
+              <CellBar key="r" value={a.rate ?? 0} max={1} tone={(a.rate ?? 0) >= 0.85 ? "neutral" : (a.rate ?? 0) >= 0.7 ? "warn" : "bad"} text={pct(a.rate)} />,
+              `${a.complete} of ${a.deals}`,
+            ])}
           />
           </div>
           </div>

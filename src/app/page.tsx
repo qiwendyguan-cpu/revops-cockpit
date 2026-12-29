@@ -34,15 +34,15 @@ export default async function Home() {
           const max = Math.max(w.quota, w.forecast.value) * 1.04;
           const at = (v: number) => `${(v / max) * 100}%`;
           return (
-            <div className="mt-4 max-w-3xl">
+            <div className="mt-4">
               <div role="img" aria-label={`Won ${usd(w.won.now)}, forecast ${usd(w.forecast.value)}, quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#4c5b73]" style={{ width: at(w.won.now) }} />
                 <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(w.quota) }} />
               </div>
               <p aria-hidden className="mt-2 flex flex-wrap gap-x-4 text-xs text-ink-2">
-                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#4c5b73]" />Won so far</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#c3ccd9]" />Still to close in the forecast</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#4c5b73]" />Won {usd(w.won.now)}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#c3ccd9]" />Still to close to reach the forecast</span>
                 <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-ink" />Quota</span>
               </p>
             </div>
@@ -59,13 +59,12 @@ export default async function Home() {
       <GroupLabel className="mt-7">This week: top risks and who acts</GroupLabel>
       <div className="grid gap-4 lg:grid-cols-3">
         {quarterRisks.map((r, k) => (
-          <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-4">
+          <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
               <Pill tone="bad" title={`${r.impactLabel}. ${r.evidence}. Why it fired: ${r.rule}`}>{r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
-            <p className="mt-0.5 text-xs text-ink-2">{r.evidence}</p>
             <p className="mt-2 text-sm">
               <span className="font-medium">Do: </span>
               {r.action}
@@ -73,7 +72,7 @@ export default async function Home() {
             <p className="mt-1 text-xs text-ink-2">
               {r.owner} · {r.timing}
             </p>
-            <Link href={r.evidenceHref} className="hit mt-auto self-start pt-2 text-xs font-medium text-link hover:underline">
+            <Link href={r.evidenceHref} aria-label={`See the deals: ${r.evidenceLabel}`} className="hit mt-auto self-start pt-2 text-xs font-medium text-link hover:underline">
               See the deals →
             </Link>
           </article>
@@ -97,7 +96,7 @@ export default async function Home() {
                     <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-ink-2">
                       <span>{r.owner} · {r.timing}</span>
-                      <Link href={r.evidenceHref} className="hit font-medium text-link hover:underline">See the deals →</Link>
+                      <Link href={r.evidenceHref} aria-label={`See the deals: ${r.evidenceLabel}`} className="hit font-medium text-link hover:underline">See the deals →</Link>
                     </p>
                   </li>
                 ))}

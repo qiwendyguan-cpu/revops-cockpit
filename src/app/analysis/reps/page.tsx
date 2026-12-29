@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountBars } from "@/components/charts";
-import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { attBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { attainmentDistribution, rampAndProductivity, winRates } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
@@ -31,7 +31,7 @@ export default async function RepsPage() {
         <Section
           id="aes"
           title={`Start with ${first[0]}, ${first[1]} and ${first[2]}; ${dist.atOrAbove} of ${dist.measured} AEs ${dist.atOrAbove === 1 ? "is" : "are"} at quota for the year`}
-          subtitle={`Most urgent first. FY2026 to date, new logo; activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
+          subtitle={`Overstated forecasts first, then the AEs furthest from Q4 quota. FY2026 to date, new logo; activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
           takeaway={`Do: ${rows.slice(0, 3).map((r) => `${r.repName.split(" ")[0]}, ${r.coach.text.charAt(0).toLowerCase() + r.coach.text.slice(1)}`).join("; ")}, in this week's 1:1s. Owner: ${[...new Set(rows.slice(0, 3).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}.`}
         >
           <SimpleTable
@@ -44,7 +44,7 @@ export default async function RepsPage() {
                 <span className="text-xs text-ink-2">{r.segment}</span>
                 <span className="block text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
               </span>,
-              <CellBar key="a" value={r.attainment ?? 0} max={1.2} target={1} tone={(r.attainment ?? 0) < 0.5 ? "bad" : "neutral"} text={pct(r.attainment)} />,
+              <CellBar key="a" value={r.attainment ?? 0} max={1.2} target={1} tone={attBar(r.attainment)} text={pct(r.attainment)} />,
               r.coach.tone === "bad" ? <Pill key="c" tone="bad">{r.coach.text}</Pill> : <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act ? r.act.meetings.toFixed(1) : "–",
@@ -52,7 +52,7 @@ export default async function RepsPage() {
               usd(r.won),
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Low win rate&quot; = under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. Red is under 75% of quota, amber under 97%. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Low win rate&quot; = under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
         </Section>
 
         <Section
@@ -80,6 +80,7 @@ export default async function RepsPage() {
           takeaway={`Do: pay SDRs on meetings held, not booked, and confirm each meeting the day before. Owner: ${MANAGERS.SDR} (SDR manager), from next month's plan.`}
         >
           <SimpleTable
+            narrow
             head={["SDR", "Held rate", "Booked", "Held"]}
             rows={sdrs.map((s) => [
               <span key="n">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,

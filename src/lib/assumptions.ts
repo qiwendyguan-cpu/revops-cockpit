@@ -21,6 +21,8 @@ export const ASSUMPTIONS = {
     source: "GTM notes: SMB/MM 0, 0, 50%; ENT 0, 0, 0, 50%",
   },
   aesPerSe: { value: 3, label: "MM/ENT AEs per solutions engineer", source: "GTM notes" },
+  seOte: { value: 220_000, label: "SE on-target earnings", source: "Planning assumption" },
+  csmOte: { value: 130_000, label: "CSM on-target earnings", source: "Planning assumption" },
   currentSes: { value: 2, label: "Solutions engineers today", source: "Org chart" },
   logosPerCsm: { value: { SMB: 60, MM: 25, ENT: 10 } as Record<Seg, number>, label: "Customers per CSM", source: "CS coverage model" },
   scenarios: {

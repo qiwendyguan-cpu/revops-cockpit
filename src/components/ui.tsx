@@ -14,8 +14,9 @@ export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: st
 export function Th({ children, metric, className = "", right }: { children: ReactNode; metric?: MetricKey; className?: string; right?: boolean }) {
   return (
     <th scope="col" className={`whitespace-nowrap px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right ? "text-right" : "text-left"} ${className}`}>
+      {right && metric && <span className="mr-1 inline-block"><InfoTip metric={metric} /></span>}
       {children}
-      {metric && <InfoTip metric={metric} />}
+      {!right && metric && <InfoTip metric={metric} />}
     </th>
   );
 }
@@ -43,6 +44,9 @@ export function Pill({ tone, children, title, wrap }: { tone: Tone; children: Re
 /** One attainment scale for every page: green from 97%, amber from 75%, red below. */
 export const attTone = (v: number | null | undefined): Tone => ((v ?? 0) >= 0.965 ? "good" : (v ?? 0) >= 0.75 ? "warn" : "bad");
 
+/** The same scale for bars: nothing to flag stays neutral. */
+export const attBar = (v: number | null | undefined): Tone => (attTone(v) === "good" ? "neutral" : attTone(v));
+
 /** An attainment figure: plain when fine, a pill only when it needs a look. */
 export function Attainment({ value, text }: { value: number | null | undefined; text: string }) {
   const tone = attTone(value);
@@ -59,7 +63,7 @@ export function CellBar({ value, max, target, tone = "neutral", text }: { value:
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: fill }} />
         {target != null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(target) }} />}
       </span>
-      <span className="min-w-10">{text}</span>
+      <span className={`inline-block min-w-12 text-right ${tone === "bad" && value === 0 ? "font-medium text-[#a32020]" : ""}`}>{text}</span>
     </span>
   );
 }
@@ -177,11 +181,11 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [] }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
+export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, narrow, phoneHide = [] }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Few columns: keep the numbers near their labels. */ narrow?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
   const right = (k: number) => k >= rightFrom && !leftCols.includes(k);
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
-    <div className="overflow-x-auto">
+    <div className={`overflow-x-auto ${narrow ? "max-w-[720px]" : ""}`}>
       <table className={`tabular w-full text-sm ${wrap ? "" : "min-w-max"}`}>
         <thead className="border-b border-black/10">
           <tr>
@@ -189,8 +193,9 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
               const label = typeof h === "string" ? h : h.label;
               return (
                 <th key={`${label}-${k}`} scope="col" className={`px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
+                  {right(k) && typeof h !== "string" && <span className="mr-1 inline-block"><InfoTip metric={h.metric} /></span>}
                   {label}
-                  {typeof h !== "string" && <InfoTip metric={h.metric} />}
+                  {!right(k) && typeof h !== "string" && <InfoTip metric={h.metric} />}
                 </th>
               );
             })}

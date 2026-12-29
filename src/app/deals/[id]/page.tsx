@@ -40,16 +40,17 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   // One next step for the deal review, built from the flags: what to ask the owner, who asks, by when.
   const first = o.ownerName.split(" ")[0];
   const gaps = q.fields.filter((f) => f.status !== "ok").map((f) => f.field);
+  const pulledIn = !!o.prev && o.closeDate < o.prev.closeDate;
   const asks = [
     flags.some((f) => f.code === "stale") && `what moves it out of ${o.stage.replace(/^\d - /, "")} this week`,
-    flags.some((f) => f.code === "pushed" || f.code === "slipped") && "why the close date keeps moving, and the next dated step with the buyer",
+    flags.some((f) => f.code === "pushed" || f.code === "slipped") && (pulledIn ? `what changed to bring the close date in from ${shortDate(o.prev!.closeDate)} to ${shortDate(o.closeDate)}` : "why the close date keeps moving, and the next dated step with the buyer"),
     gaps.length > 0 && `fill in ${gaps.join(" and ")}`,
     misfit.size > 0 && `confirm the ${[...misfit].join(" and ").toLowerCase()}`,
     flags.some((f) => f.code === "default-amount") && "confirm the amount with the buyer",
   ].filter(Boolean) as string[];
   const nextStep = !o.isClosed && asks.length > 0;
   const stageName = (x: string) => x.slice(4).split("/")[0];
-  const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "font-semibold" : ""}>{now}</span>];
+  const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "rounded bg-[#fff4d6] px-1.5 py-0.5 font-semibold" : ""}>{now}</span>];
 
   return (
     <>
@@ -88,19 +89,17 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       </header>
 
       {flags.length > 0 && (
-        <div className="mb-4 rounded-xl border border-[#e4e6ea] border-l-[3px] border-l-[#f18a59] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+        <div className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           {nextStep && (
             <>
-            <p className="text-sm">
-              <span className="font-semibold">Next step for the deal review: </span>
-              ask {first} <span className="text-ink-2">({MANAGERS[o.segment] ?? "Manager"}, before Thursday&apos;s forecast call)</span>
-            </p>
-            <ul className="mb-3 mt-1 list-disc pl-5 text-sm">
+            <h2 className="text-[16px] font-semibold">Ask {first} before Thursday&apos;s forecast call</h2>
+            <p className="mt-0.5 text-xs text-ink-2">Owner: {MANAGERS[o.segment] ?? "Manager"}</p>
+            <ul className="mb-4 mt-2 list-disc pl-5 text-sm">
               {asks.map((x) => <li key={x}>{x.charAt(0).toUpperCase() + x.slice(1)}</li>)}
             </ul>
             </>
           )}
-          <h2 className="text-sm font-semibold">Why this deal is flagged</h2>
+          <h2 className="text-sm font-medium">Why this deal is flagged</h2>
           <ul className="mt-1 list-disc pl-5 text-sm">
             {flags.map((f) => (
               <li key={f.code}>
@@ -112,7 +111,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Last week vs today" subtitle={`Values on Nov 6 and ${shortDate(SNAPSHOT)}. Bold = changed during that week.`}>
+        <Section title="Last week vs today" subtitle={`Values on Nov 6 and ${shortDate(SNAPSHOT)}. Highlighted = changed that week.`}>
           <SimpleTable
             rightFrom={1}
             wrap

@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { WaterfallChart } from "@/components/charts";
 import { Attainment, attTone, CellBar, ChartLinks, PageHeader, Pill, Section, SimpleTable, Th } from "@/components/ui";
 import { repCoaching } from "@/lib/coach";
+import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
+import { atRiskDeals, dataQualitySummary } from "@/lib/dataQuality";
 import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
 import { backtest, creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
 import { dealsHref } from "@/lib/links";
@@ -14,7 +16,7 @@ import { buildWbr } from "@/lib/wbr";
 
 export const metadata: Metadata = { title: "Pipeline & forecast" };
 const SMALL_SAMPLE = 15;
-const signed = (v: number) => `${v >= 0 ? "+" : "−"}${pct(Math.abs(v))}`;
+const miss = (v: number) => (Math.abs(v) < 0.005 ? "On target" : `${pct(Math.abs(v))} ${v >= 0 ? "high" : "low"}`);
 
 /** A number that drills to the deals behind it. */
 function L({ href, children, strong }: { href: string; children: React.ReactNode; strong?: boolean }) {
@@ -77,6 +79,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const low = Math.min(...waterfallLevels(wfData));
   const axisFrom = low > 0.6 * wf.start ? Math.floor(low / 5e5) * 5e5 : 0;
 
+  const shaky = atRiskDeals(ds, dataQualitySummary(ds).byRep.filter((r) => r.junkShare > 0.25).map((r) => r.ownerId));
   const need = (x: { requiredCoverage: number | null }) => Math.max(3, x.requiredCoverage ?? 3);
   const byShortfall = [...w.segments].sort((x, y) => (x.coverage ?? 0) / need(x) - (y.coverage ?? 0) / need(y));
   const openQ4 = (segment?: string) => dealsHref({ segment, status: "open", type: "New Logo", quarter: "current", title: `${segment ?? "All"} open Q4 deals the forecast weights` });
@@ -108,7 +111,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               </tr>
             </thead>
             <tbody>
-              {w.segments.map((s) => {
+              {[...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota).map((s) => {
                 const att = s.winRateForecast / s.quota;
                 return (
                   <tr key={s.segment} className="border-b border-black/5">
@@ -149,10 +152,14 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           </table>
         </div>
         <p className="mt-2 text-xs text-ink-2">Forecast = won + each open Q4 deal × its segment&apos;s past win rate. The range applies the best and worst misses below.</p>
+        <p className="mt-2 text-sm">
+          {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
+          <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> rests on placeholder fields.
+        </p>
         <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-medium">How close this forecast came in past quarters</h3>
         <SimpleTable
-          head={["Quarter", { label: "This forecast's miss", metric: "forecastAccuracy" }, "CRM stage forecast's miss", "Forecast at week 7", "Actual"]}
-          rows={backtest(ds).map((b) => [b.quarter, signed(b.winRateError), signed(b.error), usd(b.winRateForecastAtWeek7), usd(b.actual)])}
+          head={["Quarter", { label: "Forecast vs actual", metric: "forecastAccuracy" }, "CRM stage method vs actual", "Forecast at week 7", "Actual"]}
+          rows={backtest(ds).map((b) => [b.quarter, miss(b.winRateError), miss(b.error), usd(b.winRateForecastAtWeek7), usd(b.actual)])}
         />
       </Section>
 
@@ -215,7 +222,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           const over = aes.filter((r) => r.flags.includes("Loose qualification")).map((r) => r.repName.split(" ")[0]);
           return `${miss} AEs are heading for under 75% of Q4 quota${over.length ? `; ${over.join(" and ")}'s forecast is overstated` : ""}`;
         })()}
-        subtitle="Most urgent first. Forecast uses the same past-win-rate method as the headline."
+        subtitle="Overstated forecasts first, then the AEs furthest from quota. Forecast uses the same past-win-rate method as the headline."
         takeaway={`Do: ${[...new Set(aes.filter((r) => attTone(r.projectedAttainment) === "bad" || r.flags.includes("Loose qualification")).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")} take these into this week's 1:1s. Click a name for that AE's deals.`}
       >
         <div className="overflow-x-auto">
@@ -272,7 +279,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         actions={
           <nav aria-label="Segment filter" className="flex gap-1 text-xs">
             {[undefined, ...SEGMENTS].map((s) => (
-              <Link key={s ?? "all"} href={`/pipeline${s ? `?segment=${s}` : ""}#waterfall`} aria-current={seg === s ? "true" : undefined} className={`rounded-md border px-2 py-1 ${seg === s ? "border-ink bg-ink text-white" : "border-black/15"}`}>
+              <Link key={s ?? "all"} href={`/pipeline${s ? `?segment=${s}` : ""}#waterfall`} aria-current={seg === s ? "true" : undefined} className={segment(seg === s)}>
                 {s ?? "All"}
               </Link>
             ))}

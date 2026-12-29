@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader, Pill, Th } from "@/components/ui";
+import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
 import { repeatPushers, winRates } from "@/lib/analysis";
 import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
@@ -67,7 +68,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const rep = f.owner ? repCoaching(ds).find((r) => r.repId === f.owner) : undefined;
   // "Close late-stage deals" lists the deals nearest to signing; other points list the flagged ones.
   const closing = rep?.coach.text === "Close late-stage deals";
-  const top = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && !o.isClosed && o.isSqo && (closing ? quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage) : dealFlags(o, p75).length > 0)).sort((a, b) => (closing ? a.closeDate.localeCompare(b.closeDate) : Number(moving(b)) - Number(moving(a))) || b.amount - a.amount).slice(0, 3) : [];
+  const losses = rep?.coach.text === "Low win rate";
+  const top = rep && losses ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).sort((a, b) => b.closeDate.localeCompare(a.closeDate)).slice(0, 3) : rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && !o.isClosed && o.isSqo && (closing ? quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage) : dealFlags(o, p75).length > 0)).sort((a, b) => (closing ? a.closeDate.localeCompare(b.closeDate) : Number(moving(b)) - Number(moving(a))) || b.amount - a.amount).slice(0, 3) : [];
   const goal = rep?.score && rep.coach.text === "Build pipeline" ? Math.max(0, needed(rep.segment) * (rep.score.quota - rep.score.won) - rep.score.openPipeline) : 0;
   const q4Open = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER) : [];
   const q4Sum = q4Open.reduce((a, o) => a + o.amount, 0);
@@ -78,6 +80,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const wonHref = dealsHref({ segment: f.segment, owner: f.owner, status: "won", type: "New Logo", quarter: "current", title: `${rep?.repName ?? f.segment ?? "All"}: closed won this quarter` });
   const bridge = !onlyForecast ? null : rep?.score ? { won: rep.score.won, open: rep.score.openPipeline, rate: winRate(rep.segment), out: rep.score.winRateForecast } : segRow ? { won: segRow.won, open: segRow.openPipeline, rate: winRate(segRow.segment), out: winRateForecast(ds, segRow.segment) } : null;
   const total = deals.reduce((a, o) => a + o.amount, 0);
+  const part = (name: string, xs: Opportunity[]) => (xs.length ? `${xs.length} ${name} (${usd(xs.reduce((a, o) => a + o.amount, 0))})` : "");
+  const split = `${[part("open", deals.filter((o) => !o.isClosed)), part("won", deals.filter((o) => o.isWon)), part("lost", deals.filter((o) => o.isClosed && !o.isWon))].filter(Boolean).join(", ")}${flagged ? `; ${flagged} stale, pushed or slipped` : ""}.`;
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
   const active = (Object.keys(LABELS) as (keyof DealFilters)[]).filter((k) => f[k] !== undefined);
   const without = (k: keyof DealFilters) => {
@@ -103,7 +107,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       </nav>
       <PageHeader
         title={isBare ? `${flagged} of ${deals.length} open Q4 deals are stale, pushed or slipped` : (drill ?? (rep && !f.ids ? `${rep.repName}: ${f.quarter ? "Q4 " : ""}${f.type === "New Logo" ? "new-logo " : ""}deals` : `${deals.length} deal${deals.length === 1 ? " matches" : "s match"} these filters`))}
-        lead={`${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first" : flagged ? `; ${flagged} stale, pushed or slipped` : ""}.`}
+        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first. Managers: get a dated next step on each before Thursday's forecast call" : flagged ? `; ${flagged} stale, pushed or slipped` : ""}.`}
       />
 
       {bridge && (
@@ -135,12 +139,12 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
           </dl>
           {top.length > 0 && (
             <>
-              <h3 className="mt-4 text-sm font-medium">Deals to ask about first</h3>
+              <h3 className="mt-4 text-sm font-medium">{losses ? "The last three losses" : "Deals to ask about first"}</h3>
               <ul className="mt-1 space-y-1 text-sm">
                 {top.map((o) => (
                   <li key={o.oppId}>
-                    <Link className="font-medium text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="tabular">{usd(o.amount)}</span>
-                    <span className="text-ink-2">: {closing ? `${STAGE_SHORT[o.stage]}, closes ${shortDate(o.closeDate)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? "Slipped to next quarter, so not in the table below. " : ""}{dealFlags(o, p75)[0]?.reason}</span>
+                    <Link className="font-medium text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="tabular">{usd(o.amount)}</span> <span className="text-xs text-ink-2">{o.oppId}</span>
+                    <span className="text-ink-2">: {losses ? `lost ${shortDate(o.closeDate)}${o.lostAtStage ? ` at ${STAGE_SHORT[o.lostAtStage] ?? o.lostAtStage}` : ""}, ${(o.lossReason ?? "no reason logged").toLowerCase()}.` : closing ? `${STAGE_SHORT[o.stage]}, closes ${shortDate(o.closeDate)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? "Slipped to next quarter, so not in the table below. " : ""}{losses ? "" : dealFlags(o, p75)[0]?.reason}</span>
                   </li>
                 ))}
               </ul>
@@ -182,12 +186,12 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             const next = { ...f, title: f.ids ? f.title : undefined, ...(k === "forecast" ? { status: undefined } : {}), ...(on ? { [k]: undefined } : patch) };
             const href = dealsHref(next);
             return (
-              <Link key={label} aria-current={on ? "true" : undefined} href={href === "/deals" ? "/deals?all=1" : href} className={`hit rounded-md px-1.5 py-0.5 ${on ? "bg-ink font-medium text-white" : "text-link hover:underline"}`}>
+              <Link key={label} aria-current={on ? "true" : undefined} href={href === "/deals" ? "/deals?all=1" : href} className={segment(on)}>
                 {label}
               </Link>
             );
           })}
-          <Link className="hit px-1.5 text-link hover:underline" href="/deals?all=1">All deals</Link>
+          <Link className={segment(false)} href="/deals?all=1">All deals</Link>
         </div>
         {f.flag === "pushed" && (
           <div id="repeat-pushers" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -201,17 +205,17 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         )}
       </div>
 
-      <div className="mt-4 rounded-xl max-lg:overflow-x-auto border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="edge-fade relative mt-4 rounded-xl max-lg:overflow-x-auto border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         {deals.length === 0 ? (
           <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals?all=1" className="text-link hover:underline">Clear filters</Link></p>
         ) : (
           <table className="tabular w-full min-w-[300px] sm:min-w-[640px] text-sm">
             <caption className="sr-only">Deals matching the filters{isBare ? ", flagged deals first" : ""}</caption>
-            <thead className="border-b border-black/10 bg-white lg:sticky lg:top-14 lg:z-10">
+            <thead className="border-b border-black/10 lg:sticky lg:top-14 lg:z-10 lg:[&_th]:bg-white lg:[&_th:first-child]:rounded-tl-xl lg:[&_th:last-child]:rounded-tr-xl">
               <tr>
                 <Th>Account</Th>
                 <Th right metric="amount">{sortLink("amount", "Amount", "↓")}</Th>
-                <Th>Owner</Th>
+                <Th className="hidden sm:table-cell">Owner</Th>
                 <Th metric="stage">{sortLink("stage", "Stage", "↓")}</Th>
                 <Th right metric="closeDate">{sortLink("close", "Close date", "↑")}</Th>
                 <Th metric="dealFlags">Flags</Th>
@@ -227,14 +231,14 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                   <tr key={o.oppId} className="border-b border-black/5 hover:bg-black/[.02]">
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
-                      <div className="text-xs text-ink-2 sm:whitespace-nowrap">{o.oppId} · {o.segment} · {o.source}</div>
-                      {flags.length > 0 && <div className="mt-1 text-xs text-[#a32020] sm:hidden">{flags.slice(0, 2).map((x) => x.label).join(" · ")}</div>}
+                      <div className="text-xs text-ink-2 sm:whitespace-nowrap"><span className="hidden sm:inline">{o.oppId} · </span>{o.segment}<span className="hidden sm:inline"> · {o.source}</span><span className="sm:hidden"> · {o.ownerName}</span></div>
+                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden">{flags.slice(0, 2).map((x, k) => <span key={x.code} className={warn(x) ? "text-[#7a5300]" : "text-[#a32020]"}>{k ? " · " : ""}{x.label}</span>)}</div>}
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       {usd(o.amount, { exact: true })}
                       {amtChanged && <div className="whitespace-nowrap text-xs text-ink-2">was {usd(o.prev!.amount, { exact: true })}</div>}
                     </td>
-                    <td className="whitespace-nowrap h-9 px-2 py-1 sm:px-3">{o.ownerName}</td>
+                    <td className="hidden h-9 whitespace-nowrap px-2 py-1 sm:table-cell sm:px-3">{o.ownerName}</td>
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <span className="whitespace-nowrap">{o.isWon ? "Won" : o.isClosed ? "Lost" : STAGE_SHORT[o.stage] ?? o.stage}</span>
                       <div className="whitespace-nowrap text-xs text-ink-2">
@@ -243,7 +247,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       <span className="whitespace-nowrap">{shortDate(o.closeDate)}</span>
-                      {dateChanged && <div className="whitespace-nowrap text-xs text-[#a32020]">was {shortDate(o.prev!.closeDate).split(",")[0]}</div>}
+                      {dateChanged && <div className={`whitespace-nowrap text-xs ${o.closeDate > o.prev!.closeDate ? "text-[#a32020]" : "text-ink-2"}`}>{o.closeDate > o.prev!.closeDate ? "pushed from" : "pulled in from"} {shortDate(o.prev!.closeDate).split(",")[0]}</div>}
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <div className="flex flex-wrap gap-1">

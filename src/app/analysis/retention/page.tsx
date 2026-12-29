@@ -48,14 +48,14 @@ export default async function RetentionPage() {
         >
           <SimpleTable
             leftCols={[4]}
-            head={["Account", "ARR", "Renews", { label: "Health (of 100)", metric: "healthScore" }, "AM"]}
+            head={["Account", "Renews", "ARR", { label: "Health (of 100)", metric: "healthScore" }, "AM"]}
             rows={renewals.slice(0, 8)
               .map((r) => {
                 const ids = ds.opportunities.filter((o) => o.accountId === r.accountId).map((o) => o.oppId);
                 return [
                   <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span></span>,
+                  shortDate(r.renewalDate!).split(",")[0],
                   usd(r.arrNow),
-                  shortDate(r.renewalDate!),
                   r.healthScore,
                   amOf(r.accountId),
                 ];
@@ -106,6 +106,7 @@ export default async function RetentionPage() {
             <div>
               <h3 className="text-sm font-medium">Account managers, FY2026 to date</h3>
               <SimpleTable
+                narrow
                 head={["AM", "Attainment", "Won", "Quota to date"]}
                 rows={exp.ams.map((a) => [
                   <span key="n">{a.repName} <span className="text-xs text-ink-2">{a.segment}</span></span>,

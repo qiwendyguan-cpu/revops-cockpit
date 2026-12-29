@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { segment } from "@/lib/controls";
 import { pct, usd } from "@/lib/format";
 
 export interface FunnelGroup {
@@ -49,7 +50,7 @@ export function FunnelArrows({ groups }: { groups: FunnelGroup[] }) {
             role="tab"
             aria-selected={x.key === sel}
             onClick={() => setSel(x.key)}
-            className={`hit rounded-md border px-2.5 ${x.key === sel ? "border-ink bg-ink text-white" : "border-black/15 hover:border-black/40"}`}
+            className={segment(x.key === sel)}
           >
             {x.key}
           </button>

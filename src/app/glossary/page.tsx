@@ -9,8 +9,9 @@ export const metadata: Metadata = { title: "Glossary" };
 export default async function GlossaryPage() {
   const ds = await getDataset();
   const metrics = Object.values(METRICS).map((m) => ({ term: m.label, definition: m.definition }));
-  const known = new Set(metrics.map((m) => m.term.toLowerCase()));
-  const terms = [...metrics, ...ds.glossary.filter((g) => !known.has(g.term.toLowerCase()))].sort((a, b) => a.term.localeCompare(b.term));
+  // The dataset's own glossary repeats some metrics under another name; the metric's entry wins.
+  const known = new Set([...metrics.map((m) => m.term.toLowerCase()), "forecast categories", "pipeline", "icp tier", "required fields by stage"]);
+  const terms = [...metrics.filter((m) => !["ICP tier", "Usable", "Win-rate forecast"].includes(m.term)), ...ds.glossary.filter((g) => !known.has(g.term.toLowerCase()))].sort((a, b) => a.term.localeCompare(b.term));
   return (
     <>
       <PageHeader title="Glossary" lead="One definition per term. The tooltips across the app use the same list." />

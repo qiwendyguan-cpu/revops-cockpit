@@ -118,6 +118,7 @@ export function handoffByAe(ds: Dataset) {
         repId: id,
         repName: ds.reps.find((r) => r.repId === id)?.repName ?? id,
         deals: rows.length,
+        missing: rows.filter((o) => !o.handoffComplete).map((o) => o.oppId),
         complete: rows.filter((o) => o.handoffComplete).length,
         rate: rows.length ? rows.filter((o) => o.handoffComplete).length / rows.length : null,
       };

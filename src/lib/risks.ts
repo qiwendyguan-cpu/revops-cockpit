@@ -69,7 +69,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     );
     risks.push({
       id: `coverage-${s.segment}`,
-      action: `Close plan on the ${late.length} late-stage ${s.segment} deals (${usd(sum(late.map((o) => o.amount)))}), an executive sponsor on each`,
+      action: `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
@@ -122,7 +122,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     const missing = (r.ramp!.target - r.ramp!.sqos) * acv;
     risks.push({
       id: `ramp-${r.repId}`,
-      action: `Tie the rest of ${r.repName.split(" ")[0]}'s draw to qualified opportunities`,
+      action: `Agree a 30-day plan for ${r.repName.split(" ")[0]}'s missing SQOs`,
       title: `${r.repName} is behind ramp`,
       scope: `${r.repName} (${r.segment} AE, day ${r.daysSinceHire})`,
       horizon: "structural",
@@ -147,7 +147,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     risks.push({
       id: "slipped",
       action: "Get a reason and a dated next step on each slipped deal",
-      title: `${slipped.length} deals slipped out of Q4 this week`,
+      title: "Deals slipped out of Q4 this week",
       scope: "All segments",
       horizon: "quarter",
       impact: slippedEv,
