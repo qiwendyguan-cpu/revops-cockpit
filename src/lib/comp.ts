@@ -49,7 +49,7 @@ export function payoutAt(c: CompInputs, attainment: number): { commission: numbe
   ];
   if (over > 0) math.push({ label: "Accelerator above quota", formula: `${fmt(over)} × ${(accelRate * 100).toFixed(2)}% (${c.acceleratorMultiple}x base)`, value: over * accelRate });
   const commission = upTo * baseRate + over * accelRate;
-  math.push({ label: "Total commission", formula: "sum of the lines above", value: commission });
+  math.push({ label: "Total commission", formula: "", value: commission });
   return { commission, math };
 }
 
@@ -130,8 +130,8 @@ export function drawSchedule(c: CompInputs, certified: boolean, sqos: number, sq
       { label: "Month 1 (certification)", formula: certified ? "certified by sales management" : "not certified: $0", value: certified ? monthlyVar : 0 },
       { label: "Months 2–3 pool", formula: "1.5 × monthly variable", value: pool },
       { label: "Paid per qualified opp", formula: `pool ÷ ${sqoTarget} target SQOs`, value: perSqo },
-      { label: "SQOs paid", formula: `min(${sqos}, ${sqoTarget})`, value: paidSqos },
-      { label: "Conditional draw", formula: "month 1 + per-SQO × SQOs", value: conditional },
+      { label: "SQOs paid", formula: `${paidSqos} of ${sqoTarget} target SQOs`, value: paidSqos },
+      { label: "Conditional draw", formula: `month 1 plus ${fmt(perSqo)} per SQO`, value: conditional },
     ] as MathLine[],
   };
 }
@@ -187,8 +187,8 @@ export interface Guardrail {
 export function guardrails(c: CompInputs, costOfSales: number): Guardrail[] {
   const { baseRate, accelRate } = planBasics(c);
   return [
-    { label: "Quota ÷ OTE between 4x and 6x", ok: c.quotaMultiple >= 4 && c.quotaMultiple <= 6, detail: `${c.quotaMultiple.toFixed(1)}x` },
-    { label: "Accelerator ≤ 3x base rate", ok: c.acceleratorMultiple <= 3, detail: `${(accelRate * 100).toFixed(1)}% vs ${(baseRate * 100).toFixed(1)}% base` },
+    { label: "Quota-to-OTE ratio between 4x and 6x", ok: c.quotaMultiple >= 4 && c.quotaMultiple <= 6, detail: `${+c.quotaMultiple.toFixed(2)}x` },
+    { label: "Accelerator ≤ 3x base rate", ok: c.acceleratorMultiple <= 3, detail: `${+(accelRate / baseRate).toFixed(2)}x` },
     { label: "Variable cost of sales ≤ 15% of new ARR", ok: costOfSales <= 0.15, detail: `${(costOfSales * 100).toFixed(1)}%` },
     { label: "Pay mix between 40/60 and 60/40", ok: c.baseShare >= 0.4 && c.baseShare <= 0.6, detail: `${Math.round(c.baseShare * 100)}/${Math.round((1 - c.baseShare) * 100)}` },
   ];

@@ -7,7 +7,7 @@ import { atRiskDeals, dataQualitySummary, dealQuality } from "./dataQuality";
 import { consistencyFlags } from "./dqReview";
 import { pct, shortDate, usd } from "./format";
 import { creationPace, slippedDeals, winRateForecast } from "./history";
-import { dealsHref } from "./links";
+import { dealsHref, oneOnOne } from "./links";
 import { MANAGERS, managerOf } from "./team";
 import {
   conversion,
@@ -19,6 +19,7 @@ import {
   repScorecard,
   segmentCoverage,
   SNAPSHOT,
+  stageShort,
   weekOfQuarter, outboundPace } from "./metrics";
 
 export interface Risk {
@@ -33,6 +34,8 @@ export interface Risk {
   finding: string;
   /** One short "metric vs target" line for the WBR card. */
   evidence: string;
+  /** The same reason in words, for the first screen of the review. */
+  why: string;
   rule: string;
   recommendation: string;
   /** One imperative line for the WBR card; the full recommendation stays alongside it. */
@@ -41,7 +44,25 @@ export interface Risk {
   timing: string;
   evidenceHref: string;
   evidenceLabel: string;
+  /** What the card's link opens. */
+  cta: string;
 }
+
+/** The next weekly forecast call after the as-of date. */
+const nextThursday = () => {
+  const d = new Date(`${SNAPSHOT}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + (((4 - d.getUTCDay() + 7) % 7) || 7));
+  return d.toISOString().slice(0, 10);
+};
+
+/** "Thursday, Nov 19", or a day before it. */
+/** The date of the next forecast call. */
+export const CALL_DATE = nextThursday();
+const callDay = (before = 0) => {
+  const d = new Date(`${nextThursday()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - before);
+  return `${d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}, ${shortDate(d.toISOString().slice(0, 10)).split(",")[0]}`;
+};
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const RULES = {
@@ -67,22 +88,31 @@ export function computeRisks(ds: Dataset): Risk[] {
     const late = ds.opportunities.filter(
       (o) => o.type === "New Logo" && o.segment === s.segment && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER && (o.stage.startsWith("3") || o.stage.startsWith("4")),
     );
+    const lead = [...late].sort((a, b) => b.amount - a.amount).slice(0, 3).map((o) => o.accountName);
+    // Commit deals due to sign before the forecast call come first: they are the soonest test of the number.
+    // An account with a second deal that slipped is named with its deal ID, so the two risks don't seem to disagree.
+    const twice = new Set(slippedDeals(ds).filter((x) => x.leftQuarter).map((x) => x.opp.accountName));
+    const soon = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate <= CALL_DATE).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 2).map((o) => (twice.has(o.accountName) ? `${o.accountName} (${o.oppId})` : o.accountName));
+    // The other Commit deals close later, so they need a plan rather than a signature.
+    const plan = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate > CALL_DATE).sort((a, b) => b.amount - a.amount).slice(0, 2).map((o) => o.accountName);
     risks.push({
       id: `coverage-${s.segment}`,
-      action: `Close plan on the ${late.length} late-stage ${s.segment} deals, an executive sponsor on each`,
+      action: lead.length > 2 ? soon.length ? `Get ${soon.join(" and ")} signed by Wednesday${plan.length ? `; bring a close plan for ${plan.join(" and ")} Thursday` : ""}` : `Bring close plans for ${lead.join(", ").replace(/, ([^,]*)$/, " and $1")} Thursday` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
       impact: shortBy,
       impactLabel: `${usd(shortBy)} short (${s.segment}'s part of the Q4 gap, win-rate method)`,
       finding: `${s.segment} coverage is ${s.coverage.toFixed(1)}x on a ${usd(s.gap)} gap, ${usd(pace.shortfall)} of pipeline short of 3x (target 3x; historical win rate implies ${s.requiredCoverage?.toFixed(1)}x). ${s.segment} outbound fell from ${before.toFixed(1)} to ${after.toFixed(1)} new opps a month after mid-July.`,
+      why: `Coverage is ${s.coverage < 0.5 * (s.requiredCoverage ?? 3) ? "under half of" : "below"} what it needs`,
       evidence: `Coverage ${s.coverage.toFixed(1)}x vs ${s.requiredCoverage?.toFixed(1) ?? "3.0"}x needed`,
       rule: `Fires when a segment's coverage < ${RULES.coverage.threshold}x from week ${RULES.coverage.fromWeek} (now week ${week}).`,
       recommendation: `This quarter: run a close plan on the ${late.length} late-stage ${s.segment} deals, with an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so rebuilding ${s.segment} outbound belongs in the Q1 plan.`,
       owner: managerOf(s.segment),
-      timing: "This week",
+      timing: callDay(),
       evidenceHref: dealsHref({ ids: late.map((o) => o.oppId), title: `The ${late.length} late-stage ${s.segment} deals closing this quarter` }),
-      evidenceLabel: `${s.dealsOpen} open ${s.segment} deals`,
+      evidenceLabel: `late-stage ${s.segment} deals`,
+      cta: "See the deals",
     });
   }
 
@@ -91,8 +121,7 @@ export function computeRisks(ds: Dataset): Risk[] {
   for (const r of reps.filter((x) => x.flags.includes("Loose qualification"))) {
     const team = conversion(newLogo.filter((o) => o.ownerId !== r.repId));
     const haircut = 1 - (r.conv.winRate ?? 0) / (team.winRate ?? 1);
-    const q4Open = newLogo.filter((o) => o.ownerId === r.repId && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER);
-    const overstated = sum(q4Open.map((o) => o.amount * (STAGE_PROB[o.stage] ?? 0))) * haircut;
+    const overstated = r.winRateForecast > r.won ? (r.winRateForecast - r.won) * haircut : 0;
     const sdr = newLogo.filter((o) => o.ownerId === r.repId);
     const topSdr = Object.entries(
       sdr.reduce<Record<string, number>>((a, o) => ((a[o.sdrId ?? "none"] = (a[o.sdrId ?? "none"] ?? 0) + 1), a), {}),
@@ -100,19 +129,21 @@ export function computeRisks(ds: Dataset): Risk[] {
     risks.push({
       id: `loose-${r.repId}`,
       action: `Re-qualify ${r.repName.split(" ")[0]}'s open pipeline in this week's 1:1`,
-      title: `${r.repName}'s pipeline is likely overstated`,
+      title: `${r.repName}'s forecast is likely overstated`,
       scope: `${r.repName} (${r.segment} AE)`,
       horizon: "quarter",
       impact: overstated,
       impactLabel: `${usd(overstated)} overstated (Q4 forecast)`,
-      finding: `Qualifies ${pct(r.conv.sqlToSqo)} of SQLs vs ${pct(team.sqlToSqo)} for the team, but wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)}. ${Math.round((topSdr[1] / sdr.length) * 100)}% of the deals come from one SDR (${topSdr[0]}).`,
-      evidence: `Wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)} for the team`,
+      finding: `Qualifies ${pct(r.conv.sqlToSqo)} of SQLs vs ${pct(team.sqlToSqo)} for the other AEs, but wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)}. ${Math.round((topSdr[1] / sdr.length) * 100)}% of the deals come from one SDR (${topSdr[0]}).`,
+      why: "Qualifies more SQLs than the other AEs but wins far fewer of them",
+      evidence: `Wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)} for the other AEs`,
       rule: `Fires when a rep's SQL→SQO rate is ≥ ${RULES.looseQual.qualPts * 100} pts above the team AND their win rate is ≥ ${RULES.looseQual.winPts * 100} pts below.`,
       recommendation: `Re-review ${r.repName.split(" ")[0]}'s ${r.dealsOpen} open SQOs against MEDDPICC exit criteria in this week's 1:1; route ${topSdr[0]}'s meetings round-robin instead of to one AE.`,
       owner: managerOf(r.segment),
-      timing: "This week",
-      evidenceHref: dealsHref({ owner: r.repId, type: "New Logo", status: "open", quarter: "current", title: `${r.repName}: open Q4 new-logo SQOs` }),
+      timing: callDay(1),
+      evidenceHref: oneOnOne(r.repId, r.repName),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
+      cta: `Open ${r.repName.split(" ")[0]}'s 1:1`,
     });
   }
 
@@ -123,44 +154,50 @@ export function computeRisks(ds: Dataset): Risk[] {
     const missing = (r.ramp!.target - r.ramp!.sqos) * acv;
     risks.push({
       id: `ramp-${r.repId}`,
-      action: `Tie the rest of ${r.repName.split(" ")[0]}'s draw to qualified opportunities`,
+      action: `Agree a 30-day plan for ${r.repName.split(" ")[0]}'s missing SQOs`,
       title: `${r.repName} is behind ramp`,
       scope: `${r.repName} (${r.segment} AE, day ${r.daysSinceHire})`,
       horizon: "structural",
       impact: missing,
       impactLabel: `${usd(missing)} of pipeline not yet built`,
       finding: `${r.ramp!.sqos} SQO${r.ramp!.sqos === 1 ? "" : "s"} vs a ramp target of ${r.ramp!.target} by day ${r.daysSinceHire}. Q4 quota is already set at ${Math.round((ds.quotas.find((q) => q.repId === r.repId && q.quarter === CURRENT_QUARTER)?.rampPct ?? 0.5) * 100)}% ramp (${usd(r.quota)}).`,
+      why: "Too few qualified deals for the time in seat",
       evidence: `${r.ramp!.sqos} of ${r.ramp!.target} ramp SQOs`,
       rule: `Fires when a rep in their first 180 days holds < ${RULES.ramp.share * 100}% of their ramp SQO target.`,
       recommendation: `Tie the rest of the draw to qualified opportunities (conditional draw); route the next 4 ${r.segment} inbound leads to ${r.repName.split(" ")[0]} and pair with a tenured AE on discovery calls.`,
       owner: managerOf(r.segment),
-      timing: "Next 30 days",
+      timing: callDay(-1),
       evidenceHref: dealsHref({ owner: r.repId, type: "New Logo", sqo: "1", title: `${r.repName}: SQOs so far (ramp target ${r.ramp!.target})` }),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
+      cta: `See ${r.repName.split(" ")[0]}'s SQOs`,
     });
   }
 
   // 4. Slipped deals
   const slipped = slippedDeals(ds).filter((s) => s.leftQuarter);
+  // An account can have another deal in play this quarter, so the deal ID says which one slipped.
+  const biggest = [...slipped].sort((a, b) => b.opp.amount - a.opp.amount).map((s) => `${s.opp.accountName} (${s.opp.oppId})`);
   const slippedPrev = sum(slipped.map((s) => s.opp.prev!.amount)); // last week's amounts, same basis as the waterfall
   const slippedEv = sum(slipped.map((s) => s.opp.prev!.amount * (STAGE_PROB[s.opp.prev!.stage] ?? 0)));
   if (slippedPrev >= RULES.slip.minTotal) {
     risks.push({
       id: "slipped",
-      action: "Get a reason and a dated next step on each slipped deal",
-      title: `${slipped.length} deals slipped out of Q4 this week`,
+      action: `Get a reason and a dated next step on each slipped deal${biggest.length > 1 ? `, starting with the two largest: ${biggest[0]} and ${biggest[1]}` : ""}`,
+      title: "Deals slipped out of Q4 this week",
       scope: "All segments",
       horizon: "quarter",
       impact: slippedEv,
       impactLabel: `${usd(slippedPrev)} slipped (${usd(slippedEv)} of expected value)`,
       finding: `${slipped.length} open deals moved their close date out of Q4 in the last 7 days; ${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} have now been pushed 2+ times.`,
+      why: slipped.some((s) => s.opp.closeDatePushes >= 2) ? "Some have been pushed more than once" : "Close dates moved in the last seven days",
       evidence: `${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} of ${slipped.length} pushed 2+ times`,
       rule: `Fires when deals worth ≥ ${usd(RULES.slip.minTotal)} move out of the quarter in one week.`,
       recommendation: "In Thursday's forecast call, each owner gives the reason and a dated next step; managers join the next customer call on any deal pushed 2+ times.",
-      owner: `${MANAGERS.SMB}, ${MANAGERS.MM}, ${MANAGERS.ENT} (each deal's manager)`,
-      timing: "This Thursday",
+      owner: [...new Set(slipped.map((s) => s.opp.segment))].map(managerOf).join(", "),
+      timing: callDay(),
       evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: "Deals that slipped out of Q4 this week" }),
       evidenceLabel: `${slipped.length} slipped deals`,
+      cta: "See the deals",
     });
   }
 
@@ -185,13 +222,15 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: lift,
       impactLabel: `≈${usd(lift)}/yr upside`,
       finding: `Partner-sourced deals win ${pct(partner.conv.winRate)} vs ${pct(other.winRate)} for other sources and close in ${Math.round(partner.avgWonCycleDays ?? 0)} days, yet they are ${pct(partner.shareOfNewLogoOpps)} of new-logo opportunities.`,
+      why: "Wins more often than any other source",
       evidence: `Wins ${pct(partner.conv.winRate)} vs ${pct(other.winRate)} for other sources`,
       rule: `Fires when partner win rate ≥ ${RULES.partner.winLift}x other sources and partner share < ${RULES.partner.maxShare * 100}%.`,
       recommendation: `Set a partner-sourced target of ${RULES.partner.targetShare * 100}% of new-logo opps in the FY27 plan; start co-selling with the warehouse and cloud-marketplace partners on open ENT deals.`,
       owner: `${MANAGERS.Partnerships} (Partnerships) + RevOps`,
       timing: "FY27 planning (December)",
-      evidenceHref: dealsHref({ source: "Partner", type: "New Logo", title: "Partner-sourced new-logo deals" }),
+      evidenceHref: "/analysis/funnel?show=Partner",
       evidenceLabel: "Partner deals",
+      cta: "See how partner leads convert",
     });
   }
 
@@ -202,20 +241,22 @@ export function computeRisks(ds: Dataset): Risk[] {
     const atRisk = sum(junkReps.map((r) => r.openAtRisk));
     risks.push({
       id: "junk",
-      action: "Coach the placeholder-heavy reps; block placeholders at save",
+      action: `Get ${junkReps.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")} to fill in the missing deal fields; block placeholders at save`,
       title: "Late-stage forecast rests on placeholder data",
       scope: junkReps.map((r) => r.ownerName).join(", "),
       horizon: "structural",
       impact: atRisk,
       impactLabel: `${usd(atRisk)} of stage 3–4 pipeline unverified`,
       finding: `${junkReps.map((r) => `${r.ownerName.split(" ")[0]} ${pct(r.junkShare)}`).join(", ")}: share of MEDDPICC fields filled with placeholders (everyone else ≤ ${pct(Math.max(...dq.byRep.filter((r) => r.junkShare <= RULES.junk.maxShare).map((r) => r.junkShare)))}).`,
+      why: "Required fields say TBD or similar",
       evidence: `${junkReps.length} reps above ${RULES.junk.maxShare * 100}% placeholders`,
       rule: `Fires when a rep's junk share of entered MEDDPICC fields > ${RULES.junk.maxShare * 100}%.`,
       recommendation: "Block stage moves when a required field is a placeholder; pre-fill Metrics, Pain and Champion from call notes so reps only confirm; review these reps' stage 3–4 deals first.",
       owner: "RevOps, with each rep's manager",
       timing: "Before next forecast call",
-      evidenceHref: dealsHref({ ids: atRiskDeals(ds, junkReps.map((r) => r.ownerId)).map((o) => o.oppId), title: "Open stage 3–4 deals of the placeholder-heavy reps" }),
-      evidenceLabel: "Data quality by rep",
+      evidenceHref: dealsHref({ ids: atRiskDeals(ds, junkReps.map((r) => r.ownerId)).map((o) => o.oppId), title: "Late-stage deals with missing answers" }),
+      evidenceLabel: "late-stage deals with placeholder fields",
+      cta: "See the deals",
     });
   }
 
@@ -249,21 +290,21 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const flags: DealFlag[] = [];
   if (o.stageEnteredDate && p75[o.stage] !== undefined) {
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
-    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)}; 75% of deals move within ${p75[o.stage]} days.` });
+    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${stageShort(o.stage)}; usually ${p75[o.stage]} or less.` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
-  if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: "Slipped this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
+  if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: quarterOf(o.prev.closeDate) !== quarterOf(o.closeDate) ? "Slipped a quarter" : "Pushed this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
   if (o.isSqo && o.amountSource.startsWith("Default") && !o.stage.startsWith("1")) {
     flags.push({ code: "default-amount", label: "Default amount", reason: "Still carries the segment default value after discovery." });
   }
   const q = dealQuality(o);
   if (q.junk + q.missing > 0) {
-    flags.push({ code: "meddpicc", label: `MEDDPICC ${q.ok}/${q.required.length}`, reason: `${q.junk} placeholder and ${q.missing} blank required field(s) for this stage.` });
+    flags.push({ code: "meddpicc", label: `MEDDPICC ${q.ok}/${q.required.length}`, reason: `${[q.junk ? `${q.junk} placeholder${q.junk === 1 ? "" : "s"}` : "", q.missing ? `${q.missing} blank` : ""].filter(Boolean).join(", ")}.` });
   }
   // Same consistency checks as the data-quality second opinion: filled fields that contradict the deal.
   const misfit = consistencyFlags([o]);
   if (misfit.length) {
-    flags.push({ code: "fit", label: `${misfit[0].field} doesn't fit`, reason: misfit.length === 1 ? misfit[0].reason : misfit.map((f) => `${f.field}: ${f.reason}`).join(" ") });
+    flags.push({ code: "fit", label: `Check ${misfit[0].field.toLowerCase()}`, reason: `${misfit.length === 1 ? misfit[0].reason : misfit.map((f) => `${f.field}: ${f.reason}`).join(" ")} (Not yet reviewed.)` });
   }
   return flags;
 }

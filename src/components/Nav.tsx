@@ -1,9 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
+import { useCrumb } from "./Crumb";
 import {
+  Activity,
+  Rocket,
+  Filter,
+  Repeat,
   BookOpen,
   Calculator,
   ChevronDown,
@@ -24,7 +29,7 @@ type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
 type Item = { href: string; label: string; short: string; icon: Icon; step?: number };
 type Group = { folder: string; items: Item[] };
 
-const WBR: Item = { href: "/", label: "Weekly business review", short: "WBR", icon: Gauge, step: 1 };
+const WBR: Item = { href: "/", label: "Weekly business review", short: "Weekly review", icon: Gauge, step: 1 };
 const GROUPS: Group[] = [
   {
     folder: "Forecasting",
@@ -42,6 +47,15 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    folder: "Analysis",
+    items: [
+      { href: "/analysis/funnel", label: "Funnel & velocity", short: "Funnel", icon: Filter },
+      { href: "/analysis/reps", label: "Rep performance", short: "Reps", icon: Activity },
+      { href: "/analysis/retention", label: "Revenue & retention", short: "Retention", icon: Repeat },
+      { href: "/analysis/onboarding", label: "Onboarding & activation", short: "Onboarding", icon: Rocket },
+    ],
+  },
+  {
     folder: "Data",
     items: [{ href: "/data-quality", label: "Data quality & AI", short: "Data quality", icon: ShieldCheck }],
   },
@@ -49,6 +63,8 @@ const GROUPS: Group[] = [
 const GLOSSARY: Item = { href: "/glossary", label: "Glossary", short: "Glossary", icon: BookOpen };
 
 export const NAV: Item[] = [WBR, ...GROUPS.flatMap((g) => g.items), GLOSSARY];
+/** An AE's 1:1 view sits under this page. */
+const REPS = "/analysis/reps";
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 /** Where the current page sits: folder and page, for the breadcrumb. */
@@ -74,20 +90,21 @@ function Logo() {
         <span className="absolute left-0 top-1 h-3 w-3 rotate-45 rounded-[2px] bg-ink" />
         <span className="absolute left-2 top-1 h-3 w-3 rotate-45 rounded-[2px] border-2 border-ink bg-white" />
       </span>
-      <span className="text-[17px] font-semibold tracking-tight">RevOps Cockpit</span>
+      <span className="text-[16px] font-semibold tracking-tight">RevOps Cockpit</span>
     </Link>
   );
 }
 
 function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path: string; indent?: boolean; onNavigate?: () => void }) {
-  const on = isActive(path, item.href);
+  const crumb = useCrumb();
+  const on = crumb ? item.href === REPS : isActive(path, item.href);
   const I = item.icon;
   return (
     <Link
       href={item.href}
       onClick={onNavigate}
       aria-current={on ? "page" : undefined}
-      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 text-[14.5px] ${indent ? "pl-7" : "pl-2"} ${
+      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 text-[14px] ${indent ? "pl-7" : "pl-2"} ${
         on ? "bg-[#e8eaee] font-medium text-ink" : "text-[#3d4451] hover:bg-black/[.04]"
       }`}
     >
@@ -127,7 +144,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       </SectionLabel>
       {shared && (
         <div className="mt-1 space-y-0.5">
-          <div className="flex items-center gap-2.5 px-2 py-1.5 text-[15px] font-medium text-ink">
+          <div className="flex items-center gap-2.5 px-2 py-1.5 text-[16px] font-medium text-ink">
             <WorkspaceTile />
             Fieldline RevOps
           </div>
@@ -140,7 +157,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
                   type="button"
                   onClick={() => setClosed((c) => ({ ...c, [g.folder]: open }))}
                   aria-expanded={open}
-                  className="flex w-full items-center gap-1.5 rounded-md py-1.5 pl-0.5 pr-2 text-[14.5px] text-[#3d4451] hover:bg-black/[.04]"
+                  className="flex w-full items-center gap-1.5 rounded-md py-1.5 pl-0.5 pr-2 text-[14px] text-[#3d4451] hover:bg-black/[.04]"
                 >
                   {open ? <ChevronDown className="h-3.5 w-3.5 text-[#636a76]" /> : <ChevronRight className="h-3.5 w-3.5 text-[#636a76]" />}
                   <Folder className="h-[17px] w-[17px] text-[#6b7280]" strokeWidth={1.75} />
@@ -182,16 +199,40 @@ export function MobileNav() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- close the drawer after navigation
     setOpen(false);
   }, [path]);
+  const opener = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLElement>(null);
+  // Keep keyboard focus in the drawer while it is open; Escape closes it and returns to the menu button.
+  useEffect(() => {
+    if (!open) return;
+    const back = opener.current;
+    const items = () => [...(drawer.current?.querySelectorAll<HTMLElement>("a[href], button") ?? [])];
+    items()[0]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setOpen(false);
+      if (e.key !== "Tab") return;
+      const xs = items();
+      const edge = e.shiftKey ? xs[0] : xs[xs.length - 1];
+      if (document.activeElement === edge || !drawer.current?.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? xs[xs.length - 1] : xs[0])?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      back?.focus();
+    };
+  }, [open]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-black/5 lg:hidden">
+      <button ref={opener} type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-black/5 lg:hidden">
         <Menu className="h-5 w-5" />
       </button>
       {open &&
         createPortal(
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <button type="button" aria-label="Close navigation" className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
-          <nav aria-label="Modules" className="absolute inset-y-0 left-0 w-[280px] overflow-y-auto bg-[#f6f7f9] shadow-xl">
+          <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
+          <nav ref={drawer} aria-label="Modules" className="absolute inset-y-0 left-0 w-[280px] overflow-y-auto bg-[#f6f7f9] shadow-xl">
             <button type="button" onClick={() => setOpen(false)} aria-label="Close navigation" className="absolute right-2 top-2.5 inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-2 hover:bg-black/5">
               <X className="h-5 w-5" />
             </button>
@@ -207,13 +248,24 @@ export function MobileNav() {
 /** Top bar breadcrumb: workspace tile · folder › page. */
 export function Breadcrumb() {
   const path = usePathname();
-  const { folder, item } = locate(path);
+  const crumb = useCrumb();
+  const { folder, item } = locate(crumb ? REPS : path);
+  const first = GROUPS.find((g) => g.folder === folder)?.items[0].href;
+  const deal = crumb ?? /^\/deals\/([^/]+)$/.exec(path)?.[1];
   return (
-    <div className="flex min-w-0 items-center gap-2 text-[15px]">
+    <div className="flex min-w-0 items-center gap-2 text-[16px]">
       <WorkspaceTile size={26} />
-      <span className="hidden truncate text-[#636a76] sm:inline">{folder}</span>
+      {first ? <Link href={first} className="hidden truncate text-[#636a76] hover:text-ink hover:underline sm:inline">{folder}</Link> : <span className="hidden truncate text-[#636a76] sm:inline">{folder}</span>}
       <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
-      <span className="truncate font-medium text-ink">{item.label}</span>
+      {deal ? (
+        <>
+          <Link href={item.href} className="hidden truncate text-[#636a76] hover:text-ink hover:underline sm:inline">{item.label}</Link>
+          <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
+          <span className="whitespace-nowrap font-medium text-ink">{deal}</span>
+        </>
+      ) : (
+        <span className="truncate font-medium text-ink"><span className="sm:hidden">{item.short}</span><span className="hidden sm:inline">{item.label}</span></span>
+      )}
     </div>
   );
 }

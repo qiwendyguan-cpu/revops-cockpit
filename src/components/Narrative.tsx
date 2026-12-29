@@ -7,10 +7,22 @@ import type { Wbr } from "@/lib/wbr";
 import { Pill } from "./ui";
 
 /** Where a cited payload path is shown in the app, so every claim can be checked in one click. */
+/** Plain words for the data behind a sentence, for the link's accessible name. */
+function citeLabel(path: string, wbr: Wbr): string {
+  const risk = /^risks\[(\d+)\]/.exec(path);
+  if (risk) return wbr.risks[Number(risk[1])]?.evidenceLabel ?? "risks";
+  const seg = /^segments\[(\d+)\]/.exec(path);
+  if (seg && path.includes(".pace")) return "pipeline created each week";
+  if (seg) return `${wbr.segments[Number(seg[1])]?.segment ?? "segment"} open Q4 pipeline`;
+  const names: [string, string][] = [["won", "closed won this quarter"], ["openPipeline", "open Q4 pipeline"], ["commit", "commit"], ["waterfall", "pipeline change this week"], ["slipped", "deals that slipped out of Q4"], ["coverage", "pipeline coverage"], ["gap", "pipeline coverage"]];
+  return names.find(([k]) => path.startsWith(k))?.[1] ?? "forecast";
+}
+
 function citeHref(path: string, wbr: Wbr): string {
   const risk = /^risks\[(\d+)\]/.exec(path);
   if (risk) return wbr.risks[Number(risk[1])]?.evidenceHref ?? "/";
   const seg = /^segments\[(\d+)\]/.exec(path);
+  if (seg && path.includes(".pace")) return "/pipeline#coverage";
   if (seg) {
     const s = wbr.segments[Number(seg[1])];
     return s ? dealsHref({ segment: s.segment, status: "open", type: "New Logo", quarter: "current", title: `${s.segment} open Q4 pipeline` }) : "/pipeline#coverage";
@@ -81,28 +93,29 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
         <h2 id="ai-summary" className="text-base font-semibold">
           Summary for leadership
         </h2>
-        <span className="text-xs text-ink-2">
-          {result.source === "claude" ? `Written by Claude (${result.model})` : "Template summary, no AI"}
-        </span>
       </div>
 
-      <p className="mt-3 text-sm font-medium">{result.body.headline}</p>
+      {/* The template headline would repeat the verdict at the top of the page */}
+      {result.source === "claude" && <p className="mt-3 text-sm font-medium">{result.body.headline}</p>}
+      {/* The template's decision already sits under the headline at the top of the page */}
+      {result.source === "claude" && (
+        <p className="mt-2 text-sm">
+          <span className="font-medium">Decision needed: </span>
+          {result.body.ask}
+        </p>
+      )}
       <ul className="mt-2 space-y-1.5">
         {result.body.bullets.map((b, k) => (
           <li key={k} className="text-sm">
             {b.text}{" "}
             {b.cites[0] && (
-              <Link href={citeHref(b.cites[0], wbr)} className="hit text-xs text-link hover:underline" title={`Data: ${b.cites.join(", ")}`}>
+              <Link href={citeHref(b.cites[0], wbr)} className="hit text-xs text-link hover:underline" aria-label={`Source: ${citeLabel(b.cites[0], wbr)}`}>
                 source
               </Link>
             )}
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-sm">
-        <span className="font-medium">Decision needed: </span>
-        {result.body.ask}
-      </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {check.ok ? (
@@ -112,20 +125,21 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
             Not in the data: {check.checks.filter((c) => !c.found).map((c) => c.token).join(", ")}
           </Pill>
         )}
+        <span className="text-xs text-ink-2">{result.source === "claude" ? `Written by Claude (${result.model})` : "Written from a template, no AI"}</span>
         {review && <Pill tone={review === "accepted" ? "good" : "neutral"}>{review === "accepted" ? "Accepted by you" : "Rejected by you"}</Pill>}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={generate} disabled={loading} className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+        <button type="button" onClick={generate} disabled={loading} className="rounded-md bg-[#191919] text-white inline-flex h-7 items-center max-sm:h-9 px-3 text-xs font-medium disabled:opacity-50">
           {loading ? "Writing…" : result.source === "claude" ? "Regenerate with Claude" : "Write with Claude"}
         </button>
-        <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
-          Accept
+        <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 inline-flex h-7 items-center max-sm:h-9 px-3 text-xs font-medium">
+          Approve summary
         </button>
-        <button type="button" onClick={() => decide("rejected")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
-          Reject
+        <button type="button" onClick={() => decide("rejected")} className="rounded-md inline-flex h-7 items-center max-sm:h-9 px-2 text-xs font-medium">
+          Reject summary
         </button>
-        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md px-2 py-1.5 text-xs font-medium text-link">
+        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md inline-flex h-7 items-center max-sm:h-9 px-2 text-xs font-medium text-link">
           {showInputs ? "Hide inputs" : "View inputs"}
         </button>
       </div>

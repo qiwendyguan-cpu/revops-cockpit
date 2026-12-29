@@ -9,7 +9,7 @@ export const CURRENT_QUARTER = "Q4 FY2026";
 export const QUARTER_START = "2026-10-01";
 export const QUARTER_END = "2026-12-31";
 export const COVERAGE_TARGET = 3;
-export const SEGMENTS: Segment[] = ["SMB", "MM", "ENT"];
+export const SEGMENTS: Segment[] = ["ENT", "MM", "SMB"];
 export const NEW_LOGO_SOURCES: Exclude<Source, "Expansion">[] = ["Inbound", "Outbound", "Partner"];
 export const ALL_SOURCES: Source[] = ["Inbound", "Outbound", "Partner", "Expansion"];
 
@@ -189,10 +189,11 @@ export interface RepScore extends ForecastRollup {
 }
 
 /** Historical SQO win rate per segment (new logo, all closed SQOs). Drives the headline forecast. */
-export function segmentWinRates(ds: Dataset): Record<Segment, number> {
+/** SQO win rate by segment. `asOf` counts only deals closed by that date, so a backtest can't use later results. */
+export function segmentWinRates(ds: Dataset, asOf?: string): Record<Segment, number> {
   const out = {} as Record<Segment, number>;
   for (const s of SEGMENTS) {
-    const closed = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === s && o.isSqo && o.isClosed);
+    const closed = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === s && o.isSqo && o.isClosed && (!asOf || o.closeDate <= asOf));
     out[s] = closed.filter((o) => o.isWon).length / Math.max(1, closed.length);
   }
   return out;
@@ -345,3 +346,7 @@ export function outboundPace(ds: Dataset, segment: Segment) {
   const per = (from: string, to: string, months: number) => out.filter((o) => o.createdDate >= from && o.createdDate < to).length / months;
   return { before: per("2026-01-01", "2026-07-15", 6.5), after: per("2026-07-15", "2026-11-14", 4) };
 }
+
+/** One short name per stage, used on every page. */
+const STAGE_NAMES: Record<string, string> = { "0 - SQL": "SQL", "1 - Qualified": "Qualified", "2 - Demo": "Demo", "3 - Validation/POC": "POC", "4 - Proposal/Negotiation": "Proposal" };
+export const stageShort = (stage: string) => STAGE_NAMES[stage] ?? stage.replace(/^\d - /, "");

@@ -59,28 +59,86 @@ body {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
-
-/* Tooltip for metric definitions: shown on hover and keyboard focus. */
-.tip {
-  position: relative;
-}
-.tip > .tip-body {
-  display: none;
-}
-.tip:hover > .tip-body,
-.tip:focus-within > .tip-body {
-  display: block;
+/* Text cells keep normal figures, or their hyphens look too wide. */
+.tabular th,
+.tabular td:not(.text-right) {
+  font-variant-numeric: normal;
 }
 
-/* Keep tooltips on screen on narrow viewports. */
-@media (max-width: 640px) {
-  .tip > .tip-body {
-    position: fixed;
-    left: 1rem;
-    right: 1rem;
-    top: auto;
-    bottom: 1rem;
-    width: auto;
+/* Tables line up with their card's title. */
+section table:not([data-pad]) :is(th, td):first-child {
+  padding-left: 0;
+}
+section table:not([data-pad]) :is(th, td):last-child {
+  padding-right: 0;
+}
+
+/* Only the page's first action gets the blue bar; the later ones stay quieter. */
+main .space-y-4 > section:not(:first-child) .do-bar {
+  border-color: #d5d9e0;
+}
+
+/* The first card carries the page's finding, so its title outranks the cards below it. */
+main .lead-title,
+main .space-y-4 > section:first-child > div:first-child h2,
+main .space-y-4 > .grid:first-child > .grid:first-child > section > div:first-child h2 {
+  font-size: 17px;
+  line-height: 24px;
+}
+@media (min-width: 640px) {
+  main .lead-title,
+  main .space-y-4 > section:first-child > div:first-child h2,
+  main .space-y-4 > .grid:first-child > .grid:first-child > section > div:first-child h2 {
+    font-size: 20px;
+    line-height: 28px;
+  }
+}
+
+/* A heading that names a table keeps a little air above it. */
+section h3:has(+ .overflow-x-auto) {
+  margin-bottom: 8px;
+}
+.overflow-x-auto strong {
+  font-weight: 600;
+}
+
+/* The name that opens a row reads the same in every table. */
+td:first-child a {
+  font-weight: 500;
+}
+
+/* A table that is too wide fades out at the edge until its last column is in view. */
+[data-scrolls]:not([data-end]) {
+  mask-image: linear-gradient(to left, transparent, #000 12px);
+}
+/* On phones it scrolls to the card's edge instead of stopping short of it. */
+@media (max-width: 639px) {
+  /* Where a phone drops the last columns, the last one still showing lines up with the card. */
+  section table:not([data-pad]) :is(th, td):not(.hidden):not(:has(~ :not(.hidden))) {
+    padding-right: 0;
+  }
+  /* Tables that keep only their first two columns on a phone; the rest is said under the row name. */
+  /* With only a name and one figure showing, the bar has room to be longer. */
+  section table:not(.phone-2) td:nth-child(2):not(:has(~ :not(.hidden))) [data-bar],
+  .phone-2 td:nth-child(2) [data-bar] {
+    width: 44px;
+  }
+  .phone-2 :is(th, td):nth-child(n + 3) {
+    display: none;
+  }
+  section .phone-2 :is(th, td):nth-child(2) {
+    padding-right: 0;
+  }
+  section .overflow-x-auto {
+    margin-right: -20px;
+    padding-right: 20px;
+  }
+  /* Rows with a highlight run 8px past the text on both sides. */
+  section .phone-2[data-pad] :is(th, td):nth-child(2) {
+    padding-right: 8px;
+  }
+  section .overflow-x-auto:has(.phone-2[data-pad]) {
+    padding-right: 12px;
   }
 }
 
@@ -109,7 +167,6 @@ main .flex > * {
     border-radius: 4px;
   }
   button:not(:disabled),
-  [role="tab"],
   summary,
   select,
   input[type="checkbox"],
@@ -118,13 +175,40 @@ main .flex > * {
   }
   /* Links and buttons inside table cells get a 24px-tall hit area (WCAG 2.2 target size). */
   td > a,
+  td > span > a,
   td > button,
   td > div > a {
     display: inline-block;
     padding-block: 4px;
+    margin-block: -4px; /* keeps rows with and without links the same height */
+  }
+  select {
+    appearance: none;
+    height: 36px;
+    padding-right: 32px;
+    border-radius: 8px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
   }
   input[type="range"] {
+    appearance: none;
     height: 24px;
+    background: linear-gradient(#d5dae2, #d5dae2) center / 100% 4px no-repeat;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--link);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.2);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--link);
+    border-radius: 50%;
+    background: #fff;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -143,4 +227,42 @@ main .flex > * {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
+}
+
+/* On phones a wide table shows a thin, light scrollbar set apart from its last row. */
+@media (max-width: 639px) {
+  [data-scrolls] {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+    padding-bottom: 10px;
+  }
+}
+
+/* A number that opens its deals: ink with a dotted line. Blue is kept for names and text links. */
+@utility num-link {
+  display: inline-block;
+  padding-block: 2px;
+  min-width: 24px;
+  text-decoration: underline dotted rgba(0, 0, 0, 0.35);
+  text-underline-offset: 4px;
+  &:hover {
+    color: var(--color-link);
+    text-decoration-style: solid;
+  }
+}
+
+/* Checkbox in the app's own blue and corner radius. */
+@utility check {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 1px solid #8b9bb0;
+  border-radius: 4px;
+  background: #fff center / 12px no-repeat;
+  &:checked {
+    border-color: var(--color-link);
+    background-color: var(--color-link);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M2.5 6.5l2.5 2.5 4.5-5.5'/%3E%3C/svg%3E");
+  }
 }

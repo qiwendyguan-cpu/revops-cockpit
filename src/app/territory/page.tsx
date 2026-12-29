@@ -24,6 +24,7 @@ export default async function TerritoryPage() {
         recentLayoffs: a.recentLayoffs,
         ownerId: a.ownerId,
         type: a.type,
+        hasOpenDeal: ds.opportunities.some((o) => o.accountId === a.accountId && !o.isClosed),
         closedSqos: sqos.length,
         wonSqos: sqos.filter((o) => o.isWon).length,
       };
@@ -33,7 +34,7 @@ export default async function TerritoryPage() {
     <>
       <PageHeader
         title="Accounts & territory"
-        lead="An explainable ICP score (every point traced to a field), how evenly the prospect books are split across AEs, and which account moves would even them out. Change the weights to test a different ICP."
+        lead="Are the books fair, and which accounts should move?"
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading territories…</p>}>
         <TerritoryApp accounts={accounts} aes={aes} />

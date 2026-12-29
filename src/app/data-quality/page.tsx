@@ -1,31 +1,38 @@
+import { Fragment } from "react";
+import { stageShort } from "@/lib/metrics";
+import { ScrollArea } from "@/components/ScrollArea";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Narrative } from "@/components/Narrative";
-import { templateNarrative } from "@/lib/narrative";
-import { buildWbr } from "@/lib/wbr";
-import { PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
+import { CellBar, PageHeader, Section, SourceNote, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { DqReview } from "@/components/DqReview";
 import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk } from "@/lib/dataQuality";
 import { MEDDPICC_FIELDS } from "@/lib/dataset";
 import { pct, usd } from "@/lib/format";
-import { dealsHref } from "@/lib/links";
+import { dealsHref, oneOnOne } from "@/lib/links";
 
 export const metadata: Metadata = { title: "Data quality & AI" };
 
 export default async function DataQualityPage() {
   const ds = await getDataset();
   const hy = hygiene(ds);
-  const w = buildWbr(ds);
   const trend = dqTrend(ds);
   const firstQ = trend.slice(0, 3);
   const lastQ = trend.slice(-3);
   const avg = (xs: typeof trend) => xs.reduce((a, r) => a + r.score * r.deals, 0) / Math.max(1, xs.reduce((a, r) => a + r.deals, 0));
   const dq = dataQualitySummary(ds);
   const reps = [...dq.byRep].sort((a, b) => b.junkShare - a.junkShare);
-  const worst = reps.filter((r) => r.junkShare > 0.25);
+  const worst = reps.filter((r) => r.junkShare > 0.25).sort((a, b) => b.junkShare - a.junkShare);
+  const good = reps.filter((r) => r.junkShare <= 0.25);
+  const goodJunk = good.reduce((a, r) => a + r.junk, 0) / Math.max(1, good.reduce((a, r) => a + r.ok + r.junk, 0));
   const atRisk = worst.reduce((a, r) => a + r.openAtRisk, 0);
   const atRiskIds = atRiskDeals(ds, worst.map((r) => r.ownerId)).map((o) => o.oppId);
+  const total = (k: "ok" | "junk" | "required") => reps.reduce((a, r) => a + r[k], 0);
+  const allJunk = total("junk") / Math.max(1, total("ok") + total("junk"));
+  const allDone = total("ok") / Math.max(1, total("required"));
+  const issues = new Set(dq.dealsWithIssues);
+  const gaps = (owner: string) => ds.opportunities.filter((o) => o.ownerId === owner && issues.has(o.oppId)).length;
+  const thinnest = [...dq.byStage].sort((a, b) => (a.completeness ?? 1) - (b.completeness ?? 1))[0];
   // Most common placeholder values, so the rule can be audited.
   const counts = new Map<string, number>();
   for (const o of ds.opportunities) for (const f of MEDDPICC_FIELDS) {
@@ -34,74 +41,84 @@ export default async function DataQualityPage() {
   }
   const junkValues = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 
+
   return (
     <>
       <PageHeader
         title="Data quality & AI governance"
-        lead="Who enters placeholder MEDDPICC data, where the gaps are, and how much late-stage pipeline rests on it."
+        lead="Which deal fields can't be trusted, whose they are, and what rests on them."
       />
 
+      <div className="space-y-4">
       {/* 1. Who: placeholder-heavy reps */}
       <Section
-        title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} enter placeholders in ${worst.map((r) => pct(r.junkShare)).join(" / ")} of fields`}
-        subtitle={`Overall, ${pct(dq.dqScore)} of required fields are usable. Placeholder share = placeholder values ÷ fields filled in. Everyone else stays at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}, so this is habit, not the form.`}
-        takeaway={`${usd(atRisk)} of open stage 3–4 pipeline rests on these reps' fields. Fix it at the source: required fields at stage entry with a picklist where possible, coaching, and rejecting placeholders at save. Until then, inspect those ${atRiskIds.length} deals by hand in forecast calls.`}
+        title={`${worst.length} AEs fill over ${Math.floor(Math.min(...worst.map((r) => r.junkShare)) * 10) * 10}% of fields with placeholders; ${usd(atRisk)} of their late-stage pipeline has gaps`}
+        subtitle={`Placeholders: the share of filled-in fields that say TBD, N/A or similar. Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
+        takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save by December 1. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >
-        <div className="overflow-x-auto">
-          <table className="tabular w-full min-w-max text-sm">
+        <ScrollArea label="Data quality by owner">
+          <table className="phone-2 tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Owner</Th>
-                <Th right metric="dqDeals">Deals</Th>
+                <Th right metric="placeholderShare" className="max-sm:[&_button]:hidden">Placeholders (line = 25% limit)</Th>
+                <Th right metric="stageAtRisk">Late-stage $ with gaps</Th>
+                <Th right metric="dqDeals">Deals with gaps</Th>
                 <Th right metric="completeness">Completeness</Th>
-                <Th right metric="placeholderShare">Placeholder share</Th>
-                <Th right metric="blankRequired">Blank</Th>
-                <Th right metric="stageAtRisk">Open stage 3–4 at risk</Th>
               </tr>
             </thead>
             <tbody>
-              {reps.map((r) => (
-                <tr key={r.ownerId} className="border-b border-black/5">
-                  <td className="px-3 py-1.5 font-medium">
-                    <Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>
+              {worst.map((r, i) => (
+                <Fragment key={r.ownerId}>
+                <tr className="border-b border-black/5">
+                  <td className="h-9 px-2 py-1 sm:px-3 font-medium">
+                    <Link className="text-link hover:underline" href={ds.reps.find((x) => x.repId === r.ownerId)?.role === "AE" ? oneOnOne(r.ownerId, r.ownerName) : dealsHref({ owner: r.ownerId, title: `${r.ownerName}: all deals` })}>
                       {r.ownerName}
                     </Link>
                     {(() => {
                       const role = ds.reps.find((x) => x.repId === r.ownerId)?.role;
-                      return role && role !== "AE" ? <span className="ml-1 text-xs font-normal text-ink-2">{role === "AM" ? "account manager" : role}</span> : null;
+                      return role && role !== "AE" ? <span className="ml-1 hidden text-xs font-normal text-ink-2 sm:inline">{role}</span> : null;
                     })()}
+                    {r.openAtRisk > 0 && <span className="block text-xs font-normal text-ink-2 sm:hidden">{usd(r.openAtRisk)} late-stage</span>}
                   </td>
-                  <td className="px-3 py-1.5 text-right">{r.deals}</td>
-                  <td className="px-3 py-1.5 text-right">{pct(r.completeness)}</td>
-                  <td className="px-3 py-1.5 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
-                  <td className="px-3 py-1.5 text-right">{r.missing}</td>
-                  <td className="px-3 py-1.5 text-right">{usd(r.openAtRisk)}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="num-link" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="num-link" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{gaps(r.ownerId)}</Link></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
+                {i === worst.length - 1 && worst.length > 1 && (
+                  <tr className="border-b border-black/10 font-semibold">
+                    <td className="h-9 px-2 py-1 sm:px-3">These {worst.length}<span className="block text-xs font-normal text-ink-2 sm:hidden">{usd(atRisk)} late-stage</span></td>
+                    <td className="h-9 px-2 py-1" />
+                    <td className="h-9 px-2 py-1 text-right sm:px-3"><Link className="num-link" href={dealsHref({ ids: atRiskIds, title: "Late-stage deals with missing answers" })}>{usd(atRisk)}</Link></td>
+                    <td className="h-9 px-2 py-1 text-right sm:px-3">{worst.reduce((a, x) => a + gaps(x.ownerId), 0)}</td>
+                    <td className="h-9 px-2 py-1" />
+                  </tr>
+                )}
+                </Fragment>
               ))}
+              {good.length > 0 && (
+                <tr className="border-b border-black/5">
+                  <td className="h-9 px-2 py-1 sm:px-3"><Link className="text-link hover:underline" href={dealsHref({ ids: good.flatMap((r) => ds.opportunities.filter((o) => o.ownerId === r.ownerId && issues.has(o.oppId)).map((o) => o.oppId)), title: `Deals with MEDDPICC gaps, other ${good.length} owners` })}>Other {good.length} owners</Link><span className="block text-xs text-ink-2 sm:hidden">{usd(good.reduce((a, r) => a + r.openAtRisk, 0))} late-stage</span></td>
+                  <td className="h-9 px-2 py-1 text-right sm:px-3"><CellBar value={goodJunk} max={1} target={0.25} text={pct(goodJunk)} /></td>
+                  <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(good.reduce((a, r) => a + r.openAtRisk, 0))}</td>
+                  <td className="h-9 px-2 py-1 text-right sm:px-3">{good.reduce((a, r) => a + gaps(r.ownerId), 0)}</td>
+                  <td className="h-9 px-2 py-1 text-right sm:px-3">{pct(good.reduce((a, r) => a + r.ok, 0) / Math.max(1, good.reduce((a, r) => a + r.required, 0)))}</td>
+                </tr>
+              )}
+              <tr className="font-medium">
+                <td className="h-9 px-2 py-1 sm:px-3">All owners</td>
+                <td className="h-9 px-2 py-1 text-right sm:px-3"><CellBar value={allJunk} max={1} target={0.25} text={pct(allJunk)} /></td>
+                <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(reps.reduce((a, r) => a + r.openAtRisk, 0))}</td>
+                <td className="h-9 px-2 py-1 text-right sm:px-3">{reps.reduce((a, r) => a + gaps(r.ownerId), 0)}</td>
+                <td className="h-9 px-2 py-1 text-right sm:px-3">{pct(allDone)}</td>
+              </tr>
             </tbody>
           </table>
-        </div>
-      </Section>
-
-      {/* 2. Where and when */}
-      <Section
-        id="trend"
-        title={`Late stages are the least complete, and the score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} → ${pct(avg(lastQ))} over the year`}
-        subtitle="Score = usable required MEDDPICC fields ÷ required fields. The CRM keeps no field history, so a deal's SQO month stands in for when its data was entered."
-      >
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <h3 className="text-sm font-medium">By stage</h3>
-            <SimpleTable
-              head={["Stage", { label: "Deals", metric: "dqDeals" }, { label: "Completeness", metric: "completeness" }]}
-              rows={dq.byStage.map((s) => [s.stage, s.deals, pct(s.completeness)])}
-            />
-          </div>
-          <div>
-            <h3 className="text-sm font-medium">By field</h3>
-            <SimpleTable head={["Field", { label: "Usable", metric: "usable" }, { label: "Placeholder", metric: "placeholderShare" }, { label: "Blank", metric: "blankRequired" }]} rows={dq.byField.map((f) => [f.field, pct(f.ok / Math.max(1, f.required)), f.junk, f.missing])} />
-          </div>
-        </div>
+        </ScrollArea>
+        <p id="trend" className="mt-4 scroll-mt-20 text-sm">
+          {stageShort(thinnest.stage)} is the least complete stage, at {pct(thinnest.completeness)}: require usable fields before a deal enters it. The score {avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"} over the year ({pct(avg(firstQ))} → {pct(avg(lastQ))}).
+        </p>
         <SourceNote>
           {`Placeholder rule: two characters or fewer, or a word such as ${junkValues.slice(0, 3).map(([v]) => v).join(", ")}. `}
           {hy.pastDue + hy.junkAmount === 0
@@ -119,15 +136,13 @@ export default async function DataQualityPage() {
       {/* 3. AI second opinion */}
       <Section
         id="ai-review"
-        title="Second opinion: fields that pass the rule but contradict the deal"
-        subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one."
+        title="Deal fields that don't add up"
+        subtitle="A second opinion on fields that pass the placeholder rule but contradict the deal. A person accepts or rejects each flag."
+        takeaway="Do: run this before each forecast call and ask the owner about every flag you accept. Owner: RevOps, every Wednesday."
       >
         <DqReview />
       </Section>
 
-      {/* 4. The AI-written leadership summary, with its number check */}
-      <div id="summary" className="scroll-mt-20">
-        <Narrative wbr={w} fallback={templateNarrative(w)} />
       </div>
     </>
   );

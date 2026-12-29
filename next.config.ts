@@ -8,6 +8,15 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": ["./data/revops_dataset.xlsx"],
   },
+  // The Analysis hub went from seven pages to four; old links land where the content moved.
+  async redirects() {
+    return [
+      { source: "/analysis/pipeline-health", destination: "/pipeline", permanent: false },
+      { source: "/analysis/efficiency", destination: "/analysis/reps", permanent: false },
+      { source: "/analysis/activity", destination: "/analysis/reps", permanent: false },
+      { source: "/analysis/segmentation", destination: "/analysis/retention", permanent: false },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

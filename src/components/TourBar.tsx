@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const STEPS = [
-  { href: "/", title: "The verdict", look: "Read the headline and the three risks. Every number links to the deals behind it." },
+  { href: "/", title: "The verdict", look: "Read the headline and the three risks." },
   { href: "/pipeline", title: "Why", look: "See commit vs the model, the coverage gap by segment and what moved this week." },
   { href: "/planner", title: "What next year needs", look: "See how many AEs to hire and when. Move a slider and watch the plan update." },
 ];
@@ -27,7 +27,7 @@ export function TourBar() {
         <span className="font-semibold text-ink">
           Start here · step {i + 1} of {STEPS.length}: {STEPS[i].title}
         </span>
-        <span className="text-ink-2">{STEPS[i].look}</span>
+        <span className="hidden text-ink-2 sm:inline">{STEPS[i].look}</span>
         <span className="ml-auto flex items-center gap-3">
           {next ? (
             <Link href={next.href} className="hit font-medium text-link hover:underline">

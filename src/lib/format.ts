@@ -5,7 +5,7 @@ export function usd(n: number | null | undefined, opts: { exact?: boolean } = {}
   if (opts.exact) return `$${Math.round(n).toLocaleString("en-US")}`;
   const abs = Math.abs(n);
   const sign = n < 0 ? "−" : "";
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M`;
+  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`;
   if (abs >= 1_000) return `${sign}$${Math.round(abs / 1_000)}K`;
   return `${sign}$${Math.round(abs)}`;
 }

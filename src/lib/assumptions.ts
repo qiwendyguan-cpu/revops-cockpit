@@ -5,11 +5,14 @@
  */
 export type Seg = "SMB" | "MM" | "ENT";
 
+/** Assumptions sheet: subscription gross margin. */
+export const GROSS_MARGIN = 0.78;
+
 export const ASSUMPTIONS = {
   targetArr: { value: 20_000_000, label: "FY27 ending ARR target", source: "Board plan ($10M → $20M)" },
   nrr: { value: 1.15, label: "Net dollar retention", source: "GTM planning notes (115%)" },
   grr: { value: 0.88, label: "Gross dollar retention", source: "GTM planning notes (88%)" },
-  quotaMultiple: { value: 4, label: "Quota ÷ OTE", source: "GTM notes: earlier-stage companies sit nearer 4x than 5x" },
+  quotaMultiple: { value: 4, label: "Quota-to-OTE ratio", source: "GTM notes: earlier-stage companies sit nearer 4x than 5x" },
   attritionAnnual: { value: 0.15, label: "AE attrition (annual)", source: "Planning assumption" },
   backfillLagMonths: { value: 3, label: "Backfill lag (months to replace a leaver)", source: "Planning assumption" },
   maxHiresPerMonth: { value: 2, label: "Max AE starts per segment per month", source: "Recruiting capacity" },
@@ -21,6 +24,8 @@ export const ASSUMPTIONS = {
     source: "GTM notes: SMB/MM 0, 0, 50%; ENT 0, 0, 0, 50%",
   },
   aesPerSe: { value: 3, label: "MM/ENT AEs per solutions engineer", source: "GTM notes" },
+  seOte: { value: 220_000, label: "SE on-target earnings", source: "Planning assumption" },
+  csmOte: { value: 130_000, label: "CSM on-target earnings", source: "Planning assumption" },
   currentSes: { value: 2, label: "Solutions engineers today", source: "Org chart" },
   logosPerCsm: { value: { SMB: 60, MM: 25, ENT: 10 } as Record<Seg, number>, label: "Customers per CSM", source: "CS coverage model" },
   scenarios: {

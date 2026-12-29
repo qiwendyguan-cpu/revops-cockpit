@@ -70,14 +70,13 @@ export function templateNarrative(w: Wbr): NarrativeResult {
     model: null,
     generatedAt: w.asOf,
     body: {
-      headline: `${w.quarter} lands near ${usd(w.forecast.value)} against a ${usd(w.quota)} quota (${pct(w.forecast.attainment)}), ${usd(w.shortfall)} short.`,
+      headline: `${w.quarter} is ${w.status} against quota.`,
       bullets: [
+        { text: `We forecast ${usd(w.forecast.value)} against ${usd(w.quota)}, ${usd(w.shortfall)} short.`, cites: ["forecast.value", "quota", "shortfall"] },
         { text: `We closed ${usd(wonDelta)} this week, taking won to ${usd(w.won.now)}.`, cites: ["won.now", "won.prev"] },
-        { text: `Enterprise coverage is ${ratioX(w.segments[ent].coverage)} against the ${ratioX(w.segments[ent].requiredCoverage)} its win rate requires; its forecast is ${usd(w.segments[ent].winRateForecast)} on a ${usd(w.segments[ent].quota)} quota.`, cites: [`segments[${ent}].coverage`, `segments[${ent}].requiredCoverage`, `segments[${ent}].winRateForecast`] },
-        { text: `Enterprise created ${usd(w.segments[ent].pace.runRate)} a week of new SQO pipeline over the last four weeks, so Q4 rests on its late-stage deals; outbound is a Q1 fix.`, cites: [`segments[${ent}].pace`] },
-        ...qr.slice(0, 3).map((r) => ({ text: `${r.title}: ${r.impactLabel}.`, cites: [`risks[${w.risks.indexOf(r)}]`] })),
+        { text: w.segments[ent].pace.runRate < 1 ? "Enterprise has added no new Q4 pipeline in four weeks; the quarter depends on deals already in late stage." : `Enterprise created ${usd(w.segments[ent].pace.runRate)} a week of pipeline closing in Q4 over the last four weeks; the quarter depends on deals already in late stage.`, cites: [`segments[${ent}].pace`] },
       ],
-      ask: `${qr[0]?.recommendation ?? "No action needed."}`,
+      ask: w.commit.now < w.forecast.value ? `Which number goes to the board, the ${usd(w.forecast.value)} forecast or the managers' ${usd(w.commit.now)} commit?` : qr[0] ? `${qr[0].action}.` : "No action needed.",
     },
   };
 }

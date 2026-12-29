@@ -32,13 +32,18 @@ export const METRICS = {
   },
   coverage: {
     label: "Coverage",
-    definition: "Open pipeline ÷ gap to quota (the remaining gap, not total quota). Target 3x: at a ~31% SQO win rate, $3 of pipeline closes about $1.",
+    definition: "Open pipeline ÷ gap to quota (the remaining gap, not total quota). Needed = 1 ÷ the segment's past SQO win rate, and never under 3x.",
     source: "metrics.ts rollup()",
   },
   requiredCoverage: {
     label: "Required coverage",
-    definition: "1 ÷ historical SQO win rate for the segment. The coverage that, at past win rates, closes the gap.",
+    definition: "1 ÷ historical SQO win rate for the segment. The coverage that, at past win rates, closes the gap. Never set under 3x.",
     source: "metrics.ts segmentCoverage()",
+  },
+  inYearAccelerator: {
+    label: "In-year accelerator",
+    definition: "Under a rolling quota, the multiple of the base rate paid on bookings above the cumulative quota for the year so far.",
+    source: "comp.ts rollingVsQuarterly()",
   },
   commit: {
     label: "Commit",
@@ -52,17 +57,22 @@ export const METRICS = {
   },
   expected: {
     label: "Expected value",
-    definition: "Closed won + Σ (open amount × stage probability). Stage probabilities: SQL 5%, Qualified 10%, Demo 25%, Validation/POC 50%, Proposal 75%.",
+    definition: "Closed won + Σ (open amount × stage probability). Stage probabilities: SQL 5%, Qualified 10%, Demo 25%, POC 50%, Proposal 75%.",
     source: "metrics.ts STAGE_PROB, rollup()",
   },
   forecastRange: {
-    label: "Forecast range",
-    definition: "The win-rate forecast (won + open Q4 SQOs × segment win rate), widened by that method's best and worst week-7 errors in Q1–Q3 (reconstructed backtest). The headline uses this method; the stage-probability forecast is shown for comparison.",
+    label: "Forecast",
+    definition: "Closed won + each open Q4 SQO × its segment's past win rate. The range around it applies this method's best and worst misses at week 7 of Q1–Q3.",
     source: "history.ts winRateForecast(), forecastRange(…, \"winRate\")",
   },
+  coaching: {
+    label: "What to work on",
+    definition: "The first thing to coach, from the AE's numbers. \"Fix activity logging\" = activity under 70% of peers with normal pipeline, so the CRM is missing it. \"Review recent losses\" = win rate under three-quarters of the team's.",
+    source: "coach.ts",
+  },
   projectedAttainment: {
-    label: "Projected attainment",
-    definition: "Win-rate forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. Below 80% flags 'Likely miss'. Pills: ≥ 97% on track, ≥ 85% watch, below that at risk.",
+    label: "% of quota (projected attainment)",
+    definition: "Forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. 97% and up is on track, 75–96% is watch, below that is at risk.",
     source: "metrics.ts repScorecard(), history.ts winRateForecast()",
   },
   sqlToSqo: {
@@ -82,13 +92,23 @@ export const METRICS = {
   },
   cycle: {
     label: "Sales cycle",
-    definition: "Average days from opportunity creation to Closed Won.",
+    definition: "Days from the first lead to Closed Won, as a median of won new-logo deals. Funnel & velocity splits it by step.",
     source: "metrics.ts funnelBySource()",
   },
   acv: {
     label: "ACV",
-    definition: "Average contract value of Closed Won new-logo deals (annual recurring value).",
+    definition: "Annual contract value: what a customer pays a year. Averages here cover Closed Won new-logo deals.",
     source: "metrics.ts funnelBySource()",
+  },
+  exitCriteria: {
+    label: "Exit criteria",
+    definition: "What a deal must show before it moves to the next stage: every MEDDPICC field required at its stage is filled in with a real answer, not a placeholder.",
+    source: "dataQuality.ts dealQuality()",
+  },
+  capacityToday: {
+    label: "Covered today",
+    definition: "The quota today's AEs can carry over FY27, after ramp and expected attrition. The rest has to come from new hires.",
+    source: "planner.ts",
   },
   rampTarget: {
     label: "Ramp SQO target",
@@ -97,7 +117,7 @@ export const METRICS = {
   },
   waterfall: {
     label: "Pipeline waterfall",
-    definition: "How Q4 open pipeline moved in the last 7 days: start (last week) + new SQOs + pulled in ± amount changes − won − lost − pushed out = end (today).",
+    definition: "How Q4 open pipeline moved in the last 7 days: start (last week) + new SQOs + pulled in ± amount changes − won − lost − slipped out = end (today).",
     source: "history.ts waterfall()",
   },
   slipped: {
@@ -107,11 +127,11 @@ export const METRICS = {
   },
   stageAge: {
     label: "Stage age",
-    definition: "Days since the deal entered its current stage. Flagged when above the 75th percentile for that stage.",
+    definition: "Days since the deal entered its current stage. Flagged as stale when longer than 75% of the deals open at that stage today.",
     source: "risks.ts dealFlags()",
   },
   junkValue: {
-    label: "Junk value",
+    label: "Placeholder",
     definition: "A required field filled only to pass validation: 'N/A', 'tbd', '-', single characters, keyboard mashes.",
     source: "dataQuality.ts isJunk()",
   },
@@ -132,21 +152,21 @@ export const METRICS = {
   },
   bookBalance: {
     label: "Book balance (CV)",
-    definition: "Coefficient of variation of total ICP points per AE within a segment. Lower is fairer; above 20% suggests rebalancing.",
+    definition: "How unevenly fit points are spread across the AEs in a segment (the coefficient of variation: standard deviation ÷ average). Lower is fairer; a segment spread above 20% suggests moving accounts.",
     source: "territory.ts bookBalance()",
   },
   nrr: {
     label: "Net dollar retention",
-    definition: "(Starting ARR − churn − downgrades + expansion) ÷ starting ARR, over 12 months.",
-    source: "planner.ts",
+    definition: "(Starting ARR − churn − downgrades + expansion) ÷ starting ARR, over 12 months. Actuals come from the customer ARR records; the planner uses a separate planning assumption.",
+    source: "analysis.ts retentionSummary(); planner.ts",
   },
   grr: {
     label: "Gross revenue retention",
     definition: "(Starting ARR − churn − downgrades) ÷ starting ARR. Ignores expansion, so it can't exceed 100%.",
-    source: "planner.ts",
+    source: "analysis.ts retentionSummary(); planner.ts",
   },
   attainmentFactor: {
-    label: "Plan attainment factor",
+    label: "Expected attainment",
     definition: "Share of allocated quota the team is expected to close. Quota to allocate = new-logo ARR needed ÷ this factor, so the plan doesn't assume every rep hits 100%.",
     source: "planner.ts",
   },
@@ -156,7 +176,7 @@ export const METRICS = {
     source: "planner.ts",
   },
   quotaMultiple: {
-    label: "Quota ÷ OTE",
+    label: "Quota-to-OTE ratio",
     definition: "Annual quota as a multiple of on-target earnings. 4–6x is typical: closer to 4 early-stage, 6 once product-market fit is proven.",
     source: "comp.ts",
   },
@@ -171,7 +191,7 @@ export const METRICS = {
     source: "Opportunities prev_* columns · metrics.ts viewPrev()",
   },
   createdPerWeek: {
-    label: "Created / week",
+    label: "Q4 pipeline added / week",
     definition: "New-logo SQO pipeline closing this quarter that became an SQO in the last 4 weeks, ÷ 4.",
     source: "history.ts creationPace()",
   },
@@ -192,12 +212,12 @@ export const METRICS = {
   },
   stage: {
     label: "Stage",
-    definition: "Sales stage: 0 SQL, 1 Qualified, 2 Demo, 3 Validation/POC, 4 Proposal/Negotiation, then Closed Won or Closed Lost. Stages 1–4 are SQOs (open pipeline).",
+    definition: "Sales stage: 0 SQL, 1 Qualified, 2 Demo, 3 POC, 4 Proposal, then Closed Won or Closed Lost. Stages 1–4 are SQOs (open pipeline).",
     source: "Opportunities.stage",
   },
   closeDate: {
     label: "Close date",
-    definition: "The rep's expected (or actual) signing date. A later date than last week means the deal slipped.",
+    definition: "The rep's expected (or actual) signing date. A later date than last week shows as pushed; moving out of the quarter counts as slipped.",
     source: "Opportunities.close_date",
   },
   forecastCategory: {
@@ -207,7 +227,7 @@ export const METRICS = {
   },
   dealFlags: {
     label: "Flags",
-    definition: "Rule-based warnings on a deal: stale in stage (older than 75% of deals at that stage), pushed 2+ times, slipped this week, default amount after discovery, missing or placeholder MEDDPICC fields. The first flag's reason shows under the flags; the deal page lists all of them.",
+    definition: "Rule-based warnings on a deal: stale in stage (longer there than 75% of open deals at that stage), pushed 2+ times, slipped out of Q4 or pushed this week, default amount after discovery, missing or placeholder MEDDPICC fields. The first flag's reason shows under the flags; the deal page lists all of them.",
     source: "risks.ts dealFlags()",
   },
   draw: {
@@ -217,7 +237,7 @@ export const METRICS = {
   },
   assumption: {
     label: "Planning assumption",
-    definition: "A judgment input to the plan (not measured from data). All live in src/lib/assumptions.ts with their source.",
+    definition: "A judgment input to the plan (not measured from data). Each one is stated with its source.",
     source: "assumptions.ts",
   },
   bookings: {
@@ -227,7 +247,7 @@ export const METRICS = {
   },
   commission: {
     label: "Commission",
-    definition: "Variable pay earned: bookings up to quota × base rate, plus bookings above quota × accelerated rate, plus kickers.",
+    definition: "Variable pay earned: bookings up to quota × base rate, plus bookings above quota × accelerated rate.",
     source: "comp.ts payoutAt()",
   },
   pastDue: {
@@ -236,7 +256,7 @@ export const METRICS = {
     source: "dataQuality.ts hygiene()",
   },
   junkAmount: {
-    label: "Junk amount",
+    label: "Placeholder amount",
     definition: "An open SQO at stage 2 or later that still carries the segment default amount, or an amount under $1,000.",
     source: "dataQuality.ts hygiene()",
   },
@@ -277,7 +297,7 @@ export const METRICS = {
   },
   vsAvg: {
     label: "vs avg",
-    definition: "This AE's ICP points ÷ the segment average, minus 1. ±10% is balanced.",
+    definition: "This AE's ICP points ÷ the segment average, minus 1. Within 15% either way is balanced.",
     source: "territory.ts bookBalance()",
   },
   closedSqos: {
@@ -286,7 +306,7 @@ export const METRICS = {
     source: "metrics.ts conversion()",
   },
   repForecast: {
-    label: "Win-rate forecast",
+    label: "Forecast",
     definition: "Closed won this quarter + each open Q4 SQO × the segment's historical SQO win rate. The range applies the method's best and worst Q1–Q3 backtest errors.",
     source: "metrics.ts repScorecard()",
   },
@@ -296,10 +316,104 @@ export const METRICS = {
     source: "Opportunities.close_date_pushes",
   },
   stageAtRisk: {
-    label: "Open stage 3–4 at risk",
-    definition: "Open pipeline at Validation/POC or Proposal whose required MEDDPICC fields include a placeholder or a blank. This is the forecast dollars resting on unverifiable qualification.",
+    label: "Late-stage, placeholder or blank",
+    definition: "Open pipeline at POC or Proposal whose required MEDDPICC fields include a placeholder or a blank. This is the forecast dollars resting on unverifiable qualification.",
     source: "dataQuality.ts dataQualitySummary()",
+  },
+  leadToWon: {
+    label: "Lead → won rate",
+    definition: "New-logo deals won ÷ all leads in the group. The end-to-end yield of the funnel.",
+    source: "analysis.ts fullFunnel()",
+  },
+  velocityDays: {
+    label: "Days per step (median)",
+    definition: "Median days between funnel steps: lead created → SQL created → SQO date → closed won. New logo only.",
+    source: "analysis.ts velocity()",
+  },
+  stageMedian: {
+    label: "Days in stage (median)",
+    definition: "Median days open deals have sat in their current stage, as of the snapshot. Stale = longer than 75% of deals at that stage.",
+    source: "analysis.ts stageAge()",
+  },
+  weeklyCreated: {
+    label: "Pipeline created per week",
+    definition: "SQO amount created each week (by the date the deal became an SQO), by source and by segment. A leading indicator of bookings one to two quarters out.",
+    source: "analysis.ts pipelineCreatedByWeek()",
+  },
+  stageMethod: {
+    label: "CRM stage-probability forecast",
+    definition: "What the CRM shows out of the box: closed won + each open deal × a fixed probability for its stage (10% Qualified, 25% Demo, 50% POC, 75% Proposal). Shown to compare with our forecast.",
+    source: "history.ts backtest()",
+  },
+  forecastAccuracy: {
+    label: "Forecast accuracy",
+    definition: "Forecast rebuilt at week 7 of a past quarter ÷ what actually closed, minus 1. Negative = the forecast was low.",
+    source: "history.ts backtest()",
+  },
+  avgDeal: {
+    label: "Average deal size",
+    definition: "Average amount of FY2026 closed-won new-logo deals.",
+    source: "analysis.ts dealSizeAndCycle()",
+  },
+  attainmentFy: {
+    label: "FY2026 attainment",
+    definition: "FY2026 new-logo bookings ÷ quota to date (Q1–Q3 in full, Q4 pro-rated), using each AE's ramped quota. 99.5% and above counts as at quota. The comp plan modeler shows a full-year version instead: bookings scaled to 12 months ÷ a full, unramped quota.",
+    source: "analysis.ts attainmentDistribution()",
+  },
+  productivity: {
+    label: "Productivity per ramped AE",
+    definition: "FY2026 new-logo bookings annualized, per AE hired before the data window. Also shown per $1 of OTE.",
+    source: "analysis.ts rampAndProductivity()",
+  },
+  magicNumber: {
+    label: "Magic number",
+    definition: "Net new ARR in a quarter ÷ sales & marketing spend in the prior quarter. Above 0.75 is efficient; above 1 means invest more.",
+    source: "analysis.ts efficiencyByQuarter()",
+  },
+  cacPayback: {
+    label: "CAC payback",
+    definition: "Months of gross profit to recover acquisition cost: prior-quarter S&M ÷ (new-logo + expansion ARR × gross margin ÷ 12). Under 18 months is healthy.",
+    source: "analysis.ts efficiencyByQuarter()",
+  },
+  netNewArr: {
+    label: "Net new ARR",
+    definition: "New-logo ARR + expansion ARR − contraction − churn in the period.",
+    source: "analysis.ts efficiencyByQuarter()",
+  },
+  logoRetention: {
+    label: "Customers kept (logo retention)",
+    definition: "Customers at the start of the 12 months who are still customers ÷ customers at the start.",
+    source: "analysis.ts retentionSummary()",
+  },
+  expansionPipeline: {
+    label: "Expansion pipeline",
+    definition: "Open expansion SQOs (upsell and cross-sell to existing customers), owned by account managers.",
+    source: "analysis.ts expansionPipeline()",
+  },
+  churnRisk: {
+    label: "ARR at churn risk",
+    definition: "ARR of active customers who renew in the next 180 days and have a health score under 50.",
+    source: "analysis.ts churnRisk()",
+  },
+  healthScore: {
+    label: "Health score",
+    definition: "0–100, taken as supplied on the customer record; the app does not calculate it. Under 50 = at risk.",
+    source: "Customer ARR records",
   },
 } satisfies Record<string, MetricDef>;
 
 export type MetricKey = keyof typeof METRICS;
+
+/** The same source in plain words, for the Glossary and the tooltips. */
+const SOURCES: [RegExp, string][] = [
+  [/funnelBySource|fullFunnel|Leads/, "CRM leads and opportunities"],
+  [/slippedDeals|waterfall|prev_/, "CRM opportunities, this week and last week"],
+  [/retentionSummary|churnRisk|Customer ARR/, "Customer ARR records"],
+  [/efficiencyByQuarter/, "Customer ARR records and sales and marketing spend"],
+  [/dataQuality/, "Fields on CRM deals"],
+  [/territory/, "CRM accounts"],
+  [/planner|assumptions/, "Capacity plan drivers and assumptions"],
+  [/comp\.ts/, "Comp plan design"],
+  [/repScorecard|segmentCoverage|attainment|rampAnd|companyForecast|Quotas|coach|history|rollup/i, "CRM opportunities and quotas"],
+];
+export const sourceOf = (m: MetricDef) => SOURCES.find(([re]) => re.test(m.source))?.[1] ?? "CRM opportunities";
