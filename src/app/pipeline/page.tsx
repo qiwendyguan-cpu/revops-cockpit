@@ -343,7 +343,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               })}
             />
             <Link className="mt-2 inline-block text-xs font-medium text-link hover:underline" href={dealsHref({ ids: stepDeals, quarter: undefined, title: `${step} this week${seg ? ` · ${seg}` : ""}` })}>
-              Open these {stepDeals.length} deals in deal inspection →
+              Open these {stepDeals.length} deals →
             </Link>
             {step === "Slipped out" && <p className="mt-1 text-xs text-ink-2">Amounts are today&apos;s; last week these deals were {usd(stepDeals.reduce((x, id) => x + (byId.get(id)!.prev?.amount ?? byId.get(id)!.amount), 0))}.</p>}
           </div>

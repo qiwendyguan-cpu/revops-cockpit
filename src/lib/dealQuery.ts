@@ -5,6 +5,9 @@ import type { DealFilters } from "./links";
 import { CURRENT_QUARTER, quarterOf, viewPrev } from "./metrics";
 import { dealFlags, stageAgeP75 } from "./risks";
 
+/** The values of a filter that can hold several. */
+export const many = (v?: string): string[] => v?.split(",").filter(Boolean) ?? [];
+
 export function parseDealFilters(sp: Record<string, string | string[] | undefined>): DealFilters {
   const one = (k: string) => {
     const v = sp[k];
@@ -36,9 +39,11 @@ export function parseDealFilters(sp: Record<string, string | string[] | undefine
 export function applyDealFilters(ds: Dataset, f: DealFilters): Opportunity[] {
   const p75 = stageAgeP75(ds);
   const ids = f.ids ? new Set(f.ids) : null;
+  const segments = many(f.segment);
+  const flags = many(f.flag);
   return ds.opportunities.filter((o) => {
     if (ids && !ids.has(o.oppId)) return false;
-    if (f.segment && o.segment !== f.segment) return false;
+    if (segments.length && !segments.includes(o.segment)) return false;
     if (f.owner && o.ownerId !== f.owner) return false;
     if (f.source && o.source !== f.source) return false;
     if (f.stage && o.stage !== f.stage) return false;
@@ -55,7 +60,7 @@ export function applyDealFilters(ds: Dataset, f: DealFilters): Opportunity[] {
       if (!ok) return false;
     }
     if (f.slipped === "1" && !(o.prev && !o.isClosed && o.isSqo && viewPrev(o)?.isOpenSqo && quarterOf(o.prev.closeDate) === CURRENT_QUARTER && quarterOf(o.closeDate) !== CURRENT_QUARTER)) return false;
-    if (f.flag && !dealFlags(o, p75).some((x) => x.code === f.flag)) return false;
+    if (flags.length && !dealFlags(o, p75).some((x) => flags.includes(x.code))) return false;
     if (f.created && !o.createdDate.startsWith(f.created)) return false;
     if (f.sqoMonth && !(o.sqoDate ?? "").startsWith(f.sqoMonth)) return false;
     if (f.lostAt && o.lostAtStage !== f.lostAt) return false;

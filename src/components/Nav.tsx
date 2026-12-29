@@ -13,7 +13,9 @@ import {
   Calculator,
   ChevronDown,
   ChevronRight,
-  Folder,
+  ChartPie,
+  Database,
+  Target,
   Gauge,
   Map as MapIcon,
   Menu,
@@ -27,27 +29,24 @@ import {
 
 type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
 type Item = { href: string; label: string; short: string; icon: Icon; step?: number };
-type Group = { folder: string; items: Item[] };
+type Group = { folder: string; icon: Icon; /** Tile colours. */ tile: string; items: Item[] };
 
 const WBR: Item = { href: "/", label: "Weekly business review", short: "Weekly review", icon: Gauge, step: 1 };
+const DEALS: Item = { href: "/deals", label: "Deals", short: "Deals", icon: Table2 };
+const GLOSSARY: Item = { href: "/glossary", label: "Glossary", short: "Glossary", icon: BookOpen };
+/** Pages that sit above the folders. */
+const TOP: Item[] = [WBR, DEALS, GLOSSARY];
 const GROUPS: Group[] = [
   {
     folder: "Forecasting",
-    items: [
-      { href: "/pipeline", label: "Pipeline & forecast", short: "Pipeline", icon: TrendingUp, step: 2 },
-      { href: "/deals", label: "Deal inspection", short: "Deals", icon: Table2 },
-    ],
-  },
-  {
-    folder: "Planning",
-    items: [
-      { href: "/planner", label: "Capacity & quota plan", short: "Planner", icon: Users, step: 3 },
-      { href: "/comp", label: "Comp plan modeler", short: "Comp", icon: Calculator },
-      { href: "/territory", label: "Accounts & territory", short: "Territory", icon: MapIcon },
-    ],
+    icon: ChartNoAxesCombined,
+    tile: "bg-[#fde2ec] text-[#b4235a]",
+    items: [{ href: "/pipeline", label: "Pipeline & forecast", short: "Pipeline", icon: TrendingUp, step: 2 }],
   },
   {
     folder: "Analysis",
+    icon: ChartPie,
+    tile: "bg-[#dcebfd] text-[#1d5fb8]",
     items: [
       { href: "/analysis/funnel", label: "Funnel & velocity", short: "Funnel", icon: Filter },
       { href: "/analysis/reps", label: "Rep performance", short: "Reps", icon: Activity },
@@ -56,29 +55,39 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    folder: "Planning",
+    icon: Target,
+    tile: "bg-[#fdebd0] text-[#9a5200]",
+    items: [
+      { href: "/planner", label: "Capacity & quota plan", short: "Planner", icon: Users, step: 3 },
+      { href: "/comp", label: "Comp plan modeler", short: "Comp", icon: Calculator },
+      { href: "/territory", label: "Accounts & territory", short: "Territory", icon: MapIcon },
+    ],
+  },
+  {
     folder: "Data",
+    icon: Database,
+    tile: "bg-[#d9f2e3] text-[#17703f]",
     items: [{ href: "/data-quality", label: "Data quality & AI", short: "Data quality", icon: ShieldCheck }],
   },
 ];
-const GLOSSARY: Item = { href: "/glossary", label: "Glossary", short: "Glossary", icon: BookOpen };
 
-export const NAV: Item[] = [WBR, ...GROUPS.flatMap((g) => g.items), GLOSSARY];
+export const NAV: Item[] = [...TOP, ...GROUPS.flatMap((g) => g.items)];
 /** An AE's 1:1 view sits under this page. */
 const REPS = "/analysis/reps";
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-/** Where the current page sits: folder and page, for the breadcrumb. */
-export function locate(path: string): { folder: string; item: Item } {
-  for (const g of GROUPS) for (const it of g.items) if (isActive(path, it.href)) return { folder: g.folder, item: it };
-  if (isActive(path, GLOSSARY.href)) return { folder: "Reference", item: GLOSSARY };
-  return { folder: "Fieldline RevOps", item: WBR };
+/** Where the current page sits: its folder, if it has one, and the page, for the breadcrumb. */
+export function locate(path: string): { group?: Group; item: Item } {
+  for (const g of GROUPS) for (const it of g.items) if (isActive(path, it.href)) return { group: g, item: it };
+  return { item: TOP.find((it) => it !== WBR && isActive(path, it.href)) ?? WBR };
 }
 
-/** The workspace tile, as in the reference: a pastel rounded square with an SVG icon (no emoji). */
-export function WorkspaceTile({ size = 28 }: { size?: number }) {
+/** A pastel rounded square with an icon: one colour per folder. */
+function Tile({ icon: I, tile, size = 26 }: { icon: Icon; tile: string; size?: number }) {
   return (
-    <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#fde2ec] text-[#b4235a]" style={{ width: size, height: size }}>
-      <ChartNoAxesCombined style={{ width: size * 0.6, height: size * 0.6 }} strokeWidth={2} />
+    <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-md ${tile}`} style={{ width: size, height: size }}>
+      <I className="h-[62%] w-[62%]" strokeWidth={2} />
     </span>
   );
 }
@@ -104,7 +113,7 @@ function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path:
       href={item.href}
       onClick={onNavigate}
       aria-current={on ? "page" : undefined}
-      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 text-[14px] ${indent ? "pl-7" : "pl-2"} ${
+      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 text-[14px] ${indent ? "pl-9" : "pl-2"} ${
         on ? "bg-[#e8eaee] font-medium text-ink" : "text-[#3d4451] hover:bg-black/[.04]"
       }`}
     >
@@ -119,62 +128,44 @@ function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path:
   );
 }
 
-function SectionLabel({ children, open, onToggle }: { children: string; open: boolean; onToggle: () => void }) {
-  return (
-    <button type="button" onClick={onToggle} aria-expanded={open} className="mt-5 flex w-full items-center gap-1.5 px-2 py-1 text-[13px] text-[#636a76] hover:text-ink-2">
-      {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-      {children}
-    </button>
-  );
-}
-
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
-  const [shared, setShared] = useState(true);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   return (
     <div className="flex h-full flex-col px-3 py-4">
       <Logo />
       <div className="mt-5 space-y-0.5">
-        <NavLink item={GLOSSARY} path={path} onNavigate={onNavigate} />
+        {TOP.map((it) => (
+          <NavLink key={it.href} item={it} path={path} onNavigate={onNavigate} />
+        ))}
       </div>
 
-      <SectionLabel open={shared} onToggle={() => setShared((v) => !v)}>
-        Shared
-      </SectionLabel>
-      {shared && (
-        <div className="mt-1 space-y-0.5">
-          <div className="flex items-center gap-2.5 px-2 py-1.5 text-[16px] font-medium text-ink">
-            <WorkspaceTile />
-            Fieldline RevOps
-          </div>
-          <NavLink item={WBR} path={path} onNavigate={onNavigate} />
-          {GROUPS.map((g) => {
-            const open = !closed[g.folder];
-            return (
-              <div key={g.folder}>
-                <button
-                  type="button"
-                  onClick={() => setClosed((c) => ({ ...c, [g.folder]: open }))}
-                  aria-expanded={open}
-                  className="flex w-full items-center gap-1.5 rounded-md py-1.5 pl-0.5 pr-2 text-[14px] text-[#3d4451] hover:bg-black/[.04]"
-                >
-                  {open ? <ChevronDown className="h-3.5 w-3.5 text-[#636a76]" /> : <ChevronRight className="h-3.5 w-3.5 text-[#636a76]" />}
-                  <Folder className="h-[17px] w-[17px] text-[#6b7280]" strokeWidth={1.75} />
-                  {g.folder}
-                </button>
-                {open && (
-                  <div className="space-y-0.5">
-                    {g.items.map((it) => (
-                      <NavLink key={it.href} item={it} path={path} indent onNavigate={onNavigate} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <div className="mt-4 space-y-3">
+        {GROUPS.map((g) => {
+          const open = !closed[g.folder];
+          return (
+            <div key={g.folder}>
+              <button
+                type="button"
+                onClick={() => setClosed((c) => ({ ...c, [g.folder]: open }))}
+                aria-expanded={open}
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-[16px] font-semibold text-ink hover:bg-black/[.04]"
+              >
+                <Tile icon={g.icon} tile={g.tile} />
+                {g.folder}
+                {open ? <ChevronDown className="ml-auto h-3.5 w-3.5 text-[#636a76]" /> : <ChevronRight className="ml-auto h-3.5 w-3.5 text-[#636a76]" />}
+              </button>
+              {open && (
+                <div className="mt-0.5 space-y-0.5">
+                  {g.items.map((it) => (
+                    <NavLink key={it.href} item={it} path={path} indent onNavigate={onNavigate} />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       <p className="mt-auto px-2 pt-6 text-xs leading-relaxed text-[#636a76]">
         Numbers 1–3 mark the two-minute tour (verdict → why → next year). Fieldline is a fictional company; all data is synthetic.
@@ -245,18 +236,21 @@ export function MobileNav() {
   );
 }
 
-/** Top bar breadcrumb: workspace tile · folder › page. */
+/** Top bar breadcrumb: tile · folder › page. Pages above the folders show no folder. */
 export function Breadcrumb() {
   const path = usePathname();
   const crumb = useCrumb();
-  const { folder, item } = locate(crumb ? REPS : path);
-  const first = GROUPS.find((g) => g.folder === folder)?.items[0].href;
+  const { group, item } = locate(crumb ? REPS : path);
   const deal = crumb ?? /^\/deals\/([^/]+)$/.exec(path)?.[1];
   return (
     <div className="flex min-w-0 items-center gap-2 text-[16px]">
-      <WorkspaceTile size={26} />
-      {first ? <Link href={first} className="hidden truncate text-[#636a76] hover:text-ink hover:underline sm:inline">{folder}</Link> : <span className="hidden truncate text-[#636a76] sm:inline">{folder}</span>}
-      <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
+      <Tile icon={group?.icon ?? item.icon} tile={group?.tile ?? "bg-[#e6e9ee] text-[#3d4451]"} />
+      {group && (
+        <>
+          <Link href={group.items[0].href} className="hidden truncate text-[#636a76] hover:text-ink hover:underline sm:inline">{group.folder}</Link>
+          <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
+        </>
+      )}
       {deal ? (
         <>
           <Link href={item.href} className="hidden truncate text-[#636a76] hover:text-ink hover:underline sm:inline">{item.label}</Link>

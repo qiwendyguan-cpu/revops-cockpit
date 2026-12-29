@@ -1,5 +1,6 @@
 /** Builds links into the deal list. Filters live in the URL so every drill is shareable. */
 export interface DealFilters {
+  /** One segment or several, comma-separated: a deal in any of them matches. */
   segment?: string;
   owner?: string;
   source?: string;
@@ -10,6 +11,7 @@ export interface DealFilters {
   /** commit = closed won + open Commit; bestcase = commit + open Best Case (matches the forecast roll-up). */
   forecast?: "commit" | "bestcase";
   slipped?: "1";
+  /** One flag or several, comma-separated: a deal with any of them matches. */
   flag?: string;
   dq?: "issues";
   hygiene?: "pastdue" | "amount";
