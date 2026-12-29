@@ -65,13 +65,30 @@ export function Attainment({ value, text }: { value: number | null | undefined; 
   return tone === "good" ? <>{text}</> : <Pill tone={tone}>{text}</Pill>;
 }
 
+/** Attainment against quota, the same on every page: a neutral bar, a line at 100%, and a pill when it needs a look. */
+export function AttBar({ value, max = 1.6, strong, tone }: { value: number | null | undefined; max?: number; strong?: boolean; /** When the figure itself is in doubt. */ tone?: Tone }) {
+  const v = value ?? 0;
+  const t = tone ?? attTone(v);
+  const text = value == null ? "–" : `${Math.round(v * 100)}%`;
+  const w = (x: number) => `${Math.min(100, Math.max(0, (x / max) * 100))}%`;
+  return (
+    <span className="inline-flex items-center justify-end gap-2">
+      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-20">
+        <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(v), background: strong ? "#3f4d63" : "#8b9bb0" }} />
+        <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(1) }} />
+      </span>
+      <span className={`inline-block min-w-[58px] text-right ${strong ? "font-semibold" : ""}`}>{t === "good" ? text : <Pill tone={t}>{text}</Pill>}</span>
+    </span>
+  );
+}
+
 /** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
 export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert }: { /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
   const fill = { good: "#0aac23", warn: "#d99400", bad: "#dc3c3d", neutral: "#8b9bb0" }[tone];
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className={`relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] ${wide ? "sm:w-60" : "sm:w-24"}`}>
+      <span aria-hidden className={`relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : fill }} />
         {target != null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(target) }} />}
       </span>

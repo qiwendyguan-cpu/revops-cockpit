@@ -74,12 +74,14 @@ section table:not([data-pad]) :is(th, td):last-child {
 }
 
 /* The first card carries the page's finding, so its title outranks the cards below it. */
+main .lead-title,
 main .space-y-4 > section:first-child > div:first-child h2,
 main .space-y-4 > .grid:first-child > .grid:first-child > section > div:first-child h2 {
   font-size: 18px;
   line-height: 26px;
 }
 @media (min-width: 640px) {
+  main .lead-title,
   main .space-y-4 > section:first-child > div:first-child h2,
   main .space-y-4 > .grid:first-child > .grid:first-child > section > div:first-child h2 {
     font-size: 20px;
@@ -102,7 +104,7 @@ td:first-child a {
 
 /* A table that is too wide fades out at the edge until its last column is in view. */
 [data-scrolls]:not([data-end]) {
-  mask-image: linear-gradient(to left, transparent, #000 28px);
+  mask-image: linear-gradient(to left, transparent, #000 12px);
 }
 /* On phones it scrolls to the card's edge instead of stopping short of it. */
 @media (max-width: 639px) {

@@ -15,6 +15,7 @@ export default async function OnboardingPage() {
   const byAe = handoffByAe(ds);
   const open = openOnboardings(ds);
   const stalled = open.filter((o) => o.status === "Stalled");
+  const late = open.filter((o) => o.daysSinceClose > o.targetDays);
   const stalledArr = stalled.reduce((a, o) => a + o.arr, 0);
   const total = ds.onboarding.length;
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
@@ -37,7 +38,7 @@ export default async function OnboardingPage() {
             head={["Account", "Time vs target", "Status", "Blocker", "AE → AM", "ARR"]}
             leftCols={[2, 3, 4]}
             phoneHide={[2, 3]}
-            rows={open.map((o) => [
+            rows={late.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[o.status, o.blocker].filter(Boolean).join(" · ")}</span></span>,
               <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
               o.status === "Stalled" ? <Pill key="s" tone="bad">{o.status}</Pill> : o.status,
@@ -46,6 +47,7 @@ export default async function OnboardingPage() {
               usd(o.arr),
             ])}
           />
+          {open.length > late.length && <SourceNote>The other {open.length - late.length} are still inside their target.</SourceNote>}
         </Section>
 
         <Section
@@ -74,12 +76,12 @@ export default async function OnboardingPage() {
             head={["AE", "Complete handoffs", "Missing notes", "Deals"]}
             rows={byAe.map((a) => [
               <Link key="n" className="text-link hover:underline" href={oneOnOne(ds.reps.find((r) => r.repName === a.repName)!.repId, a.repName)}>{a.repName}</Link>,
-              <CellBar key="r" wide value={a.rate ?? 0} max={1} target={0.85} tone={(a.rate ?? 0) < 0.5 ? "bad" : "neutral"} text={pct(a.rate)} />,
+              <CellBar key="r" wide value={a.rate ?? 0} max={1} target={0.85} tone={(a.rate ?? 0) < 0.5 ? "bad" : (a.rate ?? 0) < 0.8 ? "warn" : "neutral"} text={pct(a.rate)} />,
               a.missing.length ? <Link key="m" className="text-link hover:underline" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.missing.length}</Link> : 0,
               a.deals,
             ])}
           />
-          <SourceNote>The line marks the 85% goal. Red = under 50%.</SourceNote>
+          <SourceNote>The line marks the 85% goal. Red = under 50%, amber = under 80%.</SourceNote>
           </div>
           </div>
         </Section>
@@ -92,7 +94,7 @@ export default async function OnboardingPage() {
         >
           <SimpleTable
             head={["Segment", "On time", "Median days to live", "Target (days)", "Deals won", "Live", "Not live yet"]}
-            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} alert={(s.onTime ?? 0) < 0.3} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
+            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} tone={(s.onTime ?? 0) < 0.3 ? "bad" : "neutral"} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
           />
         </Section>
       </div>

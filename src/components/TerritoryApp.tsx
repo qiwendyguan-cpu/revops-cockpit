@@ -23,7 +23,7 @@ function Diverge({ value }: { value: number }) {
   const half = Math.min(50, (Math.abs(value) / 0.5) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-28">
+      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-16">
         <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: Math.abs(value) > 0.15 ? "#cf9a2e" : "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
@@ -51,8 +51,6 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
   const balance = useMemo(() => bookBalance(accounts, w, aeList), [accounts, w, aeList]);
   const rebalance = useMemo(() => suggestRebalance(accounts, w, aeList), [accounts, w, aeList]);
   const tiers = winRateByTier(accounts.filter((a) => a.closedSqos > 0), w);
-  const [wa, wb, wc] = tiers.map((t) => t.winRate ?? 0);
-  const predicts = wa > wb && wb > wc && wa - wc >= 0.08;
   const prospects = accounts.filter((a) => a.type === "Prospect" && a.segment === segment && !a.hasOpenDeal).map((a) => ({ a, s: scoreAccount(a, w) })).sort((x, y) => Math.round(y.s.total) - Math.round(x.s.total) || y.a.employees - x.a.employees);
   const sel = prospects.find((p) => p.a.accountId === selected) ?? prospects[0];
   const segCv = balance.bySeg.find((b) => b.segment === segment)!;
@@ -83,18 +81,17 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             <h3 className="text-sm font-semibold">Books today</h3>
             <SimpleTable
               rightFrom={1}
-              head={["AE", { label: "vs average", metric: "vsAvg" }, { label: "Prospects", metric: "prospects" }, { label: "A / B / C", metric: "icpTier" }]}
+              head={["AE", { label: "vs average", metric: "vsAvg" }, "After moves", { label: "A / B / C", metric: "icpTier" }]}
               rows={balance.rows
                 .filter((r) => r.segment === segment)
                 .sort((x, y) => y.deviation - x.deviation)
                 .map((r) => [
-                  <Link key={r.ownerId} className="text-link hover:underline" href={oneOnOne(r.ownerId, name(r.ownerId))}>{name(r.ownerId)}</Link>,
+                  <Link key={r.ownerId} className="text-link hover:underline" href={oneOnOne(r.ownerId, name(r.ownerId))}>{name(r.ownerId)}<span className="block text-xs text-ink-2">{r.accounts} prospects</span></Link>,
                   <Diverge key="d" value={r.deviation} />,
-                  r.accounts,
+                  <Diverge key="e" value={rebalance.afterRows.find((x) => x.ownerId === r.ownerId)?.deviation ?? 0} />,
                   `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
                 ])}
             />
-            <SourceNote>Amber = more than 15% from the average. Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
           </div>
           <div>
             <h3 className="text-sm font-semibold">Suggested moves</h3>
@@ -109,6 +106,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             )}
           </div>
         </div>
+        <SourceNote>Amber = more than 15% from the average. Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
       </Section>
 
       <Section title={`Top 8 ${segment} prospects with no open deal, by fit score`} subtitle="Ties go to the larger company. Click an account to see its score." takeaway={moves.length ? `Do: each owner opens these accounts this week; where a move is suggested, the new owner opens it once approved. Owner: ${managerOf(segment)}, checked in the next 1:1s.` : `Do: each owner opens these accounts this week. Owner: ${managerOf(segment)}, checked in the next 1:1s.`}>
@@ -128,7 +126,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
               {prospects.slice(0, 8).map(({ a, s }) => (
                 <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
                   <td className="h-9 px-2 py-1 sm:px-3">
-                    <button type="button" aria-pressed={sel?.a.accountId === a.accountId} onClick={() => setSelected(a.accountId)} className="hit w-full justify-between gap-2 whitespace-nowrap text-left font-medium text-ink">{a.accountName}<span aria-hidden className="text-ink-2">›</span></button>
+                    <button type="button" aria-pressed={sel?.a.accountId === a.accountId} onClick={() => { setSelected(a.accountId); if (window.matchMedia("(max-width: 1023px)").matches) document.getElementById("why-score")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="hit w-full justify-between gap-2 whitespace-nowrap text-left font-medium text-ink">{a.accountName}<span aria-hidden className="text-ink-2">›</span></button>
                   </td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{s.total.toFixed(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3">{s.tier}</td>
@@ -142,7 +140,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         </ScrollArea>
         </div>
         <div>
-          <h3 className="text-sm font-semibold">Why {sel?.a.accountName ?? "this account"} scores {sel?.s.total.toFixed(0) ?? "–"}</h3>
+          <h3 id="why-score" className="text-sm font-semibold">Why {sel?.a.accountName ?? "this account"} scores {sel?.s.total.toFixed(0) ?? "–"}</h3>
           {sel && (
             <>
               <SimpleTable
@@ -167,11 +165,11 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
       <div>
         <Section
           title="What makes an account a good fit"
-          takeaway={`Do: ${predicts ? "keep these weights for Q1, and re-check them against closed deals each quarter" : "move the weights until A accounts clearly win more than C, then lock them for Q1"}. Owner: RevOps, before accounts are assigned.`}
+          takeaway="Do: review the weights once a quarter against closed SQOs, and lock them before Q1 books are assigned. Owner: RevOps, by December 1."
           subtitle={(() => {
             const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
             const spread = `closed SQOs win A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
-            return A > B && B > C && A - C >= 0.08 ? `These weights predict outcomes: ${spread}.` : `These weights only partly predict outcomes (${spread}); move a weight to widen the spread.`;
+            return A > B && B > C && A - C >= 0.08 ? `These weights predict outcomes: ${spread}.` : `These weights only partly predict outcomes (${spread}).`;
           })()}
         >
           <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">

@@ -8,7 +8,6 @@ import {
   scenarioInputs,
   SCENARIOS,
   SEGS,
-  q1WithDelay,
   type ExistingAe,
   type PlannerInputs,
   type ScenarioName,
@@ -42,6 +41,7 @@ const KNOBS: Knob[] = [
 const supportOte = (p: { seHires: number; csmHires: number }) => p.seHires * ASSUMPTIONS.seOte.value + p.csmHires * ASSUMPTIONS.csmOte.value;
 const totalOte = (p: { seHires: number; csmHires: number; hireCostOte: number }) => p.hireCostOte + supportOte(p);
 
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "no more");
 const ORDER = ["met", "near", "not met"];
 
 /** Same order as the buttons above; all three fit on a phone. */
@@ -64,27 +64,25 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
   const inputs = scenarioInputs(base, scenario);
   const plan = plans[scenario];
   const triggers = evaluateTriggers(actuals);
+  const start = useMemo(() => runPlan(scenarioInputs(defaults, scenario), existing, customers), [defaults, scenario, existing, customers]);
   const changed = KNOBS.some((k) => sp.get(k.key) !== null) || sp.get("wr") !== null;
 
   const set = (key: string, value: string | null) => edit({ [key]: value });
 
   const sum = (f: (s: (typeof plan.segments)[number]) => number) => plan.segments.reduce((a, s) => a + f(s), 0);
-  const q1Need = plan.quotaToAllocate / 4;
-  const q1Short = Math.max(0, q1Need - sum((s) => s.capacityByQuarter[0]));
-  const q1Late = Math.max(0, q1Need - q1WithDelay(plan, inputs, 1));
 
   const late = plan.hireBy.length > 0 && daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) < 0;
   // Reqs the Conservative plan needs too are safe to open first; the rest can wait for the signals.
   const safe = (seg: string) => Math.min(plans.Conservative.segments.find((x) => x.segment === seg)?.hires ?? 0, plan.segments.find((x) => x.segment === seg)?.hires ?? 0);
   const firm = scenario === "Conservative" ? [] : plan.segments.filter((x) => safe(x.segment) > 0).map((x) => `${safe(x.segment)} ${x.segment}`);
   const gated = scenario === "Conservative" ? [] : plan.segments.filter((x) => x.hires > safe(x.segment)).map((x) => `${x.hires - safe(x.segment)} ${x.segment}`);
+  // Offers that wait for the month-end signal check start later than the plan's month.
+  const monthEnd = new Date(Date.UTC(Number(SNAPSHOT.slice(0, 4)), Number(SNAPSHOT.slice(5, 7)), 0));
+  const held = firm.length && gated.length ? shortDate(monthEnd.toISOString().slice(0, 10)).split(",")[0] : null;
+  const heldStart = shortDate(new Date(monthEnd.getTime() + ASSUMPTIONS.offerLeadDays.value * 864e5).toISOString().slice(0, 10)).split(",")[0];
   const winRate = Math.min(0.5, Math.max(0.15, Number(sp.get("wr") ?? pastWinRate) || pastWinRate));
   const weeklyNeed = plan.newLogoNeeded / winRate / 52;
 
-  // AE pay by quarter, from each start month.
-  const payByQuarter = [1, 2, 3, 4].map((q) =>
-    plan.hireBy.reduce((a, h) => a + ((h.count * inputs.ote[h.segment]) / 12) * Math.max(0, Math.min(3, q * 3 - (Number(h.startDate.slice(5, 7)) - 1))), 0),
-  );
 
   const capData = [0, 1, 2, 3].map((q) => {
     const existingCap = plan.segments.reduce((a, s) => a + s.existingByQuarter[q], 0);
@@ -100,7 +98,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       <Section
         title={plan.totalHires === 0 ? "Today's AEs cover the target; no AE hires needed" : `${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
         subtitle={`Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier. The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
-        takeaway={`Do: ${scenario === "Base" ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${usd(totalOte(plan))} of new OTE${plan.hireBy.length && !late ? ` by ${shortDate(plan.hireBy[0].offerBy)}` : ""}.${firm.length && gated.length ? ` Send the offers both plans need first (${firm.join(", ")}); check the switch signals at month-end before sending the rest (${gated.join(", ")}).` : ""} Owner: the CRO, with the CFO.`}
+        takeaway={`Do: ${scenario === "Base" ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${usd(totalOte(plan))} of new OTE${plan.hireBy.length && !late ? ` by ${shortDate(new Date(Date.parse(plan.hireBy[0].offerBy) - 864e5).toISOString().slice(0, 10)).split(",")[0]}` : ""}.${firm.length && gated.length ? ` Send the offers both plans need first (${firm.join(", ")}); check the switch signals on ${held} before sending the rest (${gated.join(", ")}), who would then start around ${heldStart}.` : ""} Owner: the CRO, with the CFO.`}
         actions={
           <div role="group" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -111,43 +109,57 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
           </div>
         }
       >
+        {changed && (
+          <p aria-live="polite" className="tabular mb-3 text-sm">
+            <span className="font-medium">Against the default drivers: </span>
+            {plan.totalHires === start.totalHires && Math.abs(totalOte(plan) - totalOte(start)) < 1 ? "no change in hires or OTE." : `${signed(plan.totalHires - start.totalHires)} AE${Math.abs(plan.totalHires - start.totalHires) === 1 ? "" : "s"}, ${totalOte(plan) < totalOte(start) ? "−" : "+"}${usd(Math.abs(totalOte(plan) - totalOte(start)))} of OTE.`}
+          </p>
+        )}
         <SimpleTable
           rightFrom={1}
-          head={["Segment", "AE hires", "Gap", "Start", "Quota per AE", "Quota needed", { label: "Covered today", metric: "capacityToday" }]}
+          head={["Segment", "AE hires", "Quota needed", { label: "Covered today", metric: "capacityToday" }, "Gap", "Start (offers out)"]}
           rows={[...plan.segments.map((s) => [
-            s.segment,
+            <span key="s">{s.segment}<span className="block text-xs text-ink-2">{usd(inputs.ote[s.segment] * inputs.quotaMultiple)} quota per AE</span></span>,
             <strong key="h">{s.hires}</strong>,
-            usd(Math.max(0, s.quotaNeeded - s.existingCapacity)),
-            plan.hireBy.some((h) => h.segment === s.segment) ? <span key="m">{plan.hireBy.filter((h) => h.segment === s.segment).map((h) => <span key={h.month} className="block">{h.count === s.hires ? h.month : `${h.count} in ${h.month}`}<span className="block text-xs text-ink-2">offer by {shortDate(h.offerBy).split(",")[0]}</span></span>)}</span> : "–",
-            usd(inputs.ote[s.segment] * inputs.quotaMultiple),
             usd(s.quotaNeeded),
             usd(s.existingCapacity),
+            usd(Math.max(0, s.quotaNeeded - s.existingCapacity)),
+            (() => {
+              const starts = plan.hireBy.filter((h) => h.segment === s.segment);
+              if (!starts.length) return "–";
+              const now = safe(s.segment);
+              return (
+                <span key="m">
+                  {starts.map((h) => h.count === s.hires ? h.month : `${h.count} in ${h.month.slice(0, 3)}`).join(", ")}
+                  <span className="block text-xs text-ink-2">{held && now < s.hires ? (now ? `${now} now, ${s.hires - now} after ${held}` : `after ${held}`) : `by ${shortDate(starts[0].offerBy).split(",")[0]}`}</span>
+                </span>
+              );
+            })(),
           ]), [
             <strong key="t">Total</strong>,
             <strong key="h">{plan.totalHires}</strong>,
+            <strong key="q">{usd(sum((s) => s.quotaNeeded))}</strong>,
+            <strong key="c">{usd(sum((s) => s.existingCapacity))}</strong>,
             <strong key="g">{usd(sum((s) => Math.max(0, s.quotaNeeded - s.existingCapacity)))}</strong>,
             "",
-            "",
-            <strong key="q">{usd(plan.segments.reduce((a, s) => a + s.quotaNeeded, 0))}</strong>,
-            <strong key="c">{usd(plan.segments.reduce((a, s) => a + s.existingCapacity, 0))}</strong>,
           ]]}
         />
         {plan.totalHires > 0 && (
-          <dl className="mt-3 grid gap-x-4 gap-y-3 text-sm sm:grid-cols-[150px_1fr]">
+          <dl className="mt-3 grid gap-x-4 gap-y-3 text-sm sm:grid-cols-[180px_1fr]">
             <dt className="font-medium">Without these hires</dt>
-            <dd>Today&apos;s AEs cover {usd(sum((s) => s.existingCapacity))} of the {usd(sum((s) => s.quotaNeeded))} quota, putting about {usd(sum((s) => Math.max(0, s.quotaNeeded - s.existingCapacity)) * inputs.attainmentFactor)} of new-logo ARR at risk.{q1Late > q1Short + 1000 && ` If offers slip a month, the Q1 shortfall grows from ${usd(q1Short)} to ${usd(q1Late)}.`}</dd>
+            <dd>Today&apos;s AEs cover {usd(sum((s) => s.existingCapacity))} of the {usd(sum((s) => s.quotaNeeded))} quota, putting about {usd(sum((s) => Math.max(0, s.quotaNeeded - s.existingCapacity)) * inputs.attainmentFactor)} of new-logo ARR at risk.</dd>
             <dt className="font-medium">What it costs and buys</dt>
-            <dd>{usd(totalOte(plan))} of OTE a year: {usd(plan.hireCostOte)} for AEs and {usd(supportOte(plan))} for SEs and CSMs. New AE pay runs {payByQuarter.every((v) => v === payByQuarter[0]) ? `${usd(payByQuarter[0])} a quarter` : payByQuarter.map((v, q) => `${usd(v)} in Q${q + 1}`).join(", ")} in FY27. It adds {usd(sum((s) => s.capacity - s.existingCapacity))} of quota capacity in FY27, {ratioX(sum((s) => s.capacity - s.existingCapacity) / plan.hireCostOte, 1)} the AE OTE while they ramp and {ratioX(inputs.quotaMultiple, 1)} after.</dd>
+            <dd>{usd(totalOte(plan))} of OTE a year ({usd(plan.hireCostOte)} for AEs) for {usd(sum((s) => s.capacity - s.existingCapacity))} of FY27 quota capacity.</dd>
             {plan.seHires + plan.csmHires > 0 && (
               <>
                 <dt className="font-medium">Why SEs and CSMs</dt>
-                <dd>One SE covers {inputs.aesPerSe} MM and ENT AEs ({plan.seNeeded} needed, {inputs.currentSes} today). One CSM covers {SEGS.map((s) => `${inputs.logosPerCsm[s]} ${s}`).join(", ")} customers ({plan.csmNeeded} needed, {inputs.currentCsms} today).</dd>
+                <dd>One SE covers {inputs.aesPerSe} MM and ENT AEs, and one CSM covers {SEGS.map((s) => `${inputs.logosPerCsm[s]} ${s}`).join(", ")} customers. SEs start with their AEs; CSMs as customers are added.</dd>
               </>
             )}
             {scenario === "Base" && (
               <>
                 <dt className="font-medium">If the CFO says no</dt>
-                <dd>The Conservative plan is {plans.Conservative.totalHires} AEs and {usd(totalOte(plans.Conservative))} of OTE.</dd>
+                <dd>Fall back to Conservative: {plans.Conservative.totalHires} AEs, {usd(totalOte(plans.Conservative))} of OTE. With no hires, today&apos;s AEs would have to average {pct(plan.newLogoNeeded / Math.max(1, sum((x) => x.existingCapacity)))} of quota, not {pct(inputs.attainmentFactor)}.</dd>
               </>
             )}
           </dl>

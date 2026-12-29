@@ -21,8 +21,8 @@ export const PRIOR_WEEK = "2026-11-06";
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 // ---------- weekly pipeline waterfall ----------
-export type WaterfallStep = "Created" | "Pulled in" | "Increased" | "Decreased" | "Won" | "Lost" | "Pushed out";
-export const WATERFALL_STEPS: WaterfallStep[] = ["Created", "Pulled in", "Increased", "Decreased", "Won", "Lost", "Pushed out"];
+export type WaterfallStep = "Created" | "Pulled in" | "Increased" | "Decreased" | "Won" | "Lost" | "Slipped out";
+export const WATERFALL_STEPS: WaterfallStep[] = ["Created", "Pulled in", "Increased", "Decreased", "Won", "Lost", "Slipped out"];
 const INFLOW = new Set<WaterfallStep>(["Created", "Pulled in", "Increased"]);
 
 export interface Waterfall {
@@ -59,7 +59,7 @@ export function waterfall(ds: Dataset, segment?: Segment): Waterfall {
     } else if (wasIn && !isIn) {
       if (o.isWon) add("Won", prev!.amount, o.oppId);
       else if (o.isClosed) add("Lost", prev!.amount, o.oppId);
-      else add("Pushed out", prev!.amount, o.oppId);
+      else add("Slipped out", prev!.amount, o.oppId);
     } else if (!wasIn && isIn) {
       const prevWasOpenSqoOtherQuarter = prev !== null && prev.isOpenSqo;
       add(prevWasOpenSqoOtherQuarter ? "Pulled in" : "Created", now.amount, o.oppId);
@@ -118,7 +118,7 @@ export interface BacktestRow {
  * For Q1–Q3 FY2026, rebuild what the expected-value forecast would have said at the start of week 7,
  * using each deal's SQO and close dates (stage inferred from how far through its cycle it was).
  * Caveat (shown in the UI): it uses final close dates, so it can't see deals that slipped out, and it
- * flatters the forecast. It is a reconstruction, not stored history.
+ * flatters the forecast. Win rates count only deals closed by each week 7. It is a reconstruction, not stored history.
  */
 export function backtest(ds: Dataset): BacktestRow[] {
   const quarters = [
@@ -127,9 +127,10 @@ export function backtest(ds: Dataset): BacktestRow[] {
     { q: "Q3 FY2026", start: "2026-07-01" },
   ];
   const newLogo = ds.opportunities.filter((o) => o.type === "New Logo" && o.isClosed);
-  const wr = segmentWinRates(ds);
   return quarters.map(({ q, start }) => {
     const asOf = new Date(Date.parse(start) + 42 * 86_400_000).toISOString().slice(0, 10);
+    // Only results known by then: deals that closed later must not shape the rate.
+    const wr = segmentWinRates(ds, asOf);
     const inQ = newLogo.filter((o) => quarterOf(o.closeDate) === q);
     const actual = sum(inQ.filter((o) => o.isWon).map((o) => o.amount));
     const wonBy = sum(inQ.filter((o) => o.isWon && o.closeDate <= asOf).map((o) => o.amount));

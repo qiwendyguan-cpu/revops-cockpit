@@ -55,6 +55,13 @@ const nextThursday = () => {
   return d.toISOString().slice(0, 10);
 };
 
+/** "Thursday, Nov 19", or a day before it. */
+const callDay = (before = 0) => {
+  const d = new Date(`${nextThursday()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - before);
+  return `${d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}, ${shortDate(d.toISOString().slice(0, 10)).split(",")[0]}`;
+};
+
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const RULES = {
   coverage: { threshold: 2.5, fromWeek: 6 },
@@ -94,7 +101,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       rule: `Fires when a segment's coverage < ${RULES.coverage.threshold}x from week ${RULES.coverage.fromWeek} (now week ${week}).`,
       recommendation: `This quarter: run a close plan on the ${late.length} late-stage ${s.segment} deals, with an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so rebuilding ${s.segment} outbound belongs in the Q1 plan.`,
       owner: managerOf(s.segment),
-      timing: "This week",
+      timing: callDay(),
       evidenceHref: dealsHref({ ids: late.map((o) => o.oppId), title: `The ${late.length} late-stage ${s.segment} deals closing this quarter` }),
       evidenceLabel: `late-stage ${s.segment} deals`,
       cta: "See the deals",
@@ -125,7 +132,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       rule: `Fires when a rep's SQL→SQO rate is ≥ ${RULES.looseQual.qualPts * 100} pts above the team AND their win rate is ≥ ${RULES.looseQual.winPts * 100} pts below.`,
       recommendation: `Re-review ${r.repName.split(" ")[0]}'s ${r.dealsOpen} open SQOs against MEDDPICC exit criteria in this week's 1:1; route ${topSdr[0]}'s meetings round-robin instead of to one AE.`,
       owner: managerOf(r.segment),
-      timing: "This week",
+      timing: callDay(1),
       evidenceHref: oneOnOne(r.repId, r.repName),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
       cta: `Open ${r.repName.split(" ")[0]}'s 1:1`,
@@ -178,8 +185,8 @@ export function computeRisks(ds: Dataset): Risk[] {
       rule: `Fires when deals worth ≥ ${usd(RULES.slip.minTotal)} move out of the quarter in one week.`,
       recommendation: "In Thursday's forecast call, each owner gives the reason and a dated next step; managers join the next customer call on any deal pushed 2+ times.",
       owner: [...new Set(slipped.map((s) => s.opp.segment))].map(managerOf).join(", "),
-      timing: `Thursday, ${shortDate(nextThursday()).split(",")[0]}`,
-      evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: `Deals that slipped out of Q4 this week (amounts now; ${usd(slippedPrev)} last week)` }),
+      timing: callDay(),
+      evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: "Deals that slipped out of Q4 this week" }),
       evidenceLabel: `${slipped.length} slipped deals`,
       cta: "See the deals",
     });
@@ -225,7 +232,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     const atRisk = sum(junkReps.map((r) => r.openAtRisk));
     risks.push({
       id: "junk",
-      action: "Coach the placeholder-heavy reps; block placeholders at save",
+      action: `Get ${junkReps.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")} to fill in the missing deal fields; block placeholders at save`,
       title: "Late-stage forecast rests on placeholder data",
       scope: junkReps.map((r) => r.ownerName).join(", "),
       horizon: "structural",
@@ -238,7 +245,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       recommendation: "Block stage moves when a required field is a placeholder; pre-fill Metrics, Pain and Champion from call notes so reps only confirm; review these reps' stage 3–4 deals first.",
       owner: "RevOps, with each rep's manager",
       timing: "Before next forecast call",
-      evidenceHref: dealsHref({ ids: atRiskDeals(ds, junkReps.map((r) => r.ownerId)).map((o) => o.oppId), title: "Open stage 3–4 deals of the placeholder-heavy reps" }),
+      evidenceHref: dealsHref({ ids: atRiskDeals(ds, junkReps.map((r) => r.ownerId)).map((o) => o.oppId), title: "Late-stage deals with missing answers" }),
       evidenceLabel: "late-stage deals with placeholder fields",
       cta: "See the deals",
     });

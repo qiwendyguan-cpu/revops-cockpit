@@ -73,7 +73,6 @@ export function templateNarrative(w: Wbr): NarrativeResult {
       headline: `${w.quarter} is ${w.status} against quota.`,
       bullets: [
         { text: `We closed ${usd(wonDelta)} this week, taking won to ${usd(w.won.now)}.`, cites: ["won.now", "won.prev"] },
-        { text: `Enterprise coverage is ${ratioX(w.segments[ent].coverage)} against the ${ratioX(w.segments[ent].requiredCoverage)} its win rate requires; its forecast is ${usd(w.segments[ent].winRateForecast)} on a ${usd(w.segments[ent].quota)} quota.`, cites: [`segments[${ent}].coverage`, `segments[${ent}].requiredCoverage`, `segments[${ent}].winRateForecast`] },
         { text: `Enterprise created ${usd(w.segments[ent].pace.runRate)} a week of pipeline closing in Q4 over the last four weeks, so the quarter rests on its late-stage deals; outbound is a Q1 fix.`, cites: [`segments[${ent}].pace`] },
       ],
       ask: w.commit.now < w.forecast.value ? `Which number goes to the board, the ${usd(w.forecast.value)} forecast or the managers' ${usd(w.commit.now)} commit?` : qr[0] ? `${qr[0].action}.` : "No action needed.",

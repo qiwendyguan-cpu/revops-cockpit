@@ -17,9 +17,17 @@ const QUESTION: Record<string, string> = {
   Competition: "Who else are they looking at?",
 };
 
+/** What usually holds a deal in each stage, asked directly. */
+const STUCK: Record<string, string> = {
+  "1": "What problem did they agree to solve, and when is the demo?",
+  "2": "What did the demo prove, and who agreed to start a POC?",
+  "3": "Are the POC success criteria in writing, and what date does it end?",
+  "4": "What is left before signature, and who on their side owns it?",
+};
+
 export function dealQuestion(o: Opportunity, code: string): string | null {
   if (o.isClosed) return null;
-  if (code === "stale") return `What moves it out of ${stageShort(o.stage)} this week?`;
+  if (code === "stale") return STUCK[o.stage[0]] ?? `What moves it out of ${stageShort(o.stage)} this week?`;
   if (code === "pushed" || code === "slipped")
     return o.prev && o.closeDate < o.prev.closeDate ? `What changed to bring the close date in from ${shortDate(o.prev.closeDate)}?` : "Why does the date keep moving, and what is the next dated step?";
   if (code === "meddpicc") {
@@ -31,6 +39,15 @@ export function dealQuestion(o: Opportunity, code: string): string | null {
     return fields.length ? fields.map((g) => QUESTION[g] ?? `Is the ${g.toLowerCase()} right?`).join(" ") : null;
   }
   return code === "default-amount" ? "Confirm the amount with the buyer." : null;
+}
+
+/** The one or two questions to open a 1:1 with: the date if it keeps moving, then the biggest unknowns. */
+export function openingQuestion(o: Opportunity, codes: string[]): string {
+  const date = codes.find((c) => c === "slipped" || c === "pushed");
+  const gap = codes.find((c) => c === "meddpicc" || c === "fit");
+  const first = date ? dealQuestion(o, date) : codes.includes("stale") ? dealQuestion(o, "stale") : null;
+  const second = gap ? dealQuestion(o, gap)?.match(/[^?]+\?/)?.[0] : null;
+  return [first, second].filter(Boolean).join(" ") || "What is the next dated step, and who owns it?";
 }
 
 /** For a lost deal: what to learn from it. */

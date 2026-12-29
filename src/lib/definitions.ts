@@ -65,9 +65,14 @@ export const METRICS = {
     definition: "Closed won + each open Q4 SQO × its segment's past win rate. The range around it applies this method's best and worst misses at week 7 of Q1–Q3.",
     source: "history.ts winRateForecast(), forecastRange(…, \"winRate\")",
   },
+  coaching: {
+    label: "What to work on",
+    definition: "The first thing to coach, from the AE's numbers. \"Turn on activity sync\" = activity under 70% of peers with normal pipeline, so the CRM is missing it. \"Review recent losses\" = win rate under three-quarters of the team's.",
+    source: "coach.ts",
+  },
   projectedAttainment: {
     label: "% of quota (projected attainment)",
-    definition: "Win-rate forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. 97% and up is on track, 75–96% is watch, below that is at risk.",
+    definition: "Forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. 97% and up is on track, 75–96% is watch, below that is at risk.",
     source: "metrics.ts repScorecard(), history.ts winRateForecast()",
   },
   sqlToSqo: {
@@ -107,7 +112,7 @@ export const METRICS = {
   },
   waterfall: {
     label: "Pipeline waterfall",
-    definition: "How Q4 open pipeline moved in the last 7 days: start (last week) + new SQOs + pulled in ± amount changes − won − lost − pushed out = end (today).",
+    definition: "How Q4 open pipeline moved in the last 7 days: start (last week) + new SQOs + pulled in ± amount changes − won − lost − slipped out = end (today).",
     source: "history.ts waterfall()",
   },
   slipped: {
@@ -296,7 +301,7 @@ export const METRICS = {
     source: "metrics.ts conversion()",
   },
   repForecast: {
-    label: "Win-rate forecast",
+    label: "Forecast",
     definition: "Closed won this quarter + each open Q4 SQO × the segment's historical SQO win rate. The range applies the method's best and worst Q1–Q3 backtest errors.",
     source: "metrics.ts repScorecard()",
   },
@@ -332,7 +337,7 @@ export const METRICS = {
   },
   stageMethod: {
     label: "CRM default forecast",
-    definition: "What the CRM shows out of the box: closed won + each open deal × a fixed probability for its stage (10% Qualified, 25% Demo, 50% POC, 75% Proposal). Shown to compare with the win-rate forecast.",
+    definition: "What the CRM shows out of the box: closed won + each open deal × a fixed probability for its stage (10% Qualified, 25% Demo, 50% POC, 75% Proposal). Shown to compare with our forecast.",
     source: "history.ts backtest()",
   },
   forecastAccuracy: {
@@ -362,7 +367,7 @@ export const METRICS = {
   },
   cacPayback: {
     label: "CAC payback",
-    definition: "Months of gross profit to recover acquisition cost: prior-quarter S&M ÷ (new ARR × gross margin ÷ 12). Under 18 months is healthy.",
+    definition: "Months of gross profit to recover acquisition cost: prior-quarter S&M ÷ (new-logo + expansion ARR × gross margin ÷ 12). Under 18 months is healthy.",
     source: "analysis.ts efficiencyByQuarter()",
   },
   netNewArr: {
@@ -387,7 +392,7 @@ export const METRICS = {
   },
   healthScore: {
     label: "Health score",
-    definition: "0–100 customer health from usage and engagement signals. Under 50 = at risk.",
+    definition: "0–100, taken as supplied on the customer record; the app does not calculate it. Under 50 = at risk.",
     source: "Customer ARR records",
   },
 } satisfies Record<string, MetricDef>;

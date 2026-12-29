@@ -31,13 +31,13 @@ export default async function Home() {
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota, {usd(w.shortfall)} short.
         </h2>
         {(() => {
-          const max = Math.max(w.quota, w.forecast.value) * 1.04;
+          const max = Math.max(w.quota, w.forecast.value);
           const at = (v: number) => `${(v / max) * 100}%`;
           return (
             <div className="mt-4">
-              {/* Phones have no room for "Gap" between Forecast and Quota, so it sits above the bar */}
+              {/* The names sit under the bar, so the gap is named above it */}
               {w.shortfall > 0 && (
-                <div aria-hidden className="relative h-5 text-xs text-[#a32020] sm:hidden">
+                <div aria-hidden className="relative h-5 text-xs text-[#a32020]">
                   <span className="absolute -translate-x-1/2" style={{ left: at((w.forecast.value + w.quota) / 2) }}>Gap</span>
                 </div>
               )}
@@ -50,9 +50,8 @@ export default async function Home() {
               {/* Each mark is named where it ends; the headline already gives the amounts */}
               <div aria-hidden className="relative mt-2 h-4 text-xs text-ink-2">
                 <span className="absolute left-0 whitespace-nowrap">Won {usd(w.won.now)}</span>
-                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast</span>
-                {w.shortfall > 0 && <span className="absolute hidden -translate-x-1/2 text-[#a32020] sm:block" style={{ left: at((w.forecast.value + w.quota) / 2) }}>Gap</span>}
-                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota</span>
+                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast<span className="hidden sm:inline"> {usd(w.forecast.value)}</span></span>
+                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota<span className="hidden sm:inline"> {usd(w.quota)}</span></span>
               </div>
             </div>
           );
@@ -74,7 +73,7 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
-              <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Overstated" : r.impactLabel.split(" (")[0]}</Pill>
+              <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
             <p className="mt-0.5 text-xs text-ink-2">{r.why}</p>
@@ -97,12 +96,12 @@ export default async function Home() {
       <Section title="Also on the list">
         <ul className="grid gap-x-14 gap-y-5 lg:grid-cols-3">
           {[...structural].sort((a, b) => rank(a.timing) - rank(b.timing)).map((r) => (
-            <li key={r.id}>
+            <li key={r.id} className="flex flex-col items-start">
               <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
               <p className="mt-1 text-sm font-medium">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
               <p className="mt-0.5 text-xs text-ink-2">{r.owner} · {r.timing}</p>
-              <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit text-xs font-medium text-link hover:underline">{r.cta} →</Link>
+              <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit mt-auto pt-1 text-xs font-medium text-link hover:underline">{r.cta} →</Link>
             </li>
           ))}
         </ul>

@@ -10,7 +10,7 @@ import { getDataset } from "@/lib/data";
 import { repeatPushers, winRates } from "@/lib/analysis";
 import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
 import { repCoaching } from "@/lib/coach";
-import { dealQuestion, lossQuestion } from "@/lib/dealQuestions";
+import { lossQuestion, openingQuestion } from "@/lib/dealQuestions";
 import type { Opportunity } from "@/lib/dataset";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref, type DealFilters } from "@/lib/links";
@@ -93,10 +93,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const closing = rep?.coach.text === "Close late-stage deals";
   const losses = rep?.coach.text === "Review recent losses";
   const top = rep && losses ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).sort((a, b) => b.closeDate.localeCompare(a.closeDate)).slice(0, 3) : rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && !o.isClosed && o.isSqo && (closing ? quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage) : dealFlags(o, p75).length > 0)).sort((a, b) => (closing ? a.closeDate.localeCompare(b.closeDate) : Number(moving(b)) - Number(moving(a))) || b.amount - a.amount).slice(0, 3) : [];
-  const defending = rep?.coach.text === "Defend the commit";
-  const defend = losses || defending ? ds.opportunities.filter((o) => o.ownerId === rep!.repId && o.type === "New Logo" && !o.isClosed && o.forecastCategory === "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((a, b) => b.amount - a.amount).slice(0, 3) : [];
+  const defend = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && !o.isClosed && o.forecastCategory === "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((a, b) => b.amount - a.amount).slice(0, 3) : [];
   const pushedSome = rep && losses && !defend.length ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && !o.isClosed && o.isSqo && moving(o)).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 3) : [];
-  const short = rep?.coach.text === "Build pipeline";
+  const short = rep?.coach.text === "Close late-stage deals, then build Q1";
   const q4Open = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER) : [];
   const q4Sum = q4Open.reduce((a, o) => a + o.amount, 0);
   const q4Lost = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon && quarterOf(o.closeDate) === CURRENT_QUARTER) : [];
@@ -130,7 +129,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const plainTitle = simple ? `${count} deal${deals.length === 1 ? "" : "s"}${f.quarter ? " closing in Q4" : ""}` : `${deals.length} deal${deals.length === 1 ? " matches" : "s match"} these filters`;
 
   const sortLink = (key: NonNullable<DealFilters["sort"]>, label: string, arrow: string) => (
-    <Link href={isBare ? (f.sort === key ? "/deals" : `/deals?sort=${key}`) : dealsHref({ ...f, sort: f.sort === key ? undefined : key })} scroll={false} aria-label={`Sort by ${label.toLowerCase()}${f.sort === key ? " (on)" : ""}`} className={`hit gap-1 hover:underline ${f.sort === key ? "font-semibold text-ink" : ""}`}>
+    <Link href={isBare ? (f.sort === key ? "/deals" : `/deals?sort=${key}`) : dealsHref({ ...f, sort: f.sort === key ? undefined : key })} scroll={false} aria-label={`Sort by ${label.toLowerCase()}${f.sort === key ? " (on)" : ""}`} className={`hit gap-1 hover:underline ${f.sort === key ? "font-semibold text-ink underline underline-offset-4" : ""}`}>
       {label} <span aria-hidden>{f.sort === key ? arrow : <ArrowUpDown size={12} />}</span>
     </Link>
   );
@@ -138,11 +137,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const rest = top.filter((o) => !defend.includes(o));
   const day = (o: Opportunity) => shortDate(o.closeDate).split(",")[0];
   const reasons = (o: Opportunity, n: number) => dealFlags(o, p75).slice(0, n).map((x) => (x.code === "meddpicc" ? `${x.label}.` : x.reason)).join(" ");
-  // The weakest point decides the question: missing answers on a Commit deal, otherwise its first flag.
-  const topQuestion = (o: Opportunity) => {
-    const codes = dealFlags(o, p75).map((x) => x.code);
-    return dealQuestion(o, o.forecastCategory === "Commit" && codes.includes("meddpicc") ? "meddpicc" : (codes[0] ?? "")) ?? "What is the next dated step?";
-  };
+  const topQuestion = (o: Opportunity) => openingQuestion(o, dealFlags(o, p75).map((x) => x.code));
 
   const filters = (
       <div className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
@@ -160,7 +155,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             </Link>
           )}
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+        <div className="mt-3 flex items-center gap-x-2 gap-y-1.5 overflow-x-auto whitespace-nowrap text-xs sm:flex-wrap [&>*]:shrink-0">
           <span className="font-medium text-ink-2">Show:</span>
           {(
             [
@@ -207,9 +202,19 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       )}
       <PageHeader
         title={isBare ? `${flagged} of ${deals.length} open Q4 deals are stale, pushed or slipped` : (drill ?? (rep && !f.ids ? `${rep.repName}: 1:1 view` : plainTitle))}
-        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first. Managers: get a dated next step on each before Thursday's forecast call" : flagged ? `; ${flagged} stale, pushed or slipped` : ""}.${f.title && quick.length ? ` Narrowed from: ${f.title}.` : ""}`}
+        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first. Managers: get a dated next step on each before Thursday's forecast call" : flagged ? `; ${flagged} stale, pushed or slipped` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}${f.title && quick.length ? ` Narrowed from: ${f.title}.` : ""}`}
       />
 
+      {onlyForecast && !f.owner && !f.segment && (
+        <div className="tabular -mt-3 mb-4 text-sm">
+          <p className="font-medium">How this makes the {usd(segs.reduce((a, x) => a + winRateForecast(ds, x.segment), 0))} forecast</p>
+          <ul>
+            {segs.map((x) => (
+              <li key={x.segment}>{x.segment}: {usd(x.won)} won + {usd(x.openPipeline)} open × {pct(winRate(x.segment))} past win rate = <span className="font-medium">{usd(winRateForecast(ds, x.segment))}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
       {bridge && (
         <p className="tabular -mt-3 mb-4 text-sm">
           <span className="font-medium">How this makes the forecast: </span>
@@ -228,6 +233,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               ["Q4 won", usd(rep.score?.won ?? 0), `commit ${usd(rep.score?.commit ?? 0)}`],
               ["Coverage", ratioX(rep.score?.coverage ?? null), `needs ${ratioX(needed(rep.segment))}`],
               ["Win rate", rep.win?.closed ? pct(rep.win.winRate) : "–", `team ${pct(team)}`],
+              ...(rep.score?.ramp ? [["Ramp SQOs", `${rep.score.ramp.sqos} of ${rep.score.ramp.target}`, "in the first 180 days"]] : []),
               ["Meetings a week", rep.act ? rep.act.meetings.toFixed(1) : "–", rep.act?.vsPeers ? `activity ${pct(rep.act.vsPeers)} of peers` : ""],
             ].map(([k, v, note]) => (
               <div key={k}>
@@ -264,8 +270,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 <Th right metric="amount" sort={f.sort === "amount" ? "descending" : undefined}>{sortLink("amount", "Amount", "↓")}</Th>
                 {!f.owner && <Th className="hidden sm:table-cell">Owner</Th>}
                 <Th className="hidden sm:table-cell" metric="stage" sort={f.sort === "stage" ? "descending" : undefined}>{sortLink("stage", "Stage", "↓")}</Th>
-                <Th right metric="closeDate" sort={f.sort === "close" ? "ascending" : undefined}>{sortLink("close", "Close date", "↑")}</Th>
-                <Th metric="dealFlags">Flags</Th>
+                <Th right className="hidden sm:table-cell" metric="closeDate" sort={f.sort === "close" ? "ascending" : undefined}>{sortLink("close", "Close date", "↑")}</Th>
+                <Th className="hidden sm:table-cell" metric="dealFlags">Flags</Th>
               </tr>
             </thead>
             <tbody>
@@ -280,7 +286,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                   <tr key={o.oppId} className="border-b border-black/5 hover:bg-black/[.02]">
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
-                      <div className="min-w-[150px] text-xs text-ink-2 sm:whitespace-nowrap"><span className="hidden sm:inline">{o.oppId} · </span>{o.segment}<span className="hidden sm:inline"> · {o.source}</span><span className="sm:hidden">{f.owner ? "" : ` · ${o.ownerName}`} · {o.isWon ? "Won" : o.isClosed ? "Lost" : stageShort(o.stage)}</span></div>
+                      <div className="min-w-[150px] text-xs text-ink-2 sm:whitespace-nowrap"><span className="hidden sm:inline">{o.oppId} · </span>{o.segment}<span className="hidden sm:inline"> · {o.source}</span><span className="sm:hidden">{f.owner ? "" : ` · ${o.ownerName}`} · {o.isWon ? "Won" : o.isClosed ? "Lost" : stageShort(o.stage)} · <span className="whitespace-nowrap">{o.isClosed ? "closed" : "closes"} {shortDate(o.closeDate).split(",")[0]}</span></span></div>
                       {flags.length > 0 && <div className="mt-1 text-xs sm:hidden"><span className={tone(flags[0]) === "bad" ? "text-[#a32020]" : tone(flags[0]) === "warn" ? "text-[#7a5300]" : "text-ink-2"}>{flags[0].label}</span>{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
@@ -294,16 +300,16 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                         {[!o.isClosed && o.forecastCategory, o.prev && o.prev.stage !== o.stage && `was ${stageShort(o.prev.stage)}`, !o.prev && "new"].filter(Boolean).join(" · ")}
                       </div>
                     </td>
-                    <td className="h-9 px-2 py-1 sm:px-3 text-right">
+                    <td className="hidden h-9 px-2 py-1 text-right sm:table-cell sm:px-3">
                       <span className="whitespace-nowrap">{shortDate(o.closeDate)}</span>
                       {dateChanged && <div className="whitespace-nowrap text-xs text-ink-2">{o.closeDate > o.prev!.closeDate ? "pushed from" : "pulled in from"} {shortDate(o.prev!.closeDate).split(",")[0]}</div>}
                     </td>
-                    <td className="h-9 px-2 py-1 sm:px-3">
+                    <td className="hidden h-9 px-2 py-1 sm:table-cell sm:px-3">
                       <div className="flex flex-wrap gap-1">
-                        {flags.slice(0, 2).map((x) => (
+                        {flags.slice(0, 1).map((x) => (
                           <Pill key={x.code} tone={tone(x)} title={x.reason}>{x.label}</Pill>
                         ))}
-                        {flags.length > 2 && <span className="self-center text-xs text-ink-2" title={flags.slice(2).map((x) => x.label).join(", ")}>+{flags.length - 2}</span>}
+                        {flags.length > 1 && <span className="self-center text-xs text-ink-2" title={flags.slice(1).map((x) => x.label).join(", ")}>+{flags.length - 1}</span>}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}
                       {flags[0] && <div className="mt-0.5 hidden text-xs text-ink-2 sm:block">{flags[0].reason}</div>}

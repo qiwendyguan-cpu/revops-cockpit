@@ -89,7 +89,7 @@ export default async function FunnelPage() {
             rows={all.steps.map((st, k) => [
               stageShort(st.stage),
               <CellBar key="b" value={st.rate ?? 0} max={1} strong={st === worst} target={avg(all.steps.map((x) => x.rate ?? 0))} text={pct(st.rate)} />,
-              ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-[#fff4d6] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
+              ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
               st.lostHere,
               stuckLink(st.stage),
             ])}

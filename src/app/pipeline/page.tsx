@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { WaterfallChart } from "@/components/charts";
-import { Attainment, attTone, CellBar, ChartLinks, PageHeader, Pill, Section, SimpleTable, Th, ZeroBar } from "@/components/ui";
+import { AttBar, attTone, CellBar, ChartLinks, PageHeader, Section, SimpleTable, Th, ZeroBar } from "@/components/ui";
 import { repCoaching } from "@/lib/coach";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
@@ -17,7 +17,6 @@ import { MANAGERS } from "@/lib/team";
 import { buildWbr } from "@/lib/wbr";
 
 export const metadata: Metadata = { title: "Pipeline & forecast" };
-const SMALL_SAMPLE = 15;
 const miss = (v: number) => (Math.abs(v) < 0.005 ? "On target" : `${pct(Math.abs(v))} ${v >= 0 ? "high" : "low"}`);
 
 /** A number that drills to the deals behind it. */
@@ -79,7 +78,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const coach = new Map(coached.map((r) => [r.repId, r.coach]));
   const rank = new Map(coached.map((r, k) => [r.repId, k]));
   const aes = [...repScorecard(ds)].sort((a, b) => (rank.get(a.repId) ?? 99) - (rank.get(b.repId) ?? 99));
-  const pushedOut = wf.steps.find((s) => s.step === "Pushed out");
+  const pushedOut = wf.steps.find((s) => s.step === "Slipped out");
   const moved = wf.end - wf.start;
   const low = Math.min(...waterfallLevels(wfData));
   const axisFrom = low > 0.6 * wf.start ? Math.floor(low / 5e5) * 5e5 : 0;
@@ -123,7 +122,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     <td className="h-9 px-2 py-1 sm:px-3 font-medium">{s.segment}</td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right"><L strong href={openQ4(s.segment)}>{usd(s.winRateForecast)}</L></td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
-                      <Attainment value={att} text={pct(att)} />
+                      <AttBar value={att} />
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(s.quota)}</td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
@@ -143,7 +142,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               <tr className="border-t border-black/20 font-semibold">
                 <td className="h-9 px-2 py-1 sm:px-3">Total</td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right"><L href={openQ4()}>{usd(w.forecast.value)}</L></td>
-                <td className="h-9 px-2 py-1 sm:px-3 text-right"><Attainment value={w.forecast.attainment} text={pct(w.forecast.attainment)} /></td>
+                <td className="h-9 px-2 py-1 sm:px-3 text-right"><AttBar value={w.forecast.attainment} /></td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(w.quota)}</td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right"><L href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>{usd(w.won.now)}</L></td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right">
@@ -162,12 +161,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         </p>
         <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">How far each method missed the actual in past quarters</h3>
         <p className="mb-3 mt-0.5 text-xs text-ink-2">
-          Rebuilt from deal dates at week 7 of each quarter. {backtest(ds).every((b) => Math.abs(b.error) > Math.abs(b.winRateError)) && "The CRM default missed by more every time, so this forecast uses each segment's win rate whatever the deal's stage. "}Past manager commits weren&apos;t stored, so commit has no track record.
+          Rebuilt at week 7 of each quarter with the win rates known by then. It can&apos;t see deals that slipped, so real misses would likely be larger. Past manager commits weren&apos;t stored.
         </p>
         <SimpleTable
-          phoneHide={[3, 4]}
+          phoneHide={[2, 3, 4]}
           head={["Quarter", { label: "Our forecast, error", metric: "forecastAccuracy" }, { label: "CRM default, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
-          rows={backtest(ds).map((b) => [b.quarter, <ZeroBar key="f" value={b.winRateError} max={0.6} text={miss(b.winRateError)} />, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
+          rows={backtest(ds).map((b) => [<span key="q">{b.quarter}<span className="block text-xs text-ink-2 sm:hidden">CRM: {miss(b.error)}</span></span>, <ZeroBar key="f" value={b.winRateError} max={0.6} text={miss(b.winRateError)} />, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
         />
       </Section>
 
@@ -178,7 +177,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           const short = byShortfall.filter((x) => (x.coverage ?? 0) < need(x));
           return short.length ? short.map((x) => `${x.segment} has ${ratioX(x.coverage)} coverage and needs ${ratioX(need(x))}`).join("; ") : "Every segment has the coverage it needs";
         })()}
-        subtitle="Open Q4 pipeline ÷ what's left of quota. Needed = 1 ÷ the segment's past win rate, and never under 3x."
+        subtitle="Open Q4 pipeline ÷ what's left of quota. Needed = 1 ÷ the segment's past win rate, and never under 3x. Win rates cover every new-logo SQO closed since November 2025."
         takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} work the late-stage deals this quarter and bring a Q1 pipeline plan to the next weekly review. Pipeline created now rarely closes in Q4.`}
       >
         <ScrollArea label="Coverage by segment">
@@ -186,8 +185,9 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Segment</Th>
-                <Th right metric="coverage">Coverage<span className="hidden sm:inline"> (line = needed)</span></Th>
+                <Th right metric="coverage">Coverage (line = needed)</Th>
                 <Th right metric="requiredCoverage">Needed</Th>
+                <Th right metric="winRate">Past win rate</Th>
                 <Th right metric="openPipeline">Open Q4 pipeline</Th>
                 <Th right>Open Q1 FY27 pipeline</Th>
                 <Th right metric="createdPerWeek">Q4 pipeline added / week</Th>
@@ -205,10 +205,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     <td className="px-2 py-1 text-right sm:px-3">
                       <CellBar value={s.coverage ?? 0} max={5} target={need(s)} tone={ratio >= 1 ? "neutral" : ratio >= 0.85 ? "warn" : "bad"} text={ratioX(s.coverage)} />
                     </td>
-                    <td className="px-2 py-1 text-right sm:px-3">
-                      {ratioX(need(s))}
-                      {closed < SMALL_SAMPLE && <span className="ml-1 text-xs text-ink-2">(n={closed})</span>}
-                    </td>
+                    <td className="px-2 py-1 text-right sm:px-3">{ratioX(need(s))}</td>
+                    <td className="px-2 py-1 text-right sm:px-3">{pct(1 / (s.requiredCoverage ?? 3))} <span className="text-xs text-ink-2">of {closed}</span></td>
                     <td className="px-2 py-1 text-right sm:px-3"><L href={openQ4(s.segment)}>{usd(s.openPipeline)}</L></td>
                     <td className="px-2 py-1 text-right sm:px-3">
                       {next.length ? <L href={dealsHref({ ids: next.map((o) => o.oppId), title: `${s.segment} open pipeline closing in Q1 FY2027` })}>{usd(next.reduce((x, o) => x + o.amount, 0))}</L> : usd(0)}
@@ -257,9 +255,9 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="px-2 py-1 text-right sm:px-3">
                     {r.flags.includes("Loose qualification") ? (
                       // The forecast applies the segment win rate; this AE wins far less, so the % is overstated.
-                      <span title="Uses the segment win rate; this AE wins far less, so the real figure is lower."><Pill tone="warn">{pct(r.projectedAttainment)}</Pill><span className="block text-xs text-ink-2">overstated</span></span>
+                      <span title="Uses the segment win rate; this AE wins far less, so the real figure is lower."><AttBar value={r.projectedAttainment} tone="warn" /><span className="block text-xs text-ink-2">overstated</span></span>
                     ) : (
-                      <Attainment value={r.projectedAttainment} text={pct(r.projectedAttainment)} />
+                      <AttBar value={r.projectedAttainment} />
                     )}
                   </td>
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
@@ -270,7 +268,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3"><L href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })}>{usd(r.winRateForecast)}</L></td>
                   <td className="px-2 py-1 text-right sm:px-3"><L href={dealsHref({ owner: r.repId, forecast: "commit", type: "New Logo", quarter: "current", title: `${r.repName}: Commit (won + open Commit)` })}>{usd(r.commit)}</L></td>
-                  <td className="px-2 py-1 text-right sm:px-3">{usd(r.won)}</td>
+                  <td className="px-2 py-1 text-right sm:px-3">{r.won > 0 ? <L href={dealsHref({ owner: r.repId, status: "won", type: "New Logo", quarter: "current", title: `${r.repName}: closed won this quarter` })}>{usd(r.won)}</L> : usd(0)}</td>
                   <td className="px-2 py-1 text-right sm:px-3">{ratioX(r.coverage)}</td>
                 </tr>
               ))}
@@ -283,9 +281,9 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       {/* What moved: waterfall plus the slipped deals */}
       <Section
         id="waterfall"
-        title={`${seg ?? "Q4"} pipeline ${moved < 0 ? "fell" : "grew"} ${usd(Math.abs(moved))} this week${pushedOut?.amount ? `; ${usd(pushedOut.amount)} was pushed out of Q4` : ""}`}
+        title={`${seg ?? "Q4"} pipeline ${moved < 0 ? "fell" : "grew"} ${usd(Math.abs(moved))} this week${pushedOut?.amount ? `; ${usd(pushedOut.amount)} slipped out of Q4` : ""}`}
         subtitle={`Open Q4 new-logo pipeline, ${shortDate("2026-11-06")} to ${shortDate(w.asOf)}. Click a bar for its deals.${axisFrom ? ` The axis starts at ${usd(axisFrom)}.` : ""}`}
-        takeaway={left.length || lostSegs.length ? `Do: ${[left.length ? "get a reason and a dated next step on each pushed-out deal" : "", lostSegs.length ? "log a loss reason on each lost one" : ""].filter(Boolean).join(", and ")}. Owner: ${[left.length ? `${names(leftSegs)} for pushed deals` : "", lostSegs.length ? `${names(lostSegs)} for losses` : ""].filter(Boolean).join("; ")}, on Thursday's forecast call.` : undefined}
+        takeaway={left.length || lostSegs.length ? `Do: ${[left.length ? "get a reason and a dated next step on each slipped deal" : "", lostSegs.length ? "log a loss reason on each lost one" : ""].filter(Boolean).join(", and ")}. Owner: ${[left.length ? `${names(leftSegs)} for slipped deals` : "", lostSegs.length ? `${names(lostSegs)} for losses` : ""].filter(Boolean).join("; ")}, on Thursday's forecast call.` : undefined}
         actions={
           <nav aria-label="Segment filter" className="flex gap-1 text-xs">
             {[undefined, ...SEGMENTS].map((s) => (
@@ -299,6 +297,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         <WaterfallChart
           data={wfData}
           axisFrom={axisFrom}
+          emphasis={pushedOut?.amount ? "Slipped out" : undefined}
           label="Waterfall of pipeline change this week"
           hrefs={Object.fromEntries(wf.steps.map((x) => [x.step, `/pipeline?${new URLSearchParams({ ...(seg ? { segment: seg } : {}), step: x.step })}#waterfall`]))}
         />
@@ -324,7 +323,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </Link>
           </div>
         )}
-        {stayed > 0 && <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{stayed} more deals pushed their date but stay in Q4.</p>}
+        {stayed > 0 && <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{stayed} more {stayed === 1 ? "deal" : "deals"} pushed the date but {stayed === 1 ? "stays" : "stay"} in Q4.</p>}
       </Section>
     </div>
   );

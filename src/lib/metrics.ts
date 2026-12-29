@@ -189,10 +189,11 @@ export interface RepScore extends ForecastRollup {
 }
 
 /** Historical SQO win rate per segment (new logo, all closed SQOs). Drives the headline forecast. */
-export function segmentWinRates(ds: Dataset): Record<Segment, number> {
+/** SQO win rate by segment. `asOf` counts only deals closed by that date, so a backtest can't use later results. */
+export function segmentWinRates(ds: Dataset, asOf?: string): Record<Segment, number> {
   const out = {} as Record<Segment, number>;
   for (const s of SEGMENTS) {
-    const closed = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === s && o.isSqo && o.isClosed);
+    const closed = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === s && o.isSqo && o.isClosed && (!asOf || o.closeDate <= asOf));
     out[s] = closed.filter((o) => o.isWon).length / Math.max(1, closed.length);
   }
   return out;

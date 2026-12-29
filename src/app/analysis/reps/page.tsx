@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountBars } from "@/components/charts";
-import { attTone, CellBar, PageHeader, Section, SimpleTable, SourceNote } from "@/components/ui";
-import { attainmentDistribution, rampAndProductivity, winRates } from "@/lib/analysis";
+import { AttBar, CellBar, PageHeader, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { attainmentDistribution, rampAndProductivity } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
 import { pct, shortDate, usd } from "@/lib/format";
@@ -15,7 +15,6 @@ export const metadata: Metadata = { title: "Rep performance" };
 export default async function RepsPage() {
   const ds = await getDataset();
   const dist = attainmentDistribution(ds);
-  const team = winRates(ds).team;
   const ramp = rampAndProductivity(ds);
   const sdrs = [...sdrMeetings(ds)].sort((a, b) => (a.heldRate ?? 1) - (b.heldRate ?? 1));
   const low = sdrs[0];
@@ -37,7 +36,7 @@ export default async function RepsPage() {
           <SimpleTable
             leftCols={[3]}
             phoneHide={[3]}
-            head={["AE", { label: "Q4 % of quota", metric: "projectedAttainment" }, { label: "FY26 attainment", metric: "attainmentFy" }, "What to work on", { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers"]}
+            head={["AE", { label: "Q4 % of quota", metric: "projectedAttainment" }, { label: "FY26 attainment", metric: "attainmentFy" }, { label: "What to work on", metric: "coaching" }, { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers"]}
             rows={rows.map((r) => [
               <span key="n">
                 <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.repName}</Link>{" "}
@@ -45,7 +44,7 @@ export default async function RepsPage() {
                 <span className="block text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
               </span>,
               <span key="q">
-                <CellBar value={r.score?.projectedAttainment ?? 0} max={1.6} target={1} tone={r.score?.flags.includes("Loose qualification") ? "warn" : attTone(r.score?.projectedAttainment) === "good" ? "neutral" : attTone(r.score?.projectedAttainment)} text={pct(r.score?.projectedAttainment ?? null)} />
+                <AttBar value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
                 {r.score?.flags.includes("Loose qualification") && <span className="block text-xs text-ink-2">overstated</span>}
               </span>,
               pct(r.attainment),
@@ -55,7 +54,7 @@ export default async function RepsPage() {
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. The line marks 100% of Q4 quota; red is under 75%, amber under 97% or overstated. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Review recent losses&quot; = win rate under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. The line marks 100% of Q4 quota; ✕ is under 75%, ! is under 97% or overstated.</SourceNote>
         </Section>
 
         <Section
@@ -83,9 +82,10 @@ export default async function RepsPage() {
           takeaway={`Do: pay SDRs on meetings held, not booked, and confirm each meeting the day before. Owner: ${MANAGERS.SDR} (SDR manager), from next month's plan.`}
         >
           <SimpleTable
+            leftCols={[1]}
             head={["SDR", "Held rate", "Booked", "Held"]}
             rows={sdrs.map((s) => [
-              <span key="n">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
+              <span key="n" className="sm:inline-block sm:min-w-[200px]">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
               <CellBar key="h" wide value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
               s.booked,
               s.held,

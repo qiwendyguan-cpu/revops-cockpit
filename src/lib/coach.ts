@@ -41,7 +41,7 @@ export function repCoaching(ds: Dataset) {
               : act?.flag === "Effort gap"
                 ? { text: "Set a meetings goal", ask: "Set a weekly meetings goal.", tone: "bad" }
                 : flags.includes("Pipeline short")
-                  ? { text: "Build pipeline", ask: "Block prospecting time and agree a weekly SQO goal.", tone: "warn" }
+                  ? { text: "Close late-stage deals, then build Q1", ask: "Work the late-stage deals for Q4, and agree a weekly SQO goal to build Q1 pipeline.", tone: "warn" }
                   : (score?.projectedAttainment ?? 1) < 1 && ((r.attainment ?? 0) < 0.75 || (score?.projectedAttainment ?? 1) < 0.75)
                     ? { text: "Close late-stage deals", ask: "Pick the three deals that can still close and set dated next steps.", tone: "warn" }
                     : { text: "On track for Q4", ask: (r.attainment ?? 1) < 0.75 ? "On track for Q4 but behind for the year. Re-date the deals below, and build Q1 pipeline now." : "Confirm the close date on each open deal.", tone: "good" };

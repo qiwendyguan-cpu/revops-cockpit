@@ -12,6 +12,7 @@ function citeLabel(path: string, wbr: Wbr): string {
   const risk = /^risks\[(\d+)\]/.exec(path);
   if (risk) return wbr.risks[Number(risk[1])]?.evidenceLabel ?? "risks";
   const seg = /^segments\[(\d+)\]/.exec(path);
+  if (seg && path.includes(".pace")) return "pipeline created each week";
   if (seg) return `${wbr.segments[Number(seg[1])]?.segment ?? "segment"} open Q4 pipeline`;
   const names: [string, string][] = [["won", "closed won this quarter"], ["openPipeline", "open Q4 pipeline"], ["commit", "commit"], ["waterfall", "pipeline change this week"], ["slipped", "deals that slipped out of Q4"], ["coverage", "pipeline coverage"], ["gap", "pipeline coverage"]];
   return names.find(([k]) => path.startsWith(k))?.[1] ?? "forecast";
@@ -21,6 +22,7 @@ function citeHref(path: string, wbr: Wbr): string {
   const risk = /^risks\[(\d+)\]/.exec(path);
   if (risk) return wbr.risks[Number(risk[1])]?.evidenceHref ?? "/";
   const seg = /^segments\[(\d+)\]/.exec(path);
+  if (seg && path.includes(".pace")) return "/analysis/funnel";
   if (seg) {
     const s = wbr.segments[Number(seg[1])];
     return s ? dealsHref({ segment: s.segment, status: "open", type: "New Logo", quarter: "current", title: `${s.segment} open Q4 pipeline` }) : "/pipeline#coverage";

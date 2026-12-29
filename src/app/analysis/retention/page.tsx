@@ -38,6 +38,8 @@ export default async function RetentionPage() {
   const low = done.reduce((a, e) => ((e.magicNumber ?? 9) < (a.magicNumber ?? 9) ? e : a));
   const planNrr = Number(ASSUMPTIONS.nrr?.value ?? 1.15);
 
+  const lowest = [...renewals].slice(0, 8).sort((a, c) => (a.healthScore ?? 100) - (c.healthScore ?? 100))[0];
+
   return (
     <>
       <PageHeader title="Revenue & retention" lead="Which renewals need a call, how much of the base we kept, and where expansion comes next." />
@@ -58,7 +60,7 @@ export default async function RetentionPage() {
                   <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">Health {r.healthScore} of 100</span></span>,
                   shortDate(r.renewalDate!).split(",")[0],
                   usd(r.arrNow),
-                  <CellBar key="h" value={r.healthScore ?? 0} max={100} target={50} text={String(r.healthScore ?? "–")} />,
+                  <CellBar key="h" value={r.healthScore ?? 0} max={100} target={50} strong={r === lowest} text={String(r.healthScore ?? "–")} />,
                   amOf(r.accountId),
                 ];
               })}
@@ -140,15 +142,15 @@ export default async function RetentionPage() {
 
         <Section
           id="spend"
-          title={`CAC pays back in ${Math.round(avgPayback)} months`}
-          subtitle={`Q1–Q3 average; each $1 of spend bought $${avgMagic.toFixed(2)} of net new ARR. Magic number = net new ARR ÷ prior-quarter spend; above 0.75 is healthy. Payback = that spend ÷ gross new ARR at ${pct(GROSS_MARGIN)} margin; under 18 months is healthy.`}
+          title={`Blended CAC pays back in ${Math.round(avgPayback)} months`}
+          subtitle={`Q1–Q3 average; each $1 of spend bought $${avgMagic.toFixed(2)} of net new ARR. Magic number = net new ARR ÷ prior-quarter spend; above 0.75 is healthy. Payback = that spend ÷ gross new ARR (new logo + expansion) at ${pct(GROSS_MARGIN)} margin; under 18 months is healthy.`}
           takeaway={`Do: hold spend per quarter steady until the FY27 hires are approved: ${low.quarter.slice(0, 2)} returned only ${low.magicNumber?.toFixed(2)}, ${(low.magicNumber ?? 0) < 0.75 ? "under" : "close to"} the 0.75 line. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable
-            head={["Quarter", { label: "CAC payback (mo.)", metric: "cacPayback" }, { label: "Magic number", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Gross new ARR", "Prior-quarter spend"]}
+            head={["Quarter", { label: "CAC payback, months (line = 18)", metric: "cacPayback" }, { label: "Magic number", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Gross new ARR", "Prior-quarter spend"]}
             rows={done.map((e) => [
               e.quarter,
-              (e.cacPaybackMonths ?? 99) <= 18 ? Math.round(e.cacPaybackMonths ?? 0) : <Pill key="c" tone={(e.cacPaybackMonths ?? 99) <= 24 ? "warn" : "bad"}>{Math.round(e.cacPaybackMonths ?? 0)}</Pill>,
+              <CellBar key="c" value={e.cacPaybackMonths ?? 0} max={36} target={18} tone={(e.cacPaybackMonths ?? 99) <= 18 ? "neutral" : (e.cacPaybackMonths ?? 99) <= 24 ? "warn" : "bad"} text={String(Math.round(e.cacPaybackMonths ?? 0))} />,
               (e.magicNumber ?? 0) >= 0.75 ? e.magicNumber?.toFixed(2) : <Pill key="m" tone={(e.magicNumber ?? 0) >= 0.5 ? "warn" : "bad"}>{e.magicNumber?.toFixed(2)}</Pill>,
               usd(e.net),
               usd(e.newLogo + e.expansion),

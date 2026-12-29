@@ -94,7 +94,7 @@ expect("Only A06 flagged Loose qualification",
   }
   const slipRisk = computeRisks(ds).find((r) => r.id.includes("slip"));
   const slipped = applyDealFilters(ds, parseDealFilters({ slipped: "1", type: "New Logo" })).length;
-  const pushedStep = w.waterfall.steps.find((x) => x.step === "Pushed out")!;
+  const pushedStep = w.waterfall.steps.find((x) => x.step === "Slipped out")!;
   expect("Slipped list = waterfall Pushed out", pushedStep.deals === slipped, `${pushedStep.deals} vs ${slipped}`);
   const commitList = applyDealFilters(ds, parseDealFilters({ forecast: "commit", type: "New Logo", quarter: "current" }));
   const commitSum = commitList.reduce((a, o) => a + o.amount, 0);

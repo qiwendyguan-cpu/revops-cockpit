@@ -48,7 +48,16 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   const stageName = stageShort;
   // The verdict first, built from the flags, then the questions that settle it.
   const doubts = [gaps.length ? `${gaps.slice(0, 2).join(" and ").toLowerCase()} not confirmed` : "", flags.some((f) => f.code === "stale") ? `${age} days in ${stageName(o.stage)}` : "", o.closeDatePushes >= 2 ? `pushed ${o.closeDatePushes} times` : ""].filter(Boolean);
-  const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "rounded bg-[#fff4d6] px-1.5 py-0.5 font-semibold" : ""}>{now}</span>];
+  const week: [string, string, string][] = o.prev
+    ? [
+        ["Stage", stageName(o.prev.stage), o.isClosed ? status : stageName(o.stage)],
+        ["Amount", usd(o.prev.amount, { exact: true }), usd(o.amount, { exact: true })],
+        ["Close date", shortDate(o.prev.closeDate), shortDate(o.closeDate)],
+        ["Forecast", o.prev.forecastCategory, o.forecastCategory],
+      ]
+    : [];
+  const moved = week.filter(([, a, b]) => a !== b);
+  const same = week.filter(([, a, b]) => a === b);
 
   return (
     <>
@@ -56,7 +65,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
         <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back to list" /> ·{" "}
         <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hit hover:underline">All of {o.ownerName}&apos;s deals</Link>
       </nav>
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-8">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-8">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight">{o.accountName}</h1>
           <p className="mt-1 text-sm text-ink-2">
@@ -84,7 +93,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
 
       {flags.length > 0 && (
         <div className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <h2 className="text-[16px] font-semibold">{nextStep && doubts.length ? `${shortDate(o.closeDate).split(",")[0]} is at risk: ${doubts.join(", ")}` : nextStep ? `Ask ${first} before Thursday's forecast call` : "Why this deal is flagged"}</h2>
+          <h2 className="lead-title font-semibold">{nextStep && doubts.length ? `${shortDate(o.closeDate).split(",")[0]} is at risk: ${doubts.join(", ")}` : nextStep ? `Ask ${first} before Thursday's forecast call` : "Why this deal is flagged"}</h2>
           {nextStep && <p className="mt-0.5 text-xs text-ink-2">{MANAGERS[o.segment] ?? "The manager"} asks {first} before Thursday&apos;s forecast call.</p>}
           <dl className="mt-3 divide-y divide-black/5 text-sm">
             {flags.map((f) => (
@@ -98,22 +107,36 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Last week vs today" subtitle={`Values on Nov 6 and ${shortDate(SNAPSHOT)}. Highlighted = changed that week.`}>
-          <SimpleTable
-            rightFrom={1}
-            wrap
-            head={["Field", "Nov 6", "Nov 13"]}
-            rows={
-              o.prev
-                ? [
-                    row("Stage", stageName(o.prev.stage), o.isClosed ? status : stageName(o.stage)),
-                    row("Amount", usd(o.prev.amount, { exact: true }), usd(o.amount, { exact: true })),
-                    row("Close date", shortDate(o.prev.closeDate), shortDate(o.closeDate)),
-                    row("Forecast", o.prev.forecastCategory, o.forecastCategory),
-                  ]
-                : [["Created this week", "–", shortDate(o.createdDate)]]
-            }
-          />
+        <Section
+          title={`MEDDPICC: ${q.ok} of ${q.required.length} required fields usable`}
+          subtitle="Required fields depend on stage. Placeholders like “TBD” or “n/a” count as junk."
+        >
+          {q.required.length === 0 ? (
+            <p className="text-sm text-ink-2">No MEDDPICC fields are required at this stage.</p>
+          ) : (
+            <SimpleTable
+              rightFrom={9}
+              wrap
+              head={["Field", "Status", "Value"]}
+              rows={[...q.fields].sort((x, y) => Number(x.status === "ok" && !misfit.has(x.field)) - Number(y.status === "ok" && !misfit.has(y.field))).map((f) => [
+                f.field,
+                f.status === "ok" && misfit.has(f.field) ? (
+                  <Pill key={f.field} tone="warn">Check</Pill>
+                ) : (
+                  <Pill key={f.field} tone={f.status === "ok" ? "good" : f.status === "junk" ? "bad" : "warn"}>{f.status === "ok" ? "OK" : f.status === "junk" ? "Placeholder" : "Blank"}</Pill>
+                ),
+                <span key="v" className="text-ink-2">{f.value ?? "–"}</span>,
+              ])}
+            />
+          )}
+        </Section>
+
+        <Section title={moved.length ? `Changed this week: ${moved.map((x) => x[0].toLowerCase()).join(", ")}` : o.prev ? "Nothing changed this week" : "Created this week"} subtitle={o.prev ? `Nov 6 to ${shortDate(SNAPSHOT)}. ${same.length ? `${same.map((x, k) => (k ? x[0].toLowerCase() : x[0])).join(", ")} unchanged.` : ""}` : `Added on ${shortDate(o.createdDate)}.`}>
+          {moved.length > 0 && (
+            <ul className="space-y-1 text-sm">
+              {moved.map(([l, a, b]) => <li key={l}><span className="font-medium">{l}: </span>{a} → <strong>{b}</strong></li>)}
+            </ul>
+          )}
           <h3 className="mb-2 mt-6 text-sm font-semibold">Deal facts</h3>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:text-right">
             <dt className="text-ink-2">Created</dt>
@@ -147,30 +170,6 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
               </>
             )}
           </dl>
-        </Section>
-
-        <Section
-          title={`MEDDPICC: ${q.ok} of ${q.required.length} required fields usable`}
-          subtitle="Required fields depend on stage. Placeholders like “TBD” or “n/a” count as junk."
-        >
-          {q.required.length === 0 ? (
-            <p className="text-sm text-ink-2">No MEDDPICC fields are required at this stage.</p>
-          ) : (
-            <SimpleTable
-              rightFrom={9}
-              wrap
-              head={["Field", "Status", "Value"]}
-              rows={[...q.fields].sort((x, y) => Number(x.status === "ok" && !misfit.has(x.field)) - Number(y.status === "ok" && !misfit.has(y.field))).map((f) => [
-                f.field,
-                f.status === "ok" && misfit.has(f.field) ? (
-                  <Pill key={f.field} tone="warn">Check</Pill>
-                ) : (
-                  <Pill key={f.field} tone={f.status === "ok" ? "good" : f.status === "junk" ? "bad" : "warn"}>{f.status === "ok" ? "OK" : f.status === "junk" ? "Placeholder" : "Blank"}</Pill>
-                ),
-                <span key="v" className="text-ink-2">{f.value ?? "–"}</span>,
-              ])}
-            />
-          )}
         </Section>
       </div>
 

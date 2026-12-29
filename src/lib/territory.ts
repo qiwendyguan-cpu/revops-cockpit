@@ -128,8 +128,8 @@ export function suggestRebalance(accts: ScoredInput[], w: Weights, aes: { repId:
       moves.push({ accountId: cand.accountId, accountName: cand.accountName, points: pts.get(cand.accountId)!, from: rich.id, to: poor.id, segment: seg });
     }
   }
-  const after = bookBalance(accts.map((a) => ({ ...a, ownerId: owner.get(a.accountId) ?? a.ownerId })), w, aes).bySeg;
-  return { moves, before, after };
+  const after = bookBalance(accts.map((a) => ({ ...a, ownerId: owner.get(a.accountId) ?? a.ownerId })), w, aes);
+  return { moves, before, after: after.bySeg, afterRows: after.rows };
 }
 
 /** Win rate by tier from closed SQOs. Wins were simulated from a hidden fit signal (generate_data.py true_fit), not this score, so this is a real test of the weights. */

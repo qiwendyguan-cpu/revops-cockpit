@@ -64,17 +64,17 @@ export function DqReview() {
             const k = `${f.oppId}:${f.field}`;
             const d = decisions[k];
             return (
-              <li key={k} className={`rounded border border-black/10 bg-white p-3 text-sm ${d === "rejected" ? "opacity-50" : ""}`}>
+              <li key={k} className={`rounded-lg border border-[#e4e6ea] bg-white p-3 text-sm ${d === "rejected" ? "opacity-50" : ""}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span>
                     <Link href={`/deals/${f.oppId}`} className="font-medium text-link hover:underline">{f.oppId}</Link>{" "}
                     <span className="text-ink-2">· {f.ownerName} · {f.segment} · {usd(f.amount)}</span>
                   </span>
                   <span className="flex gap-1.5">
-                    <button type="button" aria-pressed={d === "accepted"} onClick={() => decide(k, "accepted")} className={`rounded border px-2 py-0.5 text-xs ${d === "accepted" ? "border-good bg-[#e7f6ea] font-semibold" : "border-black/15"}`}>
+                    <button type="button" aria-pressed={d === "accepted"} onClick={() => decide(k, "accepted")} className={`inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium ${d === "accepted" ? "border-good bg-[#e7f6ea] font-semibold" : "border-black/15"}`}>
                       ✓ Accept
                     </button>
-                    <button type="button" aria-pressed={d === "rejected"} onClick={() => decide(k, "rejected")} className={`rounded border px-2 py-0.5 text-xs ${d === "rejected" ? "border-critical bg-[#fde8e8] font-semibold" : "border-black/15"}`}>
+                    <button type="button" aria-pressed={d === "rejected"} onClick={() => decide(k, "rejected")} className={`inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium ${d === "rejected" ? "border-critical bg-[#fde8e8] font-semibold" : "border-black/15"}`}>
                       ✕ Reject
                     </button>
                   </span>
