@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StackedBars, WaterfallChart } from "@/components/charts";
 import { SEGMENT } from "@/lib/palette";
-import { Attainment, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { Attainment, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { arrBridge, churnRisk, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
 import { ASSUMPTIONS } from "@/lib/assumptions";
 import { getDataset } from "@/lib/data";
@@ -19,6 +19,7 @@ export default async function RetentionPage() {
   const all = retentionSummary(ds);
   const segs = SEGMENTS.map((s) => retentionSummary(ds, s));
   const worstGrr = [...segs].sort((a, c) => (a.grr ?? 1) - (c.grr ?? 1))[0];
+  const weak = segs.filter((r) => (r.grr ?? 1) < 0.9);
   const exp = expansionPipeline(ds);
   const risk = churnRisk(ds);
   const riskTotal = risk.bySegment.reduce((a, r) => a + r.arrAtRisk, 0);
@@ -44,7 +45,7 @@ export default async function RetentionPage() {
         <Section
           id="churn-risk"
           title={`${risk.accounts.length} low-health customers renew in the next 180 days: ${usd(riskTotal)} of ARR, mostly ${[...risk.bySegment].sort((a, c) => c.arrAtRisk - a.arrAtRisk)[0].segment}`}
-          subtitle="Active customers who renew in the next 180 days with a health score under 50."
+          subtitle="Active customers who renew in the next 180 days with a health score under 50 (the line)."
           takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first and ${worstGrr.segment} above all, since it keeps the least ARR. Owner: ${[...new Set(risk.accounts.map((r) => amOf(r.accountId)))].join(" and ")} (AMs), first calls by November 27.`}
         >
           <SimpleTable
@@ -57,7 +58,7 @@ export default async function RetentionPage() {
                   <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">Health {r.healthScore} of 100</span></span>,
                   shortDate(r.renewalDate!).split(",")[0],
                   usd(r.arrNow),
-                  r.healthScore,
+                  <CellBar key="h" value={r.healthScore ?? 0} max={100} target={50} text={String(r.healthScore ?? "–")} />,
                   amOf(r.accountId),
                 ];
               })}
@@ -69,6 +70,7 @@ export default async function RetentionPage() {
           id="bridge"
           title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months`}
           subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since.`}
+          takeaway={weak.length ? `Do: find what the lost ${weak.map((r) => r.segment).join(" and ")} customers had in common, and set a 90% gross retention goal for each in the FY27 plan. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), by the December planning review.` : undefined}
         >
           <WaterfallChart
             label="ARR bridge over the trailing 12 months"
@@ -86,7 +88,7 @@ export default async function RetentionPage() {
             head={["Segment", { label: "Gross", metric: "grr" }, { label: "Net", metric: "nrr" }, { label: "Customers kept", metric: "logoRetention" }, "Customers lost", "ARR a year ago", "ARR lost"]}
             rows={[...segs, all].map((r) => [
               r.segment === "All" ? <strong key="a">All</strong> : r.segment,
-              (r.grr ?? 0) >= 0.9 ? pct(r.grr) : <Pill key="g" tone={(r.grr ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.grr)}</Pill>,
+              Math.round((r.grr ?? 0) * 100) >= 90 ? pct(r.grr) : <Pill key="g" tone={Math.round((r.grr ?? 0) * 100) >= 85 ? "warn" : "bad"}>{pct(r.grr)}</Pill>,
               pct(r.nrr),
               pct(r.logoRetention),
               r.churnedCustomers,
@@ -101,7 +103,7 @@ export default async function RetentionPage() {
           id="expansion"
           title={`${usd(exp.total)} of expansion pipeline is open; ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).map((a) => a.repName).join(" and ") || "no AM"} ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).length === 1 ? "is" : "are"} behind on expansion quota`}
           subtitle={<>Open pipeline: {exp.bySegment.map((s, k) => <span key={s.segment}>{k ? ", " : ""}<Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, type: "Expansion", status: "open", title: `${s.segment} open expansion pipeline` })}>{s.segment} {usd(s.amount)}</Link></span>)}. Cross-sell = each customer&apos;s next likely product at list price.</>}
-          takeaway={`Do: run a Governance play for regulated customers. ${gov.want} of ${gov.customers} fintech, healthtech and government customers in MM and ENT want it and ${gov.own} own it: ${usd(gov.value)} of ARR. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), launched with Q1 planning.`}
+          takeaway={`Do: offer Governance to the ${gov.want} regulated MM and ENT customers likely to need it, ${usd(gov.value)} of ARR. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), launched with Q1 planning.`}
         >
           <div className="space-y-6">
             <div>
@@ -143,15 +145,15 @@ export default async function RetentionPage() {
           takeaway={`Do: hold spend per quarter steady until the FY27 hires are approved: ${low.quarter.slice(0, 2)} returned only ${low.magicNumber?.toFixed(2)}, ${(low.magicNumber ?? 0) < 0.75 ? "under" : "close to"} the 0.75 line. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable
-            head={["Quarter", { label: "Magic number", metric: "magicNumber" }, { label: "CAC payback (mo.)", metric: "cacPayback" }, { label: "Net new ARR", metric: "netNewArr" }, "Gross new ARR", "Prior-quarter spend"]}
+            head={["Quarter", { label: "CAC payback (mo.)", metric: "cacPayback" }, { label: "Magic number", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Gross new ARR", "Prior-quarter spend"]}
             rows={done.map((e) => [
               e.quarter,
-              (e.magicNumber ?? 0) >= 0.75 ? e.magicNumber?.toFixed(2) : <Pill key="m" tone={(e.magicNumber ?? 0) >= 0.5 ? "warn" : "bad"}>{e.magicNumber?.toFixed(2)}</Pill>,
               (e.cacPaybackMonths ?? 99) <= 18 ? Math.round(e.cacPaybackMonths ?? 0) : <Pill key="c" tone={(e.cacPaybackMonths ?? 99) <= 24 ? "warn" : "bad"}>{Math.round(e.cacPaybackMonths ?? 0)}</Pill>,
+              (e.magicNumber ?? 0) >= 0.75 ? e.magicNumber?.toFixed(2) : <Pill key="m" tone={(e.magicNumber ?? 0) >= 0.5 ? "warn" : "bad"}>{e.magicNumber?.toFixed(2)}</Pill>,
               usd(e.net),
               usd(e.newLogo + e.expansion),
               usd(e.priorSpend),
-            ])}
+            ]).concat([[<strong key="q">Q1–Q3 average</strong>, <strong key="c">{Math.round(avgPayback)}</strong>, <strong key="m">{avgMagic.toFixed(2)}</strong>, ...[(e: (typeof done)[number]) => e.net, (e: (typeof done)[number]) => e.newLogo + e.expansion, (e: (typeof done)[number]) => e.priorSpend].map((f) => usd(done.reduce((x, e) => x + f(e), 0) / done.length))]])}
           />
         </Section>
       </div>

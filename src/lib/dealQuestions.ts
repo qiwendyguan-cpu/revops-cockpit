@@ -1,0 +1,46 @@
+/** The question a manager asks to settle each deal flag, used on the deal page and in the 1:1 view. */
+import { dealQuality } from "./dataQuality";
+import type { Opportunity } from "./dataset";
+import { consistencyFlags } from "./dqReview";
+import { shortDate } from "./format";
+import { stageShort } from "./metrics";
+
+/** What a manager would ask out loud to fill each MEDDPICC field. */
+const QUESTION: Record<string, string> = {
+  Metrics: "What number does the buyer expect to move, and by when?",
+  "Economic Buyer": "Who signs, and have we met them?",
+  "Decision Criteria": "What will they judge us on?",
+  "Decision Process": "What steps are left before signature?",
+  "Paper Process": "Are legal and procurement engaged?",
+  "Identify Pain": "What breaks if they do nothing?",
+  Champion: "Who sells for us when we are not in the room?",
+  Competition: "Who else are they looking at?",
+};
+
+export function dealQuestion(o: Opportunity, code: string): string | null {
+  if (o.isClosed) return null;
+  if (code === "stale") return `What moves it out of ${stageShort(o.stage)} this week?`;
+  if (code === "pushed" || code === "slipped")
+    return o.prev && o.closeDate < o.prev.closeDate ? `What changed to bring the close date in from ${shortDate(o.prev.closeDate)}?` : "Why does the date keep moving, and what is the next dated step?";
+  if (code === "meddpicc") {
+    const gaps = dealQuality(o).fields.filter((f) => f.status !== "ok").map((f) => f.field);
+    return gaps.length ? gaps.map((g) => QUESTION[g] ?? `What do we know about ${g.toLowerCase()}?`).slice(0, 3).join(" ") : null;
+  }
+  if (code === "fit") {
+    const fields = [...new Set(consistencyFlags([o]).map((f) => f.field))];
+    return fields.length ? fields.map((g) => QUESTION[g] ?? `Is the ${g.toLowerCase()} right?`).join(" ") : null;
+  }
+  return code === "default-amount" ? "Confirm the amount with the buyer." : null;
+}
+
+/** For a lost deal: what to learn from it. */
+export function lossQuestion(o: Opportunity): string {
+  const r = (o.lossReason ?? "").toLowerCase();
+  if (/timing/.test(r)) return "What would have made it urgent, and when do we call back?";
+  if (/feature/.test(r)) return "Which feature, and when did we first hear about it?";
+  if (/in-house|build/.test(r)) return "Did we show the cost of building it themselves?";
+  if (/price|budget/.test(r)) return "Had the economic buyer agreed to the value before we quoted?";
+  if (/competitor/.test(r)) return "What did they do better, and did we know they were in it?";
+  if (/no decision|dark|unrespons/.test(r)) return "Who was our champion, and when did they go quiet?";
+  return "What would we do differently next time?";
+}

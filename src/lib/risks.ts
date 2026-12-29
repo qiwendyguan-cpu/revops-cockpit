@@ -44,6 +44,8 @@ export interface Risk {
   timing: string;
   evidenceHref: string;
   evidenceLabel: string;
+  /** What the card's link opens. */
+  cta: string;
 }
 
 /** The next weekly forecast call after the as-of date. */
@@ -95,6 +97,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       timing: "This week",
       evidenceHref: dealsHref({ ids: late.map((o) => o.oppId), title: `The ${late.length} late-stage ${s.segment} deals closing this quarter` }),
       evidenceLabel: `late-stage ${s.segment} deals`,
+      cta: "See the deals",
     });
   }
 
@@ -125,6 +128,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       timing: "This week",
       evidenceHref: oneOnOne(r.repId, r.repName),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
+      cta: `Open ${r.repName.split(" ")[0]}'s 1:1`,
     });
   }
 
@@ -150,17 +154,19 @@ export function computeRisks(ds: Dataset): Risk[] {
       timing: "Next 30 days",
       evidenceHref: dealsHref({ owner: r.repId, type: "New Logo", sqo: "1", title: `${r.repName}: SQOs so far (ramp target ${r.ramp!.target})` }),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
+      cta: `See ${r.repName.split(" ")[0]}'s SQOs`,
     });
   }
 
   // 4. Slipped deals
   const slipped = slippedDeals(ds).filter((s) => s.leftQuarter);
+  const biggest = [...new Set([...slipped].sort((a, b) => b.opp.amount - a.opp.amount).map((s) => s.opp.accountName))];
   const slippedPrev = sum(slipped.map((s) => s.opp.prev!.amount)); // last week's amounts, same basis as the waterfall
   const slippedEv = sum(slipped.map((s) => s.opp.prev!.amount * (STAGE_PROB[s.opp.prev!.stage] ?? 0)));
   if (slippedPrev >= RULES.slip.minTotal) {
     risks.push({
       id: "slipped",
-      action: "Get a reason and a dated next step on each slipped deal",
+      action: `Get a reason and a dated next step on each slipped deal${biggest.length > 1 ? `, starting with ${biggest[0]} and ${biggest[1]}` : ""}`,
       title: "Deals slipped out of Q4 this week",
       scope: "All segments",
       horizon: "quarter",
@@ -175,6 +181,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       timing: `Thursday, ${shortDate(nextThursday()).split(",")[0]}`,
       evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: `Deals that slipped out of Q4 this week (amounts now; ${usd(slippedPrev)} last week)` }),
       evidenceLabel: `${slipped.length} slipped deals`,
+      cta: "See the deals",
     });
   }
 
@@ -205,8 +212,9 @@ export function computeRisks(ds: Dataset): Risk[] {
       recommendation: `Set a partner-sourced target of ${RULES.partner.targetShare * 100}% of new-logo opps in the FY27 plan; start co-selling with the warehouse and cloud-marketplace partners on open ENT deals.`,
       owner: `${MANAGERS.Partnerships} (Partnerships) + RevOps`,
       timing: "FY27 planning (December)",
-      evidenceHref: dealsHref({ source: "Partner", type: "New Logo", title: "Partner-sourced new-logo deals" }),
+      evidenceHref: "/analysis/funnel?show=Partner",
       evidenceLabel: "Partner deals",
+      cta: "See how partner leads convert",
     });
   }
 
@@ -232,6 +240,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       timing: "Before next forecast call",
       evidenceHref: dealsHref({ ids: atRiskDeals(ds, junkReps.map((r) => r.ownerId)).map((o) => o.oppId), title: "Open stage 3–4 deals of the placeholder-heavy reps" }),
       evidenceLabel: "late-stage deals with placeholder fields",
+      cta: "See the deals",
     });
   }
 

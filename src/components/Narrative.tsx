@@ -7,6 +7,16 @@ import type { Wbr } from "@/lib/wbr";
 import { Pill } from "./ui";
 
 /** Where a cited payload path is shown in the app, so every claim can be checked in one click. */
+/** Plain words for the data behind a sentence, for the link's accessible name. */
+function citeLabel(path: string, wbr: Wbr): string {
+  const risk = /^risks\[(\d+)\]/.exec(path);
+  if (risk) return wbr.risks[Number(risk[1])]?.evidenceLabel ?? "risks";
+  const seg = /^segments\[(\d+)\]/.exec(path);
+  if (seg) return `${wbr.segments[Number(seg[1])]?.segment ?? "segment"} open Q4 pipeline`;
+  const names: [string, string][] = [["won", "closed won this quarter"], ["openPipeline", "open Q4 pipeline"], ["commit", "commit"], ["waterfall", "pipeline change this week"], ["slipped", "deals that slipped out of Q4"], ["coverage", "pipeline coverage"], ["gap", "pipeline coverage"]];
+  return names.find(([k]) => path.startsWith(k))?.[1] ?? "forecast";
+}
+
 function citeHref(path: string, wbr: Wbr): string {
   const risk = /^risks\[(\d+)\]/.exec(path);
   if (risk) return wbr.risks[Number(risk[1])]?.evidenceHref ?? "/";
@@ -97,7 +107,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
           <li key={k} className="text-sm">
             {b.text}{" "}
             {b.cites[0] && (
-              <Link href={citeHref(b.cites[0], wbr)} className="hit text-xs text-link hover:underline" title={`Data: ${b.cites.join(", ")}`}>
+              <Link href={citeHref(b.cites[0], wbr)} className="hit text-xs text-link hover:underline" aria-label={`Source: ${citeLabel(b.cites[0], wbr)}`}>
                 source
               </Link>
             )}

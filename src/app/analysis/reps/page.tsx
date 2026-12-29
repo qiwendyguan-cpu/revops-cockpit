@@ -45,7 +45,7 @@ export default async function RepsPage() {
                 <span className="block text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
               </span>,
               <span key="q">
-                <CellBar value={r.score?.projectedAttainment ?? 0} max={1.6} target={1} tone={r.score?.flags.includes("Loose qualification") ? "warn" : attTone(r.score?.projectedAttainment) === "bad" ? "bad" : "neutral"} text={pct(r.score?.projectedAttainment ?? null)} />
+                <CellBar value={r.score?.projectedAttainment ?? 0} max={1.6} target={1} tone={r.score?.flags.includes("Loose qualification") ? "warn" : attTone(r.score?.projectedAttainment) === "good" ? "neutral" : attTone(r.score?.projectedAttainment)} text={pct(r.score?.projectedAttainment ?? null)} />
                 {r.score?.flags.includes("Loose qualification") && <span className="block text-xs text-ink-2">overstated</span>}
               </span>,
               pct(r.attainment),
@@ -55,7 +55,7 @@ export default async function RepsPage() {
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. The line marks 100% of Q4 quota; red is under 75%. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Review recent losses&quot; = win rate under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. The line marks 100% of Q4 quota; red is under 75%, amber under 97% or overstated. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Review recent losses&quot; = win rate under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
         </Section>
 
         <Section
@@ -86,7 +86,7 @@ export default async function RepsPage() {
             head={["SDR", "Held rate", "Booked", "Held"]}
             rows={sdrs.map((s) => [
               <span key="n">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
-              <CellBar key="h" value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
+              <CellBar key="h" wide value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
               s.booked,
               s.held,
             ])}

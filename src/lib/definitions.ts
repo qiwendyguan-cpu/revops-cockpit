@@ -66,7 +66,7 @@ export const METRICS = {
     source: "history.ts winRateForecast(), forecastRange(…, \"winRate\")",
   },
   projectedAttainment: {
-    label: "Projected attainment",
+    label: "% of quota (projected attainment)",
     definition: "Win-rate forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. 97% and up is on track, 75–96% is watch, below that is at risk.",
     source: "metrics.ts repScorecard(), history.ts winRateForecast()",
   },
@@ -156,7 +156,7 @@ export const METRICS = {
     source: "analysis.ts retentionSummary(); planner.ts",
   },
   attainmentFactor: {
-    label: "Plan attainment factor",
+    label: "Expected attainment",
     definition: "Share of allocated quota the team is expected to close. Quota to allocate = new-logo ARR needed ÷ this factor, so the plan doesn't assume every rep hits 100%.",
     source: "planner.ts",
   },
@@ -181,7 +181,7 @@ export const METRICS = {
     source: "Opportunities prev_* columns · metrics.ts viewPrev()",
   },
   createdPerWeek: {
-    label: "Created / week",
+    label: "Q4 pipeline added / week",
     definition: "New-logo SQO pipeline closing this quarter that became an SQO in the last 4 weeks, ÷ 4.",
     source: "history.ts creationPace()",
   },
@@ -306,7 +306,7 @@ export const METRICS = {
     source: "Opportunities.close_date_pushes",
   },
   stageAtRisk: {
-    label: "Open stage 3–4 at risk",
+    label: "Late-stage, placeholder or blank",
     definition: "Open pipeline at POC or Proposal whose required MEDDPICC fields include a placeholder or a blank. This is the forecast dollars resting on unverifiable qualification.",
     source: "dataQuality.ts dataQualitySummary()",
   },
@@ -331,8 +331,8 @@ export const METRICS = {
     source: "analysis.ts pipelineCreatedByWeek()",
   },
   stageMethod: {
-    label: "CRM stage method",
-    definition: "The CRM's default forecast: closed won + each open deal × a fixed probability for its stage (10% Qualified, 25% Demo, 50% POC, 75% Proposal). Shown to compare with the win-rate forecast.",
+    label: "CRM default forecast",
+    definition: "What the CRM shows out of the box: closed won + each open deal × a fixed probability for its stage (10% Qualified, 25% Demo, 50% POC, 75% Proposal). Shown to compare with the win-rate forecast.",
     source: "history.ts backtest()",
   },
   forecastAccuracy: {
@@ -371,7 +371,7 @@ export const METRICS = {
     source: "analysis.ts efficiencyByQuarter()",
   },
   logoRetention: {
-    label: "Logo retention",
+    label: "Customers kept (logo retention)",
     definition: "Customers at the start of the 12 months who are still customers ÷ customers at the start.",
     source: "analysis.ts retentionSummary()",
   },

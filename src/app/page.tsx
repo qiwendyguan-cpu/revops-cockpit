@@ -58,7 +58,7 @@ export default async function Home() {
           );
         })()}
         {w.commit.now < w.forecast.value && (
-          <p className="mt-3 text-sm"><span className="font-medium">Decide: </span>send the board this forecast, or the managers&apos; {usd(w.commit.now)} commit? <span className="text-ink-2">The CRO, before Thursday&apos;s forecast call.</span></p>
+          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast, and treat the managers&apos; {usd(w.commit.now)} commit as the floor. <span className="text-ink-2">The CRO decides before Thursday&apos;s forecast call.</span></p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
@@ -85,8 +85,8 @@ export default async function Home() {
             <p className="mt-1 text-xs text-ink-2">
               {r.owner} · {r.timing}
             </p>
-            <Link href={r.evidenceHref} aria-label={`See the deals: ${r.evidenceLabel}`} className="hit mt-auto self-start pt-2 text-xs font-medium text-link hover:underline">
-              See the deals →
+            <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit mt-auto self-start pt-2 text-xs font-medium text-link hover:underline">
+              {r.cta} →
             </Link>
           </article>
         ))}
@@ -95,14 +95,14 @@ export default async function Home() {
       {/* 3. Not a Q4 fix, but owned and dated */}
       <div className="mt-4" />
       <Section title="Also on the list">
-        <ul className="grid gap-x-8 gap-y-5 lg:grid-cols-3">
+        <ul className="grid gap-x-14 gap-y-5 lg:grid-cols-3">
           {[...structural].sort((a, b) => rank(a.timing) - rank(b.timing)).map((r) => (
             <li key={r.id}>
               <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
               <p className="mt-1 text-sm font-medium">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
               <p className="mt-0.5 text-xs text-ink-2">{r.owner} · {r.timing}</p>
-              <Link href={r.evidenceHref} aria-label={`See the deals: ${r.evidenceLabel}`} className="hit text-xs font-medium text-link hover:underline">See the deals →</Link>
+              <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit text-xs font-medium text-link hover:underline">{r.cta} →</Link>
             </li>
           ))}
         </ul>

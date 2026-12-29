@@ -10,6 +10,7 @@ import { getDataset } from "@/lib/data";
 import { repeatPushers, winRates } from "@/lib/analysis";
 import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
 import { repCoaching } from "@/lib/coach";
+import { dealQuestion, lossQuestion } from "@/lib/dealQuestions";
 import type { Opportunity } from "@/lib/dataset";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref, type DealFilters } from "@/lib/links";
@@ -49,11 +50,32 @@ const LABELS: Partial<Record<keyof DealFilters, string>> = {
   ids: "Deals",
 };
 
+/** Deals to raise in a 1:1: what is wrong on the left, what to ask on the right. */
+function AskList({ title, deals, note, question }: { title: string; deals: Opportunity[]; note: (o: Opportunity) => string; question: (o: Opportunity) => string }) {
+  return (
+    <>
+      <h3 className="mt-6 text-sm font-semibold">{title}</h3>
+      <ul className="mt-1 divide-y divide-black/5 text-sm">
+        {deals.map((o) => (
+          <li key={o.oppId} className="grid gap-x-6 gap-y-0.5 py-2 sm:grid-cols-2">
+            <div>
+              <Link className="font-medium text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="tabular">{usd(o.amount)}</span> <span className="text-xs text-ink-2">{o.oppId}</span>
+              <span className="block text-xs text-ink-2">{note(o)}</span>
+            </div>
+            <p>{question(o)}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["searchParams"] }) {
   const sp = await searchParams;
   // A bare /deals opens on the deals that matter this week; ?all=1 shows every deal.
-  const isBare = Object.keys(sp).length === 0;
-  const f = isBare ? { status: "open", quarter: "current", type: "New Logo", title: "Open Q4 new-logo deals" } as ReturnType<typeof parseDealFilters> : parseDealFilters(sp);
+  // Sorting keeps the opening view, its title and its order of flags as the fallback.
+  const isBare = Object.keys(sp).every((k) => k === "sort");
+  const f = isBare ? { status: "open", quarter: "current", type: "New Logo", sort: parseDealFilters(sp).sort } as ReturnType<typeof parseDealFilters> : parseDealFilters(sp);
   const ds = await getDataset();
   const p75 = stageAgeP75(ds);
   const moving = (o: Opportunity) => dealFlags(o, p75).some((x) => x.code === "stale" || x.code === "pushed" || x.code === "slipped");
@@ -70,7 +92,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   // "Close late-stage deals" lists the deals nearest to signing; other points list the flagged ones.
   const closing = rep?.coach.text === "Close late-stage deals";
   const losses = rep?.coach.text === "Review recent losses";
-  const top = rep && losses ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).sort((a, b) => b.closeDate.localeCompare(a.closeDate)).slice(0, 3) : rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && !o.isClosed && o.isSqo && (closing ? quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage) : dealFlags(o, p75).length > 0)).sort((a, b) => (closing ? a.closeDate.localeCompare(b.closeDate) : Number(moving(b)) - Number(moving(a)) || Number(b.forecastCategory === "Commit") - Number(a.forecastCategory === "Commit")) || b.amount - a.amount).slice(0, 3) : [];
+  const top = rep && losses ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).sort((a, b) => b.closeDate.localeCompare(a.closeDate)).slice(0, 3) : rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && !o.isClosed && o.isSqo && (closing ? quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage) : dealFlags(o, p75).length > 0)).sort((a, b) => (closing ? a.closeDate.localeCompare(b.closeDate) : Number(moving(b)) - Number(moving(a))) || b.amount - a.amount).slice(0, 3) : [];
   const defending = rep?.coach.text === "Defend the commit";
   const defend = losses || defending ? ds.opportunities.filter((o) => o.ownerId === rep!.repId && o.type === "New Logo" && !o.isClosed && o.forecastCategory === "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((a, b) => b.amount - a.amount).slice(0, 3) : [];
   const pushedSome = rep && losses && !defend.length ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && !o.isClosed && o.isSqo && moving(o)).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 3) : [];
@@ -96,9 +118,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
     const href = dealsHref({ ...f, [k]: undefined, title: f.ids && k !== "ids" ? f.title : undefined });
     return href === "/deals" ? "/deals?all=1" : href;
   };
-  // A quick filter inside a drill narrows it, so the drill keeps its title and names the filter.
+  // A quick filter inside a drill narrows it: the title counts what is left and names the filter.
   const quick = f.ids ? [f.segment, f.status === "open" ? "open" : undefined, f.quarter ? "closing Q4" : undefined, f.forecast, f.flag === "stale" ? "stale" : f.flag === "pushed" ? "pushed 2+ times" : undefined, f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
-  const drill = f.title && quick.length ? `${f.title} · ${quick.join(" · ")}` : f.title;
+  const drill = f.title && quick.length ? `${deals.length} of ${f.ids!.length} deals: ${quick.join(", ")}` : f.title;
   const valueLabel = (k: keyof DealFilters) =>
     k === "owner" ? repName(f.owner!) : k === "quarter" ? "Q4 FY2026" : k === "ids" ? `${f.ids!.length} selected` : k === "slipped" ? "yes" : String(f[k]);
 
@@ -108,13 +130,22 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const plainTitle = simple ? `${count} deal${deals.length === 1 ? "" : "s"}${f.quarter ? " closing in Q4" : ""}` : `${deals.length} deal${deals.length === 1 ? " matches" : "s match"} these filters`;
 
   const sortLink = (key: NonNullable<DealFilters["sort"]>, label: string, arrow: string) => (
-    <Link href={dealsHref({ ...f, sort: f.sort === key ? undefined : key })} scroll={false} aria-label={`Sort by ${label.toLowerCase()}${f.sort === key ? " (on)" : ""}`} className={`hit gap-1 hover:underline ${f.sort === key ? "font-semibold text-ink" : ""}`}>
+    <Link href={isBare ? (f.sort === key ? "/deals" : `/deals?sort=${key}`) : dealsHref({ ...f, sort: f.sort === key ? undefined : key })} scroll={false} aria-label={`Sort by ${label.toLowerCase()}${f.sort === key ? " (on)" : ""}`} className={`hit gap-1 hover:underline ${f.sort === key ? "font-semibold text-ink" : ""}`}>
       {label} <span aria-hidden>{f.sort === key ? arrow : <ArrowUpDown size={12} />}</span>
     </Link>
   );
 
+  const rest = top.filter((o) => !defend.includes(o));
+  const day = (o: Opportunity) => shortDate(o.closeDate).split(",")[0];
+  const reasons = (o: Opportunity, n: number) => dealFlags(o, p75).slice(0, n).map((x) => (x.code === "meddpicc" ? `${x.label}.` : x.reason)).join(" ");
+  // The weakest point decides the question: missing answers on a Commit deal, otherwise its first flag.
+  const topQuestion = (o: Opportunity) => {
+    const codes = dealFlags(o, p75).map((x) => x.code);
+    return dealQuestion(o, o.forecastCategory === "Commit" && codes.includes("meddpicc") ? "meddpicc" : (codes[0] ?? "")) ?? "What is the next dated step?";
+  };
+
   const filters = (
-      <div className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-4">
+      <div className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-medium text-ink-2">Filters:</span>
           {active.length === 0 && <span className="text-ink-2">none (all deals)</span>}
@@ -176,7 +207,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       )}
       <PageHeader
         title={isBare ? `${flagged} of ${deals.length} open Q4 deals are stale, pushed or slipped` : (drill ?? (rep && !f.ids ? `${rep.repName}: 1:1 view` : plainTitle))}
-        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first. Managers: get a dated next step on each before Thursday's forecast call" : flagged ? `; ${flagged} stale, pushed or slipped` : ""}.`}
+        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first. Managers: get a dated next step on each before Thursday's forecast call" : flagged ? `; ${flagged} stale, pushed or slipped` : ""}.${f.title && quick.length ? ` Narrowed from: ${f.title}.` : ""}`}
       />
 
       {bridge && (
@@ -206,51 +237,22 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               </div>
             ))}
           </dl>
-          {defend.length > 0 && (
-            <>
-              <h3 className="mt-4 text-sm font-semibold">Commit deals to defend</h3>
-              <ul className="mt-1 space-y-1 text-sm">
-                {defend.map((o) => (
-                  <li key={o.oppId}>
-                    <Link className="font-medium text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="tabular">{usd(o.amount)}</span> <span className="text-xs text-ink-2">{o.oppId}</span>
-                    <span className="text-ink-2">: closes {shortDate(o.closeDate)}. {dealFlags(o, p75).slice(0, 2).map((x) => x.code === "meddpicc" ? `${x.label}.` : x.reason).join(" ")}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
+          {defend.length > 0 && <AskList title="Commit deals to defend" deals={defend} note={(o) => `Closes ${day(o)}. ${reasons(o, 2)}`} question={topQuestion} />}
+          {rest.length > 0 && (
+            <AskList
+              title={losses ? "The last three losses" : "Deals to ask about first"}
+              deals={rest}
+              note={(o) => losses ? `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.` : `${closing ? `${stageShort(o.stage)}, closes ${day(o)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? "Slipped to next quarter, so not in the table below. " : ""}${reasons(o, 1)}`}
+              question={losses ? lossQuestion : topQuestion}
+            />
           )}
-          {top.filter((o) => !defend.includes(o)).length > 0 && (
-            <>
-              <h3 className="mt-4 text-sm font-semibold">{losses ? "The last three losses" : "Deals to ask about first"}</h3>
-              <ul className="mt-1 space-y-1 text-sm">
-                {top.filter((o) => !defend.includes(o)).map((o) => (
-                  <li key={o.oppId}>
-                    <Link className="font-medium text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="tabular">{usd(o.amount)}</span> <span className="text-xs text-ink-2">{o.oppId}</span>
-                    <span className="text-ink-2">: {losses ? `lost ${shortDate(o.closeDate)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}, ${(o.lossReason ?? "no reason logged").toLowerCase()}.` : closing ? `${stageShort(o.stage)}, closes ${shortDate(o.closeDate)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? "Slipped to next quarter, so not in the table below. " : ""}{losses ? "" : dealFlags(o, p75)[0]?.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {pushedSome.length > 0 && (
-            <>
-              <h3 className="mt-4 text-sm font-semibold">Open deals to ask about</h3>
-              <ul className="mt-1 space-y-1 text-sm">
-                {pushedSome.map((o) => (
-                  <li key={o.oppId}>
-                    <Link className="font-medium text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="tabular">{usd(o.amount)}</span> <span className="text-xs text-ink-2">{o.oppId}</span>
-                    <span className="text-ink-2">: closes {shortDate(o.closeDate).split(",")[0]}. {dealFlags(o, p75)[0]?.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          {pushedSome.length > 0 && <AskList title="Open deals to ask about" deals={pushedSome} note={(o) => `Closes ${day(o)}. ${reasons(o, 1)}`} question={topQuestion} />}
         </section>
       )}
 
-      {!rep && filters}
+      {filters}
 
-      <ScrollArea label="Deals" className="mt-4 rounded-xl lg:overflow-visible border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <ScrollArea label="Deals" className="mt-4 rounded-xl sm:[&_:is(th,td):first-child]:pl-5 sm:[&_:is(th,td):last-child]:pr-5 lg:overflow-visible border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         {deals.length === 0 ? (
           <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals?all=1" className="text-link hover:underline">Clear filters</Link></p>
         ) : (
@@ -259,10 +261,10 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             <thead className="border-b border-black/10 lg:sticky lg:top-14 lg:z-10 lg:[&_th]:bg-white lg:[&_th:first-child]:rounded-tl-xl lg:[&_th:last-child]:rounded-tr-xl">
               <tr>
                 <Th>Account</Th>
-                <Th right metric="amount">{sortLink("amount", "Amount", "↓")}</Th>
+                <Th right metric="amount" sort={f.sort === "amount" ? "descending" : undefined}>{sortLink("amount", "Amount", "↓")}</Th>
                 {!f.owner && <Th className="hidden sm:table-cell">Owner</Th>}
-                <Th className="hidden sm:table-cell" metric="stage">{sortLink("stage", "Stage", "↓")}</Th>
-                <Th right metric="closeDate">{sortLink("close", "Close date", "↑")}</Th>
+                <Th className="hidden sm:table-cell" metric="stage" sort={f.sort === "stage" ? "descending" : undefined}>{sortLink("stage", "Stage", "↓")}</Th>
+                <Th right metric="closeDate" sort={f.sort === "close" ? "ascending" : undefined}>{sortLink("close", "Close date", "↑")}</Th>
                 <Th metric="dealFlags">Flags</Th>
               </tr>
             </thead>
@@ -270,6 +272,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               {deals.slice(0, PAGE).map((o) => {
                 const warn = (x: { code: string; label: string }) => x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" || x.label === "Pushed this week";
                 const flags = dealFlags(o, p75).sort((a, b) => Number(b.code === "slipped") - Number(a.code === "slipped") || Number(warn(a)) - Number(warn(b)));
+                // One colour per kind of flag: a lost quarter is red, a stalled or moving deal amber, tidy-up grey.
+                const tone = (x: { code: string; label: string }) => (x.label === "Slipped a quarter" ? "bad" : warn(x) && x.label !== "Pushed this week" ? "neutral" : "warn");
                 const amtChanged = o.prev && o.prev.amount !== o.amount;
                 const dateChanged = o.prev && o.prev.closeDate !== o.closeDate;
                 return (
@@ -277,7 +281,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
                       <div className="min-w-[150px] text-xs text-ink-2 sm:whitespace-nowrap"><span className="hidden sm:inline">{o.oppId} · </span>{o.segment}<span className="hidden sm:inline"> · {o.source}</span><span className="sm:hidden">{f.owner ? "" : ` · ${o.ownerName}`} · {o.isWon ? "Won" : o.isClosed ? "Lost" : stageShort(o.stage)}</span></div>
-                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden"><span className={warn(flags[0]) ? "text-[#7a5300]" : "text-[#a32020]"}>{flags[0].label}</span>{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
+                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden"><span className={tone(flags[0]) === "bad" ? "text-[#a32020]" : tone(flags[0]) === "warn" ? "text-[#7a5300]" : "text-ink-2"}>{flags[0].label}</span>{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       {usd(o.amount, { exact: true })}
@@ -292,12 +296,12 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       <span className="whitespace-nowrap">{shortDate(o.closeDate)}</span>
-                      {dateChanged && <div className={`whitespace-nowrap text-xs ${o.closeDate > o.prev!.closeDate ? "text-[#a32020]" : "text-ink-2"}`}>{o.closeDate > o.prev!.closeDate ? "pushed from" : "pulled in from"} {shortDate(o.prev!.closeDate).split(",")[0]}</div>}
+                      {dateChanged && <div className="whitespace-nowrap text-xs text-ink-2">{o.closeDate > o.prev!.closeDate ? "pushed from" : "pulled in from"} {shortDate(o.prev!.closeDate).split(",")[0]}</div>}
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <div className="flex flex-wrap gap-1">
                         {flags.slice(0, 2).map((x) => (
-                          <Pill key={x.code} tone={x !== flags[0] ? "neutral" : warn(x) ? "warn" : "bad"} title={x.reason}>{x.label}</Pill>
+                          <Pill key={x.code} tone={tone(x)} title={x.reason}>{x.label}</Pill>
                         ))}
                         {flags.length > 2 && <span className="self-center text-xs text-ink-2" title={flags.slice(2).map((x) => x.label).join(", ")}>+{flags.length - 2}</span>}
                       </div>
@@ -312,7 +316,6 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         )}
         {deals.length > PAGE && <p className="p-3 text-xs text-ink-2">Showing the largest {PAGE} of {deals.length} deals. The total above includes all of them.</p>}
       </ScrollArea>
-      {rep && <div className="mt-4">{filters}</div>}
     </>
   );
 }

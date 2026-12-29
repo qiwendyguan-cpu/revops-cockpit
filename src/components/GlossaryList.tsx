@@ -35,7 +35,7 @@ export function GlossaryList({ terms }: { terms: { term: string; definition: str
             {shown.filter((t) => t.term[0].toUpperCase() === l).map((t) => (
               <div key={t.term} className="grid gap-1 py-2.5 sm:grid-cols-[220px_1fr]">
                 <dt className="text-sm font-medium">{t.term}</dt>
-                <dd className="text-sm">{t.definition}</dd>
+                <dd className="max-w-[640px] text-sm">{t.definition}</dd>
               </div>
             ))}
           </dl>

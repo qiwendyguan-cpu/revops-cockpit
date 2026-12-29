@@ -254,8 +254,8 @@ export function Breadcrumb() {
       <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
       {deal ? (
         <>
-          <Link href={item.href} className="truncate text-[#636a76] hover:text-ink hover:underline"><span className="sm:hidden">{item.short}</span><span className="hidden sm:inline">{item.label}</span></Link>
-          <ChevronRight className="h-4 w-4 shrink-0 text-[#b0b5bd]" />
+          <Link href={item.href} className="hidden truncate text-[#636a76] hover:text-ink hover:underline sm:inline">{item.label}</Link>
+          <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
           <span className="whitespace-nowrap font-medium text-ink">{deal}</span>
         </>
       ) : (

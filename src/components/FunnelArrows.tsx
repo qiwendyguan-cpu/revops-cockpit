@@ -50,13 +50,12 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
 
   return (
     <div>
-      <div role="tablist" aria-label="Funnel for" className="flex flex-wrap gap-1.5 text-xs">
+      <div role="group" aria-label="Funnel for" className="flex flex-wrap gap-1.5 text-xs">
         {groups.map((x) => (
           <button
             key={x.key}
             type="button"
-            role="tab"
-            aria-selected={x.key === sel}
+            aria-pressed={x.key === sel}
             onClick={() => edit({ show: x.key === groups[0].key ? null : x.key })}
             className={segment(x.key === sel)}
           >
@@ -82,7 +81,7 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
             {/* Conversion badge between this arrow and the next */}
             {k < rates.length && (
               <div className="z-10 -my-3 flex justify-center md:-mx-5 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
-                <span className={`rounded-full border border-black/10 bg-white px-2 py-1 text-center text-xs shadow-sm`}>
+                <span className={`rounded-full border border-black/10 bg-white px-3 py-1 text-center md:min-w-[96px] text-xs shadow-sm`}>
                   <span className="tabular block text-sm font-semibold text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
                 </span>

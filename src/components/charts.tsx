@@ -25,9 +25,7 @@ import {
 } from "recharts";
 
 export const SERIES = { Inbound: "#257de0", Outbound: "#f47230", Partner: "#00b894", Expansion: "#f2a600" } as const;
-const C = { ink: "#191919", ink2: "#666666", grid: "#e7e7e7", axis: "#c2c2c2", good: "#0aac23", bad: "#dc3c3d", warn: "#fbb315", warnLine: "#e07b00", accent: "#257de0", muted: "#c3ccd9", strong: "#4c5b73", slate: "#8b9bb0", up: "#74b885", down: "#d98283" };
-/** Neutral pair for charts that are not about source, segment or status (capacity, quota rules). */
-export const NEUTRAL = { muted: C.muted, strong: C.strong } as const;
+const C = { ink: "#191919", ink2: "#666666", grid: "#e7e7e7", axis: "#c2c2c2", good: "#0aac23", bad: "#dc3c3d", warn: "#fbb315", warnLine: "#e07b00", accent: "#257de0", muted: "#c3ccd9", strong: "#4c5b73", slate: "#8b9bb0", up: "#5fa873", down: "#cf6a6b" };
 /** Axis ticks on round steps (1, 2, 2.5 or 5 × a power of ten). */
 function niceTicks(max: number, min = 0, count = 5) {
   const raw = (max - min) / count || 1;
@@ -57,6 +55,7 @@ const money = (n: number) => {
 const legendText = (v: unknown) => <span style={{ color: C.ink }}>{String(v)}</span>;
 const axisProps = { stroke: C.axis, tick: { fill: C.ink2, fontSize: 12 }, tickLine: false } as const;
 const tooltipStyle = {
+  separator: ": ",
   contentStyle: { borderRadius: 6, border: "1px solid rgba(0,0,0,.1)", fontSize: 12, color: C.ink, whiteSpace: "normal", maxWidth: 230 },
   labelStyle: { color: C.ink, fontWeight: 600 },
   itemStyle: { color: C.ink },
@@ -187,12 +186,12 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
         <CartesianGrid vertical={false} stroke={C.grid} />
         <XAxis dataKey="x" type="number" domain={[0, 200]} ticks={[0, 25, 50, 75, 100, 125, 150, 175, 200]} {...axisProps} tickFormatter={(v) => `${v}%`} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} domain={[0, payTicks[payTicks.length - 1]]} ticks={payTicks} />
-        <Tooltip {...tooltipStyle} labelFormatter={(v) => `${v}% attainment`} formatter={(v, n) => [money(Number(v)), String(n)]} />
+        <Tooltip {...tooltipStyle} {...below(260)} labelFormatter={(v) => `${v}% attainment`} formatter={(v, n) => [money(Number(v)), String(n)]} />
         <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideBottomRight", fontSize: 12, fill: C.ink }} />
         {mx !== null && <ReferenceLine x={mx} stroke={C.accent} label={{ value: `${mx}%: ${pay === null ? "" : money(pay)}`, position: "top", fontSize: 12, fill: C.ink }} />}
         {mx !== null && pay !== null && <ReferenceDot x={mx} y={pay} r={4} fill={C.ink} stroke="#fff" />}
         <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Total pay", rows.length)} />
-        <Line type="linear" dataKey="commission" name="Commission" stroke={C.accent} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Commission", rows.length)} />
+        <Line type="linear" dataKey="commission" name="Commission" stroke={C.slate} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Commission", rows.length)} />
       </LineChart>
     </Frame>
   );
@@ -239,28 +238,9 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
             );
           }}
         />
-        <Line dataKey="needed" legendType="plainline" name={`Quota needed, ${label2(data[0]?.needed ?? 0)} a quarter`} stroke={C.warnLine} strokeWidth={2} strokeOpacity={0} strokeDasharray="5 3" dot={false} isAnimationActive={false} />
-        <ReferenceLine y={data[0]?.needed ?? 0} stroke={C.warnLine} strokeWidth={2} strokeDasharray="5 3" />
+        <Line dataKey="needed" legendType="plainline" name={`Quota needed, ${label2(data[0]?.needed ?? 0)} a quarter`} stroke={C.ink} strokeWidth={2} strokeOpacity={0} strokeDasharray="5 3" dot={false} isAnimationActive={false} />
+        <ReferenceLine y={data[0]?.needed ?? 0} stroke={C.ink} strokeWidth={2} strokeDasharray="5 3" />
       </ComposedChart>
-    </Frame>
-  );
-}
-
-// ---------- grouped compare (rolling vs quarterly etc.) ----------
-export function GroupedBars({ data, keys, label, height = 220 }: { data: Record<string, string | number>[]; keys: { key: string; name: string; color: string }[]; label: string; height?: number }) {
-  const ticks = niceTicks(Math.max(...data.flatMap((d) => keys.map((k) => Number(d[k.key] ?? 0)))));
-  return (
-    <Frame label={label} height={height}>
-      <BarChart data={data} margin={{ top: 20, right: 8, left: 8, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke={C.grid} />
-        <XAxis dataKey="label" {...axisProps} />
-        <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} domain={[0, ticks[ticks.length - 1]]} ticks={ticks} />
-        <Tooltip {...tooltipStyle} {...below(height)} formatter={(v, n) => [money(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />
-        {keys.map((k) => (
-          <Bar key={k.key} dataKey={k.key} name={k.name} fill={k.color} isAnimationActive={false} label={{ position: "top", fontSize: 12, fill: C.ink, formatter: (v: unknown) => money(Number(v)) }} />
-        ))}
-      </BarChart>
     </Frame>
   );
 }
@@ -343,7 +323,10 @@ export function CountBars({ data, label, name, color = C.muted, highlight, targe
     <Frame label={label} height={160}>
       <BarChart data={rows} margin={{ top: 20, right: 8, left: 8, bottom: 0 }}>
         <XAxis dataKey="label" {...axisProps} />
-        <Tooltip {...tooltipStyle} {...below(160)} formatter={(v, n, item) => [`${v}${(item.payload as { names?: string[] }).names?.length ? `: ${(item.payload as { names: string[] }).names.join(", ")}` : ""}`, String(n)]} />
+        <Tooltip {...tooltipStyle} {...below(160)} formatter={(v, _n, item) => {
+            const names = (item.payload as { names?: string[] }).names;
+            return [names?.length ? names.join(", ") : "none", `${v} ${Number(v) === 1 ? name.replace(/s$/, "") : name}`];
+          }} />
         <Bar dataKey="value" stackId="n" name={name} maxBarSize={120} isAnimationActive={false} label={{ position: "top", fontSize: 14, fontWeight: 600, fill: C.ink }}>
           {data.map((d) => (
             <Cell key={d.label} fill={d.label === highlight ? C.strong : color} />

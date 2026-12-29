@@ -12,9 +12,9 @@ export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: st
 }
 
 /** Column header with a definition tooltip. */
-export function Th({ children, metric, className = "", right }: { children: ReactNode; metric?: MetricKey; className?: string; right?: boolean }) {
+export function Th({ children, metric, className = "", right, sort }: { children: ReactNode; metric?: MetricKey; className?: string; right?: boolean; sort?: "ascending" | "descending" }) {
   return (
-    <th scope="col" className={`whitespace-nowrap px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right ? "text-right" : "text-left"} ${className}`}>
+    <th scope="col" aria-sort={sort} className={`whitespace-nowrap px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right ? "text-right" : "text-left"} ${className}`}>
       {right && metric && <span className="mr-1 inline-block"><InfoTip metric={metric} /></span>}
       {children}
       {!right && metric && <InfoTip metric={metric} />}
@@ -66,16 +66,16 @@ export function Attainment({ value, text }: { value: number | null | undefined; 
 }
 
 /** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
-export function CellBar({ value, max, target, tone = "neutral", text, strong }: { /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
+export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert }: { /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
   const fill = { good: "#0aac23", warn: "#d99400", bad: "#dc3c3d", neutral: "#8b9bb0" }[tone];
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-24">
+      <span aria-hidden className={`relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] ${wide ? "sm:w-60" : "sm:w-24"}`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : fill }} />
         {target != null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(target) }} />}
       </span>
-      <span className={`inline-block min-w-12 text-right ${tone === "bad" && value === 0 ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{text}</span>
+      <span className={`inline-block min-w-12 text-right ${alert || (tone === "bad" && value === 0) ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{text}</span>
     </span>
   );
 }

@@ -49,7 +49,7 @@ export function payoutAt(c: CompInputs, attainment: number): { commission: numbe
   ];
   if (over > 0) math.push({ label: "Accelerator above quota", formula: `${fmt(over)} × ${(accelRate * 100).toFixed(2)}% (${c.acceleratorMultiple}x base)`, value: over * accelRate });
   const commission = upTo * baseRate + over * accelRate;
-  math.push({ label: "Total commission", formula: "sum of the lines above", value: commission });
+  math.push({ label: "Total commission", formula: "", value: commission });
   return { commission, math };
 }
 

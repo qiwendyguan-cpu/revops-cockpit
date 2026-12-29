@@ -9,20 +9,9 @@ import { pct, shortDate, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { daysBetween, segmentCoverage, SNAPSHOT, stageShort } from "@/lib/metrics";
 import { consistencyFlags } from "@/lib/dqReview";
+import { dealQuestion } from "@/lib/dealQuestions";
 import { dealFlags, stageAgeP75 } from "@/lib/risks";
 import { MANAGERS } from "@/lib/team";
-
-/** What a manager would ask out loud to fill each MEDDPICC field. */
-const QUESTION: Record<string, string> = {
-  Metrics: "What number does the buyer expect to move, and by when?",
-  "Economic Buyer": "Who signs, and have we met them?",
-  "Decision Criteria": "What will they judge us on?",
-  "Decision Process": "What steps are left before signature?",
-  "Paper Process": "Are legal and procurement engaged?",
-  "Identify Pain": "What breaks if they do nothing?",
-  Champion: "Who sells for us when we are not in the room?",
-  Competition: "Who else are they looking at?",
-};
 
 export async function generateStaticParams() {
   const ds = await getDataset();
@@ -52,16 +41,8 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   // One next step for the deal review, built from the flags: what to ask the owner, who asks, by when.
   const first = o.ownerName.split(" ")[0];
   const gaps = q.fields.filter((f) => f.status !== "ok").map((f) => f.field);
-  const pulledIn = !!o.prev && o.closeDate < o.prev.closeDate;
   // Each issue sits beside the question that settles it.
-  const ask = (code: string) =>
-    o.isClosed ? null
-    : code === "stale" ? `What moves it out of ${stageShort(o.stage)} this week?`
-    : code === "pushed" || code === "slipped" ? (pulledIn ? `What changed to bring the close date in from ${shortDate(o.prev!.closeDate)}?` : "Why does the date keep moving, and what is the next dated step?")
-    : code === "meddpicc" && gaps.length ? gaps.map((g) => QUESTION[g] ?? `What do we know about ${g.toLowerCase()}?`).slice(0, 3).join(" ")
-    : code === "fit" && misfit.size ? [...misfit].map((g) => QUESTION[g] ?? `Is the ${g.toLowerCase()} right?`).join(" ")
-    : code === "default-amount" ? "Confirm the amount with the buyer."
-    : null;
+  const ask = (code: string) => dealQuestion(o, code);
   const rate = 1 / (segmentCoverage(ds).find((x) => x.segment === o.segment)?.requiredCoverage ?? 3);
   const nextStep = !o.isClosed && flags.some((f) => ask(f.code));
   const stageName = stageShort;
@@ -133,7 +114,8 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
                 : [["Created this week", "–", shortDate(o.createdDate)]]
             }
           />
-          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:text-right">
+          <h3 className="mb-2 mt-6 text-sm font-semibold">Deal facts</h3>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:text-right">
             <dt className="text-ink-2">Created</dt>
             <dd>{shortDate(o.createdDate)}</dd>
             <dt className="text-ink-2">Qualified (SQO)</dt>
