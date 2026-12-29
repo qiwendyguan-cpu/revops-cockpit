@@ -97,7 +97,7 @@ export const METRICS = {
   },
   acv: {
     label: "ACV",
-    definition: "Average contract value of Closed Won new-logo deals (annual recurring value).",
+    definition: "Annual contract value: what a customer pays a year. Averages here cover Closed Won new-logo deals.",
     source: "metrics.ts funnelBySource()",
   },
   capacityToday: {

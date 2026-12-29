@@ -63,7 +63,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
         <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back to list" /> ·{" "}
-        <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hit hover:underline">All of {o.ownerName}&apos;s deals</Link>
+        <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hit text-link hover:underline">All of {o.ownerName}&apos;s deals</Link>
       </nav>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-8">
         <div>
@@ -99,7 +99,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
           <dl className="mt-3 divide-y divide-black/5 text-sm sm:mt-1.5">
             {flags.map((f) => (
               <div key={f.code} className="grid gap-x-6 gap-y-0.5 py-2 last:pb-0 sm:grid-cols-2">
-                <dt className="grid gap-x-3 gap-y-1 sm:grid-cols-[150px_1fr]"><span><Pill tone={f.code === "slipped" ? "bad" : f.code === "stale" || f.code === "pushed" ? "warn" : "neutral"}>{f.label}</Pill></span><span className="text-ink-2">{f.reason}</span></dt>
+                <dt className="grid gap-x-3 gap-y-1 sm:grid-cols-[150px_1fr]"><span><Pill tone={f.code === "slipped" ? "bad" : f.code === "stale" || f.code === "pushed" ? "warn" : f.code === "meddpicc" || f.code === "fit" ? "warn" : "neutral"}>{f.label}</Pill></span><span className="text-ink-2">{f.reason}</span></dt>
                 <dd><span className="font-medium sm:hidden">Ask: </span>{ask(f.code)}</dd>
               </div>
             ))}

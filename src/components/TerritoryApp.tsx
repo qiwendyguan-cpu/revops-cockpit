@@ -13,7 +13,7 @@ import { Pill, Section, SimpleTable, SourceNote } from "./ui";
 const W: { key: keyof Weights; label: string }[] = [
   { key: "industry", label: "Industry fit" },
   { key: "crm", label: "CRM in place" },
-  { key: "size", label: "Company size (100–5,000)" },
+  { key: "size", label: "Company size" },
   { key: "funding", label: "Recent funding" },
   { key: "layoffs", label: "Recent layoffs (penalty)" },
 ];
@@ -67,7 +67,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
     <div className="space-y-4">
       <Section
         title={moves.length ? `${name(richest.ownerId).split(" ")[0]}'s book is ${pct(richest.deviation)} richer than average; move ${moves.length} account${moves.length === 1 ? "" : "s"} to even it out` : `${segment} books are balanced; no moves needed`}
-        takeaway={moves.length ? `Do: check the fit weights below, then approve these moves. Accounts with an open deal stay where they are. Owner: ${managerOf(segment)}, by December 1.` : undefined}
+        takeaway={moves.length ? `Do: have each manager confirm these moves, as scores only partly predict wins. Accounts with an open deal stay where they are. Owner: ${managerOf(segment)}, by December 1.` : undefined}
         subtitle={`Each AE's prospects, scored for account quality, against the ${segment} average.${moves.length ? ` After the moves, books are ${after.cv < 0.05 ? "nearly even" : "closer to even"}.` : ""}`}
         actions={
           <div role="group" aria-label="Segment" className="flex gap-1 text-xs">

@@ -84,6 +84,7 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
                 <span className={`rounded-full border border-black/10 bg-white px-3 py-1 text-center md:min-w-[92px] text-xs shadow-sm`}>
                   <span className="tabular block text-sm font-semibold text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
+                  {g.key !== "All" && <span className="block text-ink-2">all {pct([groups[0].leadToSql, groups[0].sqlToSqo, groups[0].winRate][k])}</span>}
                 </span>
               </div>
             )}

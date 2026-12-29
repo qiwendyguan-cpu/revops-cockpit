@@ -98,7 +98,8 @@ function waterfallRows(data: WaterfallDatum[], from0: number) {
     } else {
       const from = run;
       run += d.value;
-      out.push({ name: d.name, base: Math.min(from, run), bar: Math.abs(d.value), kind: d.kind, value: d.value });
+      out.push({ name: d.name, base: Math.min(from, run), // The chart library drops a zero-height bar, label and all.
+        bar: Math.abs(d.value) || 1, kind: d.kind, value: d.value });
     }
   }
   return out;
@@ -110,11 +111,11 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
   // The tooltip would cover the deal table that a click opens.
   const [picked, setPicked] = useState(false);
   const phone = usePhone();
-  const rows = waterfallRows(data.filter((d) => d.kind === "total" || d.value !== 0), axisFrom);
+  const rows = waterfallRows(data, axisFrom);
   const ticks = niceTicks(Math.max(...rows.map((r) => r.base + r.bar)), axisFrom, phone ? 3 : 5);
   const scale = { domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks, allowDataOverflow: true };
   const color = (k: string) => (k === "total" ? C.slate : k === "won" ? C.won : k === "in" ? C.up : C.down);
-  const text = (r: (typeof rows)[number]) => (r.kind === "total" ? label2(r.value) : `${r.value >= 0 ? "+" : "−"}${money(Math.abs(r.value))}`);
+  const text = (r: (typeof rows)[number]) => (r.value === 0 ? "$0" : r.kind === "total" ? label2(r.value) : `${r.value >= 0 ? "+" : "−"}${money(Math.abs(r.value))}`);
   const barLabel = (props: unknown) => {
     const { x, y, width, height: h, index } = props as { x: number; y: number; width: number; height: number; index: number };
     const r = rows[index];
@@ -129,7 +130,8 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
     ) : (
       <g>
         {cut && <path d={`M${x - 1} ${y + h - 8}l${width + 2} -8`} stroke="#fff" strokeWidth={4} />}
-        <text x={x + width / 2} y={y - 5} fontSize={r.name === emphasis ? 14 : 12} fontWeight={r.name === emphasis ? 700 : 400} fill={C.ink} textAnchor="middle">{text(r)}</text>
+        <text x={x + width / 2} y={y - 5} fontSize={r.name === emphasis ? 14 : 12} fontWeight={r.name === emphasis ? 700 : 400} fill={C.ink} textAnchor="middle" stroke="#fff" strokeWidth={4} paintOrder="stroke">{text(r)}</text>
+        {r.value === 0 && <path d={`M${x} ${y}h${width}`} stroke="#9aa3b0" strokeWidth={1} />}
       </g>
     );
   };

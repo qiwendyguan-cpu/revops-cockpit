@@ -130,7 +130,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={generate} disabled={loading} className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+        <button type="button" onClick={generate} disabled={loading} className="rounded-md border border-ink px-3 py-1.5 text-xs font-medium disabled:opacity-50">
           {loading ? "Writing…" : result.source === "claude" ? "Regenerate with Claude" : "Write with Claude"}
         </button>
         <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">

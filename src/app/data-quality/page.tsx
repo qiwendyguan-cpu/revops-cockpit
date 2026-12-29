@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { stageShort } from "@/lib/metrics";
 import { ScrollArea } from "@/components/ScrollArea";
 import type { Metadata } from "next";
@@ -50,7 +51,7 @@ export default async function DataQualityPage() {
       {/* 1. Who: placeholder-heavy reps */}
       <Section
         title={`${usd(atRisk)} of late-stage pipeline has placeholder or blank fields, from ${worst.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")}`}
-        subtitle={`${usd(reps.reduce((a, r) => a + r.openAtRisk, 0))} across all owners. Placeholders: the share of filled-in fields that say TBD, N/A or similar; red is over 25% (the dashed line). Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
+        subtitle={`${usd(reps.reduce((a, r) => a + r.openAtRisk, 0))} across all owners. Placeholders: the share of filled-in fields that say TBD, N/A or similar; red is over 25% (the line). Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
         takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >
         <ScrollArea label="Data quality by owner">
@@ -65,8 +66,9 @@ export default async function DataQualityPage() {
               </tr>
             </thead>
             <tbody>
-              {reps.map((r) => (
-                <tr key={r.ownerId} className="border-b border-black/5">
+              {reps.map((r, i) => (
+                <Fragment key={r.ownerId}>
+                <tr className="border-b border-black/5">
                   <td className="h-9 px-2 py-1 sm:px-3 font-medium">
                     <Link className="text-link hover:underline" href={ds.reps.find((x) => x.repId === r.ownerId)?.role === "AE" ? oneOnOne(r.ownerId, r.ownerName) : dealsHref({ owner: r.ownerId, title: `${r.ownerName}: all deals` })}>
                       {r.ownerName}
@@ -76,11 +78,21 @@ export default async function DataQualityPage() {
                       return role && role !== "AE" ? <span className="ml-1 hidden text-xs font-normal text-ink-2 sm:inline">{role}</span> : null;
                     })()}
                   </td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} reference target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="num-link" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="num-link" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{gaps(r.ownerId)}</Link></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
+                {i === worst.length - 1 && worst.length > 1 && (
+                  <tr className="border-b border-black/10 bg-[#f6f7f9] font-medium">
+                    <td className="h-9 px-2 py-1 sm:px-3">These {worst.length}</td>
+                    <td className="h-9 px-2 py-1" />
+                    <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(atRisk)}</td>
+                    <td className="h-9 px-2 py-1 text-right sm:px-3">{worst.reduce((a, x) => a + gaps(x.ownerId), 0)}</td>
+                    <td className="h-9 px-2 py-1" />
+                  </tr>
+                )}
+                </Fragment>
               ))}
               <tr className="font-medium">
                 <td className="h-9 px-2 py-1 sm:px-3">All owners</td>

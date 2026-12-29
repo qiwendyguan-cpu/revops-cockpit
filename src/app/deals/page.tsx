@@ -130,7 +130,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const quick = f.ids || f.slipped ? [f.segment, f.status === "open" ? "open" : undefined, f.quarter ? "closing Q4" : undefined, f.forecast, f.flag === "stale" ? "stale" : f.flag === "pushed" ? "pushed 2+ times" : undefined, f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
   const drill = f.title && quick.length ? `${f.title}: ${quick.join(", ")}` : f.title;
   const valueLabel = (k: keyof DealFilters) =>
-    k === "owner" ? repName(f.owner!) : k === "quarter" ? "Q4 FY2026" : k === "ids" ? `${f.ids!.length} selected` : k === "slipped" ? "yes" : String(f[k]);
+    k === "owner" ? repName(f.owner!) : k === "quarter" ? "Q4 FY2026" : k === "ids" ? `${f.ids!.length} selected` : k === "slipped" || k === "sqo" ? "yes" : String(f[k]);
 
   // Simple filters read as a sentence: "9 open ENT deals closing in Q4".
   const simple = active.every((k) => ["segment", "status", "quarter", "type"].includes(k));
@@ -259,7 +259,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             <AskList
               title={losses ? "The last three losses" : defend.length ? "Other deals to ask about" : "Deals to ask about first"}
               deals={rest}
-              note={(o) => losses ? `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.` : `${closing ? `${stageShort(o.stage)}, closes ${day(o)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? "Slipped to next quarter, so not in the table below. " : ""}${facts(o)}`}
+              note={(o) => losses ? `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.` : `${closing ? `${stageShort(o.stage)}, closes ${day(o)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? `Slipped to next quarter${deals.some((x) => x.oppId === o.oppId) ? "" : ", so not in the table below"}. ` : ""}${facts(o)}`}
               question={losses ? lossQuestion : topQuestion}
             />
           )}
@@ -289,6 +289,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               {deals.slice(0, PAGE).map((o, i) => {
                 // The opening view lists flagged deals first; a heading marks where they end.
                 const group = isBare && !f.sort && (i === 0 || tier(o) !== tier(deals[i - 1])) ? `${["In Commit and flagged", "Other flagged deals", "No date or stage flags"][tier(o)]} (${deals.filter((x) => tier(x) === tier(o)).length})` : null;
+                const half = f.owner && !f.sort && !f.status && (i === 0 || settled(o) !== settled(deals[i - 1])) ? deals.filter((x) => settled(x) === settled(o)) : null;
+                const head = group ?? (half && `${["Open", "Won", "Lost"][settled(o)]} (${half.length}, ${usd(half.reduce((a, x) => a + x.amount, 0))})`);
                 const warn = (x: { code: string; label: string }) => x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" || x.label === "Pushed this week";
                 const flags = dealFlags(o, p75).sort((a, b) => Number(b.code === leadFlag) - Number(a.code === leadFlag) || Number(b.code === "slipped") - Number(a.code === "slipped") || Number(warn(a)) - Number(warn(b)));
                 // One colour per kind of flag: a lost quarter is red, a stalled or moving deal amber, tidy-up grey.
@@ -297,7 +299,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 const dateChanged = o.prev && o.prev.closeDate !== o.closeDate;
                 return (
                   <Fragment key={o.oppId}>
-                  {group && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={6} className="px-2 py-2 text-left text-xs font-semibold sm:px-3">{group}</th></tr>}
+                  {head && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={6} className="px-2 py-2 text-left text-xs font-semibold sm:px-3">{head}</th></tr>}
                   <tr className="border-b border-black/5 hover:bg-black/[.02]">
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
@@ -322,9 +324,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="hidden h-9 px-2 py-1 sm:table-cell sm:px-3">
                       <div className="flex flex-wrap gap-1">
                         {flags.slice(0, 1).map((x) => (
-                          <Pill key={x.code} tone={tone(x)} title={x.reason}>{x.label}</Pill>
+                          isBare && tier(o) === 1 && tone(x) === "warn" ? <span key={x.code} title={x.reason} className="text-xs font-medium text-[#7a5300]">{x.label}</span> : <Pill key={x.code} tone={tone(x)} title={x.reason}>{x.label}</Pill>
                         ))}
-                        {flags.length > 1 && <span className="self-center text-xs text-ink-2" title={flags.slice(1).map((x) => x.label).join(", ")}>+{flags.length - 1}</span>}
+                        {flags.length > 1 && <span className="self-center text-xs text-ink-2" title={flags.slice(1).map((x) => x.label).join(", ")}>{flags.length === 2 ? flags[1].label : `${flags[1].label}, +${flags.length - 2}`}</span>}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}
                       {flags[0] && !/^Pushed \d/.test(flags[0].label) && <div title={flags[0].reason} className="mt-0.5 hidden text-xs text-ink-2 sm:line-clamp-1">{flags[0].reason.replace(/^(\d+) days in (.+); most deals take (\d+).*/, (_, d, stage, p) => `${d} days in ${stage}, ${Number(d) - Number(p)} over the norm.`)}</div>}

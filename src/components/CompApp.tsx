@@ -73,7 +73,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   const options = [
     { name: "Your design", design: c },
     { name: "Default plan (4x, 50/50, 2x accel.)", design: { ...DEFAULT_COMP, ote: c.ote } },
-    { name: "Lower: 3x quota", design: { ...DEFAULT_COMP, ote: c.ote, quotaMultiple: 3 } },
+    { name: "Lower: 3x quota", design: { ...c, quotaMultiple: 3 } },
     { name: "Tighter: 5x quota, 1.5x accel.", design: { ...DEFAULT_COMP, ote: c.ote, quotaMultiple: 5, acceleratorMultiple: 1.5 } },
   ].map((o) => {
     const t = teamOn(o.design);
@@ -99,15 +99,16 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     const rc = { ...c, ote: r.ote };
     return { commission: a.commission + payoutAt(rc, 1).commission, quota: a.quota + planBasics(rc).quota };
   }, { commission: 0, quota: 0 });
+  const teamCommission = team.reduce((a, t) => a + t.commission, 0);
   const rails = guardrails(c, costOfSales);
 
   return (
     <div className="space-y-4">
       {/* 1. What it costs: the CFO view */}
       <Section
-        title={isDefault && options[2].above <= team.length / 2 ? `Keep quota at 4x OTE: cutting it to 3x adds ${usd(options[2].commission - team.reduce((a, t) => a + t.commission, 0))} of commission, and only ${options[2].above - reached} more AEs reach quota` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
+        title={c.quotaMultiple === 4 && options[2].above <= team.length / 2 ? `Keep quota at 4x OTE: cutting it to 3x adds ${usd(options[2].commission - team.reduce((a, t) => a + t.commission, 0))} of commission, and only ${options[2].above - reached} more AEs reach quota` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
         subtitle={`${reached} of ${team.length} AEs reach quota on this design, and commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR. Based on FY26 bookings scaled to a full year.`}
-        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above <= team.length / 2 ? `keep quota at 4x. A 3x quota costs ${pct(options[2].cos, 1)} of new ARR and most AEs still miss, so fix win rate and pipeline first` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
+        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : c.quotaMultiple !== 4 ? `compare this ${+c.quotaMultiple.toFixed(2)}x design with the 4x row before changing quota: it puts ${reached} of ${team.length} AEs at quota for ${pct(costOfSales, 1)} of new ARR` : options[2].above <= team.length / 2 ? `keep quota at 4x. A 3x quota costs ${pct(options[2].cos, 1)} of new ARR and most AEs still miss, so fix win rate and pipeline first` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         <div>
@@ -121,23 +122,18 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         <h3 className="text-sm font-semibold">What a different quota does</h3>
         <SimpleTable
           rightFrom={1}
-          phoneHide={[3]}
-          head={["Quota ÷ OTE", "AEs at quota", "Commission", "Share of new ARR"]}
+          phoneHide={[2, 4]}
+          head={["Quota ÷ OTE", "At quota", "Commission", "Change", "% of ARR"]}
           highlight={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).indexOf(c.quotaMultiple)}
           rows={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).map((m) => {
             const t = teamOn({ ...c, quotaMultiple: m });
             const comm = t.reduce((a, x) => a + x.commission, 0);
-            const cells = [`${m}x${m === c.quotaMultiple ? " (this design)" : ""}`, `${t.filter((x) => x.attainment >= 0.995).length} of ${t.length}`, usd(comm), pct(comm / Math.max(1, t.reduce((a, x) => a + x.booked, 0)), 1)];
+            const cells = [`${m}x${m === c.quotaMultiple ? " (this design)" : ""}`, `${t.filter((x) => x.attainment >= 0.995).length} of ${t.length}`, usd(comm), m === c.quotaMultiple ? "–" : `${comm < teamCommission ? "−" : "+"}${usd(Math.abs(comm - teamCommission))}`, pct(comm / Math.max(1, t.reduce((a, x) => a + x.booked, 0)), 1)];
             return m === c.quotaMultiple ? cells.map((x) => <strong key={x}>{x}</strong>) : cells;
           })}
         />
-        </div>
-          <div>
-            <h3 className="text-sm font-semibold">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} max={1.2} tone={t.attainment < 0.5 ? "bad" : "good"} />, usd(t.commission), usd(t.booked)])} />
-          </div>
-        </div>
-        <dl className="mt-5 grid gap-x-10 gap-y-3 border-t border-[#e4e6ea] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <h3 className="mt-6 text-sm font-semibold">Plan checks</h3>
+        <dl className="mt-2 grid gap-x-10 gap-y-3 text-sm sm:grid-cols-2">
           {rails.map((g) => (
             <div key={g.label}>
               <dt className="text-xs text-ink-2">{g.label}</dt>
@@ -147,7 +143,13 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             </div>
           ))}
         </dl>
-        <SourceNote>✕ is under half of quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
+        </div>
+          <div>
+            <h3 className="text-sm font-semibold">By AE on this design</h3>
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} max={1.2}  />, usd(t.commission), usd(t.booked)])} />
+          </div>
+        </div>
+        <SourceNote>✕ is under 75% of quota, ! is under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
       </Section>
 
       {/* 2. What one AE earns: the design on the left, the pay on the right */}
@@ -177,14 +179,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
               </div>
             ))}
           </div>
-          </div>
-          <div className="order-1 lg:order-2 lg:col-span-2">
-            <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />
-            <label htmlFor="att" className="mb-2 mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
-            {/* Inset to the plot area, so the thumb sits under the marker */}
-            <div className="pl-14 pr-[76px]"><input id="att" type="range" min={0} max={2} step={0.05} value={att} aria-valuetext={pct(att)} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" /></div>
-            <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base`, value: b.base + at.commission }]} />
-          <dl className="tabular mt-5 grid grid-cols-2 gap-x-10 gap-y-1 border-t border-black/10 pt-4 sm:grid-cols-4 text-sm">
+          <dl className="tabular mt-5 grid grid-cols-2 gap-x-10 gap-y-1 border-t border-black/10 pt-4 text-sm">
             <dt className="text-ink-2">OTE</dt>
             <dd className="text-right">{usd(c.ote)}</dd>
             <dt className="text-ink-2">Base / variable</dt>
@@ -197,6 +192,13 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <dd className="text-right">{pct(b.accelRate, 2)}</dd>
           </dl>
           </div>
+          <div className="order-1 lg:order-2 lg:col-span-2">
+            <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />
+            <label htmlFor="att" className="mb-2 mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
+            {/* Inset to the plot area, so the thumb sits under the marker */}
+            <div className="pl-14 pr-[76px]"><input id="att" type="range" min={0} max={2} step={0.05} value={att} aria-valuetext={pct(att)} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" /></div>
+            <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base`, value: b.base + at.commission }]} />
+          </div>
         </div>
       </Section>
 
@@ -208,8 +210,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       >
         <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
           <div>
-            <h3 className="text-sm font-semibold">{Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1 ? "Rolling quota: same pay for these bookings" : `Rolling quota: pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} for the same bookings`}</h3>
-            <p className="mb-2 mt-0.5 text-xs text-ink-2">{rep.repName}&apos;s commission by quarter. Nobody gains by pushing a deal into the next one.</p>
+            <h3 className="text-sm font-semibold">Rolling quota: no reward for pushing a deal into next quarter</h3>
+            <p className="mb-2 mt-0.5 text-xs text-ink-2">{Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1 ? "Same pay" : `${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"}`} for {rep.repName.split(" ")[0]} on the same bookings.</p>
             <SimpleTable
               head={["", "Quarterly", "Rolling", "Difference"]}
               rows={rvq.rows.filter((r) => !r.quarter.startsWith("Q4")).map((r) => {

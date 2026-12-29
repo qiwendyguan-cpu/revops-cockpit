@@ -46,7 +46,7 @@ export default async function RetentionPage() {
         <Section
           id="churn-risk"
           title={`${risk.accounts.length} low-health customers renew in the next 180 days: ${usd(riskTotal)} of ARR, mostly ${[...risk.bySegment].sort((a, c) => c.arrAtRisk - a.arrAtRisk)[0].segment}`}
-          subtitle="Active customers who renew in the next 180 days with a health score under 50 (the dashed line)."
+          subtitle="Active customers who renew in the next 180 days with a health score under 50."
           takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first. Owner: ${[...new Set(risk.accounts.map((r) => amOf(r.accountId)))].join(" and ")} (AMs), ${renewals[0].accountName} (renews ${shortDate(renewals[0].renewalDate!).split(",")[0]}) by November 17, the rest by November 27.`}
         >
           <SimpleTable
@@ -59,8 +59,8 @@ export default async function RetentionPage() {
                 return [
                   <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">Health {r.healthScore} of 100</span></span>,
                   shortDate(r.renewalDate!).split(",")[0],
-                  usd(r.arrNow),
-                  <CellBar key="h" value={r.healthScore ?? 0} max={100} reference target={50} strong={r === lowest} text={String(r.healthScore ?? "–")} />,
+                  <CellBar key="h" value={r.arrNow} max={Math.max(...renewals.slice(0, 8).map((x) => x.arrNow))} text={usd(r.arrNow)} />,
+                  r === lowest ? <strong key="s">{r.healthScore ?? "–"}</strong> : String(r.healthScore ?? "–"),
                   amOf(r.accountId),
                 ];
               })}
@@ -112,7 +112,7 @@ export default async function RetentionPage() {
               <h3 className="text-sm font-semibold">Account managers, FY2026 to date</h3>
               <SimpleTable
                 wrap
-                head={["AM", "Attainment (line = quota)", "Won", "Quota"]}
+                phoneHide={[3]} head={["AM", "Attainment", "Won", "Quota"]}
                 rows={exp.ams.map((a) => [
                   <span key="n">{a.repName} <span className="text-xs text-ink-2">{a.segment}</span></span>,
                   <AttBar key="t" value={a.attainment} />,
@@ -128,16 +128,16 @@ export default async function RetentionPage() {
             const top = (k: "SMB" | "MM" | "ENT") => Math.max(...rows.map((r) => r[k]));
             return (
               <SimpleTable
-                head={["Product", "Total", "SMB", "MM", "ENT"]}
+                head={["Product", "Total", "ENT", "MM", "SMB"]}
                 rows={rows.map((r, k) => [
                   r.product,
                   <CellBar key="t" value={r.total} max={rows[0].total} strong={k === 0} text={usd(r.total)} />,
-                  ...(["SMB", "MM", "ENT"] as const).map((g) => <span key={g} className={r[g] > 0 && r[g] === top(g) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{r[g] > 0 ? usd(r[g]) : "–"}</span>),
+                  ...(["ENT", "MM", "SMB"] as const).map((g) => <span key={g} className={r[g] > 0 && r[g] === top(g) ? "font-semibold" : ""}>{r[g] > 0 ? usd(r[g]) : "–"}</span>),
                 ])}
               />
             );
           })()}
-          <SourceNote>Shaded = the largest product in that segment.</SourceNote>
+          <SourceNote>Bold = the largest product in that segment.</SourceNote>
             </div>
           </div>
         </Section>

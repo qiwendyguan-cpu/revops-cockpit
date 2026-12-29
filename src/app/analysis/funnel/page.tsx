@@ -84,11 +84,11 @@ export default async function FunnelPage() {
           id="created"
           title={`Pipeline creation: ${[...created].sort((a, b) => (a.change ?? 0) - (b.change ?? 0)).map((c) => `${c.s} ${(c.change ?? 0) >= 0 ? "rose" : "fell"} ${pct(Math.abs(c.change ?? 0))}`).join(", ")}`}
           subtitle={`${usd(recent)} a week in total over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before. Dashed lines are averages; the last 4 weeks are shaded.`}
-          takeaway={falling.length ? `Do: rebuild ${falling.map((c) => c.s).join(" and ")} pipeline creation for next quarter. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")}, plan by the next weekly review.` : undefined}
+          takeaway={falling.length ? `Do: get ${falling.map((c) => `${c.s} back to ${usd(c.prior)}`).join(" and ")} of new pipeline a week. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")}, plan by the next weekly review.` : undefined}
         >
           {/* One chart per segment on a shared axis, so the segment that fell is visible */}
           <div className="grid gap-x-6 gap-y-5 lg:grid-cols-3">
-            {[...created].reverse().map((c) => (
+            {created.map((c) => (
               <div key={c.s}>
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   {c.s}
@@ -134,15 +134,11 @@ export default async function FunnelPage() {
             ])}
           />
           <h3 className="mt-6 text-sm font-semibold">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <p className="mb-2 mt-0.5 text-xs text-ink-2">{reasons[0].deals / reasons.reduce((a, r) => a + r.deals, 0) < 0.33 ? "No single reason dominates." : "Most common first."}</p>
-          <ul className="grid gap-x-10 text-sm sm:grid-cols-2">
-            {reasons.map((r) => (
-              <li key={r.reason} className="flex min-h-9 items-center justify-between gap-3 border-b border-black/5">
-                <Link className="text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link>
-                <CellBar value={r.deals} max={reasons[0].deals} text={String(r.deals)} />
-              </li>
-            ))}
-          </ul>
+          <p className="mt-1 text-sm">
+            {reasons.map((r, k) => (
+              <span key={r.reason}>{k > 0 && ", "}<Link className="text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link> {r.deals}</span>
+            ))}. {reasons[0].deals / reasons.reduce((a, r) => a + r.deals, 0) < 0.33 && "No single reason dominates."}
+          </p>
         </Section>
 
         <Section
@@ -155,7 +151,7 @@ export default async function FunnelPage() {
             <div>
               <h3 className="text-sm font-semibold">Days per step and deal size (won deals)</h3>
               <SimpleTable
-                head={["Segment", "Lead → close", "Lead → SQO", { label: "SQO → close", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }]}
+                head={["Segment", "Lead → close, days", "Lead → SQO, days", { label: "SQO → close, days", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }]}
                 rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql !== null && v.sqlToSqo !== null ? v.leadToSql + v.sqlToSqo : "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null)])}
               />
             </div>

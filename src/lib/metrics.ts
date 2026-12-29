@@ -9,7 +9,7 @@ export const CURRENT_QUARTER = "Q4 FY2026";
 export const QUARTER_START = "2026-10-01";
 export const QUARTER_END = "2026-12-31";
 export const COVERAGE_TARGET = 3;
-export const SEGMENTS: Segment[] = ["SMB", "MM", "ENT"];
+export const SEGMENTS: Segment[] = ["ENT", "MM", "SMB"];
 export const NEW_LOGO_SOURCES: Exclude<Source, "Expansion">[] = ["Inbound", "Outbound", "Partner"];
 export const ALL_SOURCES: Source[] = ["Inbound", "Outbound", "Partner", "Expansion"];
 

@@ -162,7 +162,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
           <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> from {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} have placeholder or blank fields.
         </p>
-        <SourceNote>{`Won deals, plus open deals at each segment's past win rate, whatever their stage. ${delta(w.forecast.change)} vs last week. The range comes from this method's week-7 misses in Q1–Q3.`}</SourceNote>
+        <SourceNote>{`Won deals, plus open deals at each segment's past win rate, whatever their stage. ${delta(w.forecast.change)} vs last week. The range comes from this method's week-7 misses in Q1–Q3; Best Case counts every Commit and Best Case deal in full, so it runs higher.`}</SourceNote>
       </Section>
 
       {/* Coverage */}

@@ -40,14 +40,16 @@ export default async function Home() {
               {/* The names sit under the bar, so the gap is named above it */}
               {w.shortfall > 0 && (
                 <div aria-hidden className="relative h-5 text-xs text-[#a32020]">
-                  <span className="absolute -translate-x-1/2" style={{ left: at((w.forecast.value + w.quota) / 2) }}>Gap</span>
+                  <span className="absolute right-0 whitespace-nowrap">Gap{w.forecast.high < w.quota && <span className="text-ink-2"> (line: forecast range)</span>}</span>
                 </div>
               )}
-              <div role="img" aria-label={`Won ${usd(w.won.now)}, commit ${usd(w.commit.now)}, forecast ${usd(w.forecast.value)}, quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
+              <div role="img" aria-label={`Won ${usd(w.won.now)}, commit ${usd(w.commit.now)}, forecast ${usd(w.forecast.value)} (range ${usd(w.forecast.low)} to ${usd(w.forecast.high)}), quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
                 {w.shortfall > 0 && <span className="absolute inset-y-0 rounded-sm bg-[#f6d5d5]" style={{ left: at(w.forecast.value), width: at(w.shortfall) }} />}
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#4c5b73]" style={{ width: at(w.won.now) }} />
                 {showCommit && <span className="absolute inset-y-0 w-0.5 bg-white" style={{ left: at(w.commit.now) }} />}
+                {/* The range the forecast could land in, so a high end short of quota shows. */}
+                <span className="absolute top-1/2 h-2 -translate-y-1/2 border-x border-ink" style={{ left: at(w.forecast.low), width: at(w.forecast.high - w.forecast.low) }}><span className="absolute inset-x-0 top-1/2 h-px bg-ink" /></span>
                 <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(w.quota) }} />
               </div>
               {/* Each mark is named where it ends; the headline already gives the amounts */}
@@ -61,7 +63,10 @@ export default async function Home() {
           );
         })()}
         {w.commit.now < w.forecast.value && (
-          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end misses quota. " : ""}<span className="text-ink-2">The CRO decides before Thursday&apos;s forecast call.</span></p>
+          <p className="mt-3 text-sm">{usd(w.commit.now)} is won or in Commit; the other {usd(w.forecast.value - w.commit.now)} must come from deals not yet committed.</p>
+        )}
+        {w.commit.now < w.forecast.value && (
+          <p className="mt-1.5 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end misses quota. " : ""}<span className="text-ink-2">Your call before Thursday&apos;s forecast call.</span></p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
@@ -77,7 +82,7 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
-              <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.id.startsWith("coverage-") ? "Biggest gap" : r.impactLabel.split(" (")[0]}</Pill>
+              <Pill tone={k === 0 ? "bad" : "neutral"} title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.id.startsWith("coverage-") ? "Biggest gap" : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
             <p className="mt-0.5 text-xs text-ink-2">{r.why}</p>
