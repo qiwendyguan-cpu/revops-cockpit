@@ -20,6 +20,7 @@ export default async function RepsPage() {
   const others = sdrs.slice(1);
   const othersRate = others.reduce((a, s) => a + s.held, 0) / Math.max(1, others.reduce((a, s) => a + s.booked, 0));
   const rows = repCoaching(ds);
+  const over = rows.filter((r) => r.score?.flags.includes("Loose qualification")).length;
   const first = rows.slice(0, 3).map((r) => r.repName.split(" ")[0]);
 
   return (
@@ -29,11 +30,12 @@ export default async function RepsPage() {
         <Section
           id="aes"
           title={`Start with ${first[0]}, ${first[1]} and ${first[2]}; ${dist.atOrAbove} of ${dist.measured} AEs ${dist.atOrAbove === 1 ? "is" : "are"} at quota for the year`}
-          subtitle={`Furthest from Q4 quota first, after any overstated forecast. Activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
+          subtitle={`Activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
           takeaway={`Do: cover these three in this week's 1:1s; the table gives each action. Owner: ${[...new Set(rows.slice(0, 3).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}.`}
         >
           <SimpleTable
             leftCols={[3]}
+            groups={over > 0 ? { 0: "Forecast in doubt", [over]: "Furthest from Q4 quota first" } : undefined}
             phoneHide={[2, 3, 4, 5]}
             head={["AE", { label: "Q4 quota (line = 100%)", metric: "projectedAttainment" }, { label: "FY26 attainment", metric: "attainmentFy" }, { label: "What to work on", metric: "coaching" }, { label: "Win rate", metric: "winRate" }, "Activity vs peers"]}
             rows={rows.map((r) => [
@@ -46,8 +48,8 @@ export default async function RepsPage() {
                 <AttBar value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
               </span>,
               pct(r.attainment),
-              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.next ? <Link className="text-link hover:underline" href={`/deals/${r.next.oppId}`}>{r.todo}</Link> : r.coach.text === "Review recent losses" ? <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, status: "lost", type: "New Logo", title: `${r.repName}: lost deals` })}>{r.todo}</Link> : r.todo}{r.score?.flags.includes("Loose qualification") && <> <Pill tone="warn">Forecast overstated</Pill></>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
-              r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
+              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.next ? <Link className="text-link hover:underline" href={`/deals/${r.next.oppId}`}>{r.todo}</Link> : r.coach.text === "Review recent losses" ? <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, status: "lost", type: "New Logo", title: `${r.repName}: lost deals` })}>{r.todo}</Link> : r.coach.tone === "good" ? r.todo : <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.todo}</Link>}{r.score?.flags.includes("Loose qualification") && <> <Pill tone="warn">Forecast overstated</Pill></>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
+              r.win?.closed ? <span key="w">{r.small ? <span className="text-ink-2">{pct(r.win.winRate)}</span> : pct(r.win.winRate)} <span className="text-xs text-ink-2">of {r.win.closed}</span></span> : "–",
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
             ])}
           />

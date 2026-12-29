@@ -96,7 +96,7 @@ export default async function OnboardingPage() {
           <SimpleTable
             phoneHide={[2, 3, 4]}
             head={["Segment", "On time", "Median days to live / target", "Median vs target", "Not live yet"]}
-            rows={segs.map((s) => [<span key="s">{s.segment}<span className="block text-xs text-ink-2 sm:hidden">{s.medianDays === null ? "–" : Math.round(s.medianDays)} of {s.target} days, {s.open} not live</span></span>, <CellBar key="o" value={s.onTime ?? 0} max={1} tone={(s.onTime ?? 0) < 0.3 ? "bad" : "neutral"} text={pct(s.onTime)} />, `${s.medianDays === null ? "–" : Math.round(s.medianDays)} / ${s.target}`, s.medianDays === null ? "–" : `${(s.medianDays / s.target).toFixed(2)}x`, s.open])}
+            rows={segs.map((s) => [<span key="s">{s.segment}<span className="block text-xs text-ink-2 sm:hidden">{s.medianDays === null ? "–" : Math.round(s.medianDays)} of {s.target} days, {s.open} not live</span></span>, <CellBar key="o" value={s.onTime ?? 0} max={1} strong={s === worstSeg} text={pct(s.onTime)} />, `${s.medianDays === null ? "–" : Math.round(s.medianDays)} / ${s.target}`, s.medianDays === null ? "–" : `${(s.medianDays / s.target).toFixed(2)}x`, s.open])}
           />
         </Section>
       </div>

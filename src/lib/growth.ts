@@ -180,6 +180,7 @@ export function governanceGap(ds: Dataset) {
     customers: reg.length,
     own: reg.filter((a) => a.productsOwned.includes("Governance")).length,
     want: want.length,
+    accounts: want.map((a) => ({ a, value: price(ds, "Governance", a.segment) })).sort((x, y) => y.value - x.value || y.a.currentArr - x.a.currentArr),
     value: want.reduce((t, a) => t + price(ds, "Governance", a.segment), 0),
   };
 }

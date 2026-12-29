@@ -184,6 +184,7 @@ const endLabel = (text: string, n: number) =>
 
 // ---------- payout curve ----------
 export function PayoutChart({ data, label, marker }: { data: { attainment: number; totalPay: number; commission: number }[]; label: string; marker?: number }) {
+  const phone = usePhone();
   const rows = data.map((d) => ({ ...d, x: Math.round(d.attainment * 100) }));
   const mx = marker === undefined ? null : Math.round(marker * 100);
   const lo = rows.filter((r) => mx !== null && r.x <= mx).at(-1);
@@ -197,12 +198,12 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
         <CartesianGrid vertical={false} stroke={C.grid} />
         <XAxis dataKey="x" type="number" domain={[0, 200]} ticks={[0, 25, 50, 75, 100, 125, 150, 175, 200]} {...axisProps} tickFormatter={(v) => `${v}%`} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} domain={[0, payTicks[payTicks.length - 1]]} ticks={payTicks} />
-        <Tooltip {...tooltipStyle} position={{ x: 70, y: 28 }} itemSorter={(x) => (x.dataKey === "totalPay" ? 0 : 1)} labelFormatter={(v) => `${v}% attainment`} formatter={(v, n) => [money(Number(v)), String(n)]} />
+        <Tooltip {...tooltipStyle} {...(phone ? below(260) : { position: { x: 70, y: 28 } })} itemSorter={(x) => (x.dataKey === "totalPay" ? 0 : 1)} labelFormatter={(v) => `${v}% attainment`} formatter={(v, n) => [money(Number(v)), String(n)]} />
         <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideBottomRight", fontSize: 12, fill: C.ink }} />
         {mx !== null && <ReferenceLine x={mx} stroke={C.accent} label={{ value: `${mx}%: ${pay === null ? "" : money(pay)}`, position: "top", fontSize: 12, fill: C.ink }} />}
         {mx !== null && pay !== null && <ReferenceDot x={mx} y={pay} r={4} fill={C.ink} stroke="#fff" />}
         {mx !== null && mx >= 25 && comm !== null && <ReferenceDot x={mx} y={comm} r={4} fill={C.slate} stroke="#fff" label={{ value: money(comm), position: mx > 175 ? "left" : "right", dx: mx > 175 ? -2 : 2, dy: mx > 175 ? -8 : 13, fontSize: 12, fill: C.ink }} />}
-        <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Total pay", rows.length)} />
+        <Line type="linear" dataKey="totalPay" name="Total pay" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Total pay", rows.length)} />
         <Line type="linear" dataKey="commission" name="Commission" stroke={C.slate} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Commission", rows.length)} />
       </LineChart>
     </Frame>

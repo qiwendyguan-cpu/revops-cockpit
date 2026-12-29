@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useLiveParams } from "@/lib/useLiveParams";
 import { DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
@@ -142,8 +143,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         {!isDefault && (
           <p aria-live="polite" className="tabular mt-4 text-sm">
             <span className="font-medium">Against the current plan: </span>
-            {reachedDelta > 0 ? "+" : reachedDelta < 0 ? "−" : ""}{Math.abs(reachedDelta)} AEs at quota, {delta < 0 ? "−" : "+"}{usd(Math.abs(delta))} of commission.{" "}
-            <button type="button" onClick={() => edit(Object.fromEntries(KNOBS.map((k) => [k.key, null])))} className="font-medium text-link hover:underline">Reset to the current plan</button>
+            {reachedDelta === 0 ? "the same number of AEs" : `${Math.abs(reachedDelta)} ${reachedDelta > 0 ? "more" : "fewer"} AE${Math.abs(reachedDelta) === 1 ? "" : "s"}`} at quota, {delta < 0 ? "−" : "+"}{usd(Math.abs(delta))} of commission.{" "}
+            <button type="button" onClick={() => edit(Object.fromEntries(KNOBS.map((k) => [k.key, null])))} className="font-medium text-link hover:underline">Reset to the current plan</button>{c.quotaMultiple !== DEFAULT_COMP.quotaMultiple && c.quotaMultiple <= 6 && <> · <Link className="font-medium text-link hover:underline" href={`/planner?qm=${c.quotaMultiple}`}>Use {c.quotaMultiple.toFixed(2)}x in the hiring plan →</Link></>}
           </p>
         )}
           <dl className="tabular mt-5 grid grid-cols-2 gap-x-10 gap-y-1 border-t border-black/10 pt-4 text-sm">
@@ -172,8 +173,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       {/* 2. What it costs: the CFO view */}
       <Section
         title={c.quotaMultiple === 4 && options[2].above <= team.length / 2 ? `Keep quota at 4x OTE: even at 3.5x, only ${reached35} of ${team.length} AEs reach quota, for ${usd(extra35)} more commission` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
-        subtitle={`${reached} of ${team.length} AEs reach quota on this design, for ${usd(teamCommission)} of commission, or ${pct(costOfSales, 1)} of new ARR. The risk: AEs who keep missing leave. Based on FY26 bookings scaled to a full year.`}
-        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : c.quotaMultiple !== 4 ? `compare this ${+c.quotaMultiple.toFixed(2)}x design with the 4x row before changing quota: it puts ${reached} of ${team.length} AEs at quota for ${pct(costOfSales, 1)} of new ARR` : options[2].above <= team.length / 2 ? `keep quota at 4x. A 3x quota adds ${usd(options[2].commission - teamCommission)} and ${options[2].above === reached35 ? "gets no more AEs there than 3.5x" : `gets ${options[2].above} AEs there`}. Most miss on pipeline and win rate, so fix those first; if fewer than half are on pace by mid-year, move to 3.5x` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
+        subtitle={`${c.quotaMultiple === 4 && options[2].above <= team.length / 2 ? `${reached} of ${team.length} reach it on this design, for ${usd(teamCommission)} of commission, or ${pct(costOfSales, 1)} of new ARR` : `Commission is ${usd(teamCommission)}`}. The risk: AEs who keep missing leave. Based on FY26 bookings scaled to a full year.`}
+        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : c.quotaMultiple !== 4 ? `compare this ${+c.quotaMultiple.toFixed(2)}x design with the 4x row before changing quota: it puts ${reached} of ${team.length} AEs at quota for ${pct(costOfSales, 1)} of new ARR` : options[2].above <= team.length / 2 ? `keep quota at 4x and fix pipeline and win rate first; move to 3.5x if fewer than half are on pace by mid-year` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         <div>
@@ -204,10 +205,10 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
           <div>
             <h3 className="text-sm font-semibold">By AE on this design</h3>
-            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Full year (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} tone={t.attainment < 0.5 ? "bad" : "good"} />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Full year (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
-        <SourceNote>✕ is under half of quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
+        <SourceNote>✕ is under 75%, ! is under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
       </Section>
 
       {/* 3. Plan rules that change behaviour */}

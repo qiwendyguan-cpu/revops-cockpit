@@ -29,15 +29,15 @@ interface Pace {
   rows: { repId: string; repName: string; segment: string; won: number; quota: number; pace: number }[];
 }
 
-type Knob = { key: string; field: keyof PlannerInputs; label: string; min: number; max: number; step: number; fmt: (v: number) => string; metric?: Parameters<typeof InfoTip>[0]["metric"] };
+type Knob = { key: string; field: keyof PlannerInputs; label: string; min: number; max: number; step: number; fmt: (v: number) => string; /** Where the default comes from, when no FY26 actual exists. */ from?: string; metric?: Parameters<typeof InfoTip>[0]["metric"] };
 const KNOBS: Knob[] = [
-  { key: "target", field: "targetArr", label: "Target ARR", min: 15e6, max: 25e6, step: 5e5, fmt: (v) => usd(v) },
+  { key: "target", field: "targetArr", label: "Target ARR", min: 15e6, max: 25e6, step: 5e5, fmt: (v) => usd(v), from: "Board plan" },
   { key: "nrr", field: "nrr", label: "Net dollar retention", min: 0.95, max: 1.3, step: 0.01, fmt: (v) => pct(v), metric: "nrr" },
   { key: "af", field: "attainmentFactor", label: "Expected attainment", min: 0.6, max: 1, step: 0.01, fmt: (v) => pct(v), metric: "attainmentFactor" },
-  { key: "qm", field: "quotaMultiple", label: "Quota-to-OTE ratio", min: 3, max: 6, step: 0.25, fmt: (v) => `${v.toFixed(2)}x`, metric: "quotaMultiple" },
-  { key: "attr", field: "attritionAnnual", label: "AE attrition (annual)", min: 0, max: 0.35, step: 0.01, fmt: (v) => pct(v) },
-  { key: "lag", field: "backfillLagMonths", label: "Backfill lag (months)", min: 1, max: 6, step: 1, fmt: (v) => `${v} mo` },
-  { key: "start", field: "firstStart", label: "First AE start month", min: 1, max: 6, step: 1, fmt: (v) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][v - 1] },
+  { key: "qm", field: "quotaMultiple", label: "Quota-to-OTE ratio", min: 3, max: 6, step: 0.25, fmt: (v) => `${v.toFixed(2)}x`, metric: "quotaMultiple", from: "Current comp plan: 4.00x" },
+  { key: "attr", field: "attritionAnnual", label: "AE attrition (annual)", min: 0, max: 0.35, step: 0.01, fmt: (v) => pct(v), from: "Planning assumption" },
+  { key: "lag", field: "backfillLagMonths", label: "Backfill lag (months)", min: 1, max: 6, step: 1, fmt: (v) => `${v} mo`, from: "Planning assumption" },
+  { key: "start", field: "firstStart", label: "First AE start month", min: 1, max: 6, step: 1, fmt: (v) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][v - 1], from: "Planning assumption" },
 ];
 
 const supportOte = (p: { seHires: number; csmHires: number }) => p.seHires * ASSUMPTIONS.seOte.value + p.csmHires * ASSUMPTIONS.csmOte.value;
@@ -49,7 +49,7 @@ const ORDER = ["met", "near", "not met"];
 /** Same order as the buttons above; all three fit on a phone. */
 const COLS: ScenarioName[] = ["Conservative", "Base", "Stretch"];
 
-export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo, winRate: pastWinRate, createdPerWeek }: { defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace; fy26NewLogo: number; winRate: number; /** SQO pipeline created a week, last four weeks. */ createdPerWeek: number }) {
+export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo, winRate: pastWinRate, createdPerWeek, fy26Nrr }: { /** Net dollar retention over the last 12 months. */ fy26Nrr: number; defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace; fy26NewLogo: number; winRate: number; /** SQO pipeline created a week, last four weeks. */ createdPerWeek: number }) {
   const { sp, edit } = useLiveParams();
   const scenario = (SCENARIOS as string[]).includes(sp.get("s") ?? "") ? (sp.get("s") as ScenarioName) : "Base";
 
@@ -117,7 +117,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       <Section
         title={plan.totalHires === 0 ? `Today's AEs cover the target: no AE hires${plan.seHires + plan.csmHires ? `, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}` : ""}` : `${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
         subtitle={`${plan.totalHires ? `Offers go out ${ASSUMPTIONS.offerLeadDays.value} days before each start month. ` : ""}The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
-        takeaway={`Do: ${scenario === "Base" || (firm.length && gated.length) ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `the first ${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE), which every scenario needs,` : `${usd(totalOte(plan))} of new OTE${plan.totalHires ? "" : ` for ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy)).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? `\nDecide the other ${plan.totalHires - firmCount}${plan.seHires + plan.csmHires ? `, the SE${plan.seHires === 1 ? "" : "s"} and the CSM${plan.csmHires === 1 ? "" : "s"}` : ""} on ${held}: go if ${scenario === "Stretch" ? `Q4 is heading for ${pct(ASSUMPTIONS.triggers.value.projectedAttainmentAbove)} of quota or coverage reaches ${ASSUMPTIONS.triggers.value.coverageAbove}x` : `ENT win rate is at least ${pct(ASSUMPTIONS.triggers.value.entWinRateBelow)} and coverage ${ASSUMPTIONS.triggers.value.coverageBelow}x`}.` : ""} Owner: the CRO, with the CFO.`}
+        takeaway={`Do: ${scenario === "Base" || (firm.length && gated.length) ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE) that every scenario needs,` : `${usd(totalOte(plan))} of new OTE${plan.totalHires ? "" : ` for ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy)).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? `\nOn ${held}: decide the other ${plan.totalHires - firmCount} AEs${plan.seHires + plan.csmHires ? `, the SE${plan.seHires === 1 ? "" : "s"} and the CSM${plan.csmHires === 1 ? "" : "s"}` : ""}. Go if ${scenario === "Stretch" ? `Q4 is heading for ${pct(ASSUMPTIONS.triggers.value.projectedAttainmentAbove)} of quota or coverage reaches ${ASSUMPTIONS.triggers.value.coverageAbove}x` : `ENT win rate is at least ${pct(ASSUMPTIONS.triggers.value.entWinRateBelow)} and coverage ${ASSUMPTIONS.triggers.value.coverageBelow}x`}.` : ""} Owner: the CRO, with the CFO.`}
         actions={
           <div role="group" aria-label="Scenario" className="flex gap-1.5 text-xs">
             {SCENARIOS.map((n) => (
@@ -140,7 +140,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
           phoneHide={[2, 3, 5]}
           head={["Segment", "Hires", "Quota needed", { label: "Covered today", metric: "capacityToday" }, "Gap", "Start (offers out)"]}
           rows={[...plan.segments.map((s) => [
-            <span key="s">{s.segment}<span className="block text-xs text-ink-2">{usd(inputs.ote[s.segment] * inputs.quotaMultiple)} quota per AE</span>{s.hires > 0 && <span className="block text-xs text-ink-2 sm:hidden">{held ? (safe(s.segment) ? `offers now${safe(s.segment) < s.hires ? `, ${s.hires - safe(s.segment)} after ${held}` : ""}` : `offers after ${held}`) : "offers now"}</span>}</span>,
+            <span key="s">{s.segment}<span className="block text-xs text-ink-2">{usd(inputs.ote[s.segment] * inputs.quotaMultiple)} quota per AE</span>{s.hires > 0 && <span className="block text-xs text-ink-2 sm:hidden">{held ? (safe(s.segment) ? (safe(s.segment) < s.hires ? `${safe(s.segment)} now, ${s.hires - safe(s.segment)} after ${held}` : "offers now") : `offers after ${held}`) : "offers now"}</span>}</span>,
             <strong key="h">{s.hires}</strong>,
             usd(s.quotaNeeded),
             usd(s.existingCapacity),
@@ -196,9 +196,19 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
             )}
           </dl>
         )}
-        <p className="mt-4 text-xs text-ink-2">
-          Assumes one SE per {inputs.aesPerSe} MM and ENT AEs, one CSM per {SEGS.map((s) => `${inputs.logosPerCsm[s]} ${s}`).join(", ")} customers, and full quota from month 4 (ENT month 5). Loaded cost is 1.25x OTE.
-        </p>
+        <div className="mt-4 border-t border-[#e4e6ea] pt-4">
+          <h3 className="text-sm font-semibold">Fixed assumptions</h3>
+          <dl className="mt-1 divide-y divide-black/5 text-sm">
+            {[
+              ["Ramp to full quota", "month 4; ENT month 5"],
+              ["Solutions engineers", `1 per ${inputs.aesPerSe} MM and ENT AEs`],
+              ["Customers per CSM", SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]}`).join(", ")],
+              ["Loaded cost and gross margin", `1.25x OTE; ${pct(GROSS_MARGIN)}`],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 py-1.5"><dt>{k}</dt><dd className="tabular text-right text-ink-2">{v}</dd></div>
+            ))}
+          </dl>
+        </div>
       </Section>
       </div>
         <div className="grid lg:self-start">
@@ -220,6 +230,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                     <span className="tabular">{k.fmt(v)}{scenario !== "Base" && k.fmt(inputs[k.field] as number) !== k.fmt(v) && <span className="text-ink-2"> · {scenario} {k.fmt(inputs[k.field] as number)}</span>}</span>
                   </div>
                   <input id={id} type="range" min={k.min} max={k.max} step={k.step} value={v} aria-valuetext={k.fmt(v)} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
+                  <p className="text-xs text-ink-2">{k.key === "nrr" ? <>Last 12 months: {pct(fy26Nrr)}, from a small base (<Link className="text-link hover:underline" href="/analysis/retention#bridge">source</Link>)</> : k.key === "af" ? <>FY26 actual, ramped AEs: {pct(actuals.ytdAttainmentPace)} (<Link className="text-link hover:underline" href="/analysis/reps#attainment">source</Link>)</> : k.from}</p>
                 </div>
               );
             })}
@@ -229,7 +240,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 <span className="tabular">{pct(winRate)}</span>
               </div>
               <input id="knob-wr" type="range" min={0.15} max={0.5} step={0.01} value={winRate} aria-valuetext={pct(winRate)} onChange={(e) => set("wr", e.target.value)} className="mt-1 w-full accent-[#257de0]" />
-              <p className="text-xs text-ink-2">Changes the pipeline needed, not the hires.</p>
+              <p className="text-xs text-ink-2">Past win rate: {pct(pastWinRate)} (<Link className="text-link hover:underline" href="/analysis/funnel">source</Link>). Changes the pipeline needed, not the hires.</p>
             </div>
             </div>
             {changed && (
@@ -313,7 +324,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                       <td className="h-9 py-1 pr-1 sm:pr-3">{label}</td>
                       {COLS.map((n) => (
                         <td key={n} className={`h-9 px-1 py-1 sm:px-3 text-right ${n === scenario ? "bg-[#257de0]/10 font-semibold" : ""}`}>
-                          {fmt(f(n))}
+                          <span className="sm:hidden">{fmt(f(n)).replace(/(\.\d)\dM$/, "$1M")}</span><span className="hidden sm:inline">{fmt(f(n))}</span>
                         </td>
                       ))}
                     </tr>
@@ -338,7 +349,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 <thead className="border-b border-black/10">
                   <tr>
                     <th scope="col" className="px-2 py-2 sm:px-3 text-left text-xs font-medium text-ink-2">Move to</th>
-                    <th scope="col" className="px-2 py-2 sm:px-3 text-right text-xs font-medium text-ink-2">Today<span className="hidden sm:inline"> (line = switch point)</span></th>
+                    <th scope="col" className="px-2 py-2 sm:px-3 text-right text-xs font-medium text-ink-2">Today <span className="max-sm:block">(line = switch point)</span></th>
                     <th scope="col" className="hidden px-2 py-2 text-right text-xs font-medium text-ink-2 sm:table-cell sm:px-3">Status</th>
                   </tr>
                 </thead>
@@ -351,7 +362,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                     return (
                       <tr key={t.scenario + t.label} className="border-b border-black/5">
                         <td className="h-9 px-2 py-1 sm:px-3">{t.scenario}<span className="block text-xs text-ink-2">if {/coverage/i.test(t.label) ? <Link className="!inline text-link hover:underline" href="/pipeline#coverage">{t.label}</Link> : t.label} {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</span><span className="mt-1 block sm:hidden">{status(t)}</span></td>
-                        <td className="h-9 px-2 py-1 sm:px-3 text-right"><span className="sm:hidden">{f(t.actual)}</span><span className="hidden sm:inline"><CellBar value={t.actual} max={t.threshold * 1.5} target={t.threshold} text={f(t.actual)} /></span><span className="block text-xs text-ink-2">{gap(t)}</span></td>
+                        <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={t.actual} max={t.threshold * 1.5} target={t.threshold} text={f(t.actual)} /><span className="block text-xs text-ink-2">{gap(t)}</span></td>
                         <td className="hidden h-9 px-2 py-1 text-right sm:table-cell sm:px-3">{status(t)}</td>
                       </tr>
                     );

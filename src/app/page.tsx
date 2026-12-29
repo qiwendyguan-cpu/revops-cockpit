@@ -51,14 +51,12 @@ export default async function Home() {
         {(() => {
           const max = Math.max(w.quota, w.forecast.value);
           const at = (v: number) => `${(v / max) * 100}%`;
-          // Commit is named only where its label has room between Won and Forecast.
-          const showCommit = w.commit.now > w.won.now + max * 0.18 && w.commit.now < w.forecast.value - max * 0.18;
           return (
             <div className="mt-4">
               {/* The names sit under the bar, so the gap is named above it */}
               {w.shortfall > 0 && (
                 <div aria-hidden className="relative h-5 text-xs text-[#a32020]">
-                  {w.forecast.high < w.quota && <span className="absolute right-9 whitespace-nowrap text-ink-2 sm:right-auto sm:left-[var(--high)] sm:-translate-x-full" style={{ "--high": at(w.forecast.high) } as CSSProperties}>Forecast range</span>}
+                  {w.forecast.high < w.quota && <span className="absolute right-9 whitespace-nowrap text-ink-2 sm:right-auto sm:left-[var(--high)] sm:-translate-x-full" style={{ "--high": at(w.forecast.high) } as CSSProperties}>High end {usd(w.forecast.high)}</span>}
                   <span className="absolute right-0">Gap</span>
                 </div>
               )}
@@ -66,8 +64,6 @@ export default async function Home() {
                 {w.shortfall > 0 && <span className="absolute inset-y-0 rounded-sm bg-[#f6d5d5]" style={{ left: at(w.forecast.value), width: at(w.shortfall) }} />}
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#3f4d63]" style={{ width: at(w.won.now) }} />
-                {showCommit && <span className="absolute inset-y-0 bg-[#8b9bb0]" style={{ left: at(w.won.now), width: at(w.commit.now - w.won.now) }} />}
-                {showCommit && <span className="absolute inset-y-0 w-0.5 bg-white" style={{ left: at(w.commit.now) }} />}
                 {/* The range the forecast could land in, so a high end short of quota shows. */}
                 <span className="absolute top-1/2 h-2 -translate-y-1/2 border-x-2 border-ink" style={{ left: at(w.forecast.low), width: at(w.forecast.high - w.forecast.low) }}><span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-ink" /></span>
                 <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(w.quota) }} />
@@ -75,7 +71,6 @@ export default async function Home() {
               {/* Each mark is named where it ends; the headline already gives the amounts */}
               <div aria-hidden className="relative mt-2 h-8 text-xs text-ink-2 sm:h-4">
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.won.now) }}>Won<span className="block text-right sm:inline"> {usd(w.won.now)}</span></span>
-                {showCommit && <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.commit.now) }}>Commit</span>}
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast<span className="block text-right sm:inline"> {usd(w.forecast.value)}</span></span>
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota<span className="block text-right sm:inline"> {usd(w.quota)}</span></span>
               </div>
@@ -87,7 +82,7 @@ export default async function Home() {
         )}
         {closers.length > 0 && (
           <div className="mt-3 text-sm">
-            <p><span className="font-medium">To close the gap: </span>win these {closers.length === 4 ? "four" : closers.length}, the largest deals outside Commit. Together they add {usd(lift)}{lift >= w.shortfall ? ", enough to cover it" : ""}{unready.length > 0 ? `, but ${["none", "one", "two", "three", "four"][unready.length] ?? unready.length} need${unready.length === 1 ? "s" : ""} qualifying first` : ""}.</p>
+            <p><span className="font-medium">To close the gap: </span>win these {closers.length === 4 ? "four" : closers.length}, the largest deals outside Commit. {lift >= w.shortfall ? "Together they would cover it" : "Together they would cover part of it"}{unready.length > 0 ? `, but ${["none", "one", "two", "three", "four"][unready.length] ?? unready.length} need${unready.length === 1 ? "s" : ""} qualifying first` : ""}.</p>
             <ul className="mt-1 grid gap-x-10 sm:grid-cols-2">
               {closers.map((o) => {
                 const gap = dealQuality(o).fields.find((x) => x.status !== "ok")?.field;

@@ -1,7 +1,7 @@
 /** Shared presentational components (server-safe: no hooks). */
 import { ScrollArea } from "./ScrollArea";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { METRICS, sourceOf, type MetricKey } from "@/lib/definitions";
 import { Tip } from "./Tip";
 
@@ -61,9 +61,9 @@ export function ZeroBar({ value, max, text, strong }: { value: number; max: numb
   const half = Math.min(50, (Math.abs(value) / max) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden data-bar className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-24">
+      <span aria-hidden data-bar className="relative inline-block h-2.5 w-10 shrink-0 sm:w-24">
         <span className="absolute inset-y-0" style={{ background: strong ? "#3f4d63" : "#8b9bb0", width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
-        <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
+        <span className="absolute -inset-y-1 left-1/2 w-px bg-ink" />
       </span>
       <span className={`inline-block min-w-[60px] text-right ${strong ? "font-semibold" : ""}`}>{text}</span>
     </span>
@@ -221,7 +221,7 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [], highlight }: { /** Row in bold, e.g. the one a filter picked. */ highlight?: number; head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
+export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [], highlight, groups }: { /** Row labels, keyed by the row they sit above. */ groups?: Record<number, string>; /** Row in bold, e.g. the one a filter picked. */ highlight?: number; head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
   const right = (k: number) => k >= rightFrom && !leftCols.includes(k);
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
@@ -243,13 +243,16 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "font-semibold" : ""} hover:bg-[#f6f7f9]`}>
+            <Fragment key={i}>
+            {groups?.[i] && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={head.length} className="px-1 py-1.5 text-left text-xs font-semibold sm:px-3">{groups[i]}</th></tr>}
+            <tr aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "font-semibold" : ""} hover:bg-[#f6f7f9]`}>
               {r.map((c, k) => (
                 <td key={k} className={`h-9 px-1 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
                   {c}
                 </td>
               ))}
             </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>

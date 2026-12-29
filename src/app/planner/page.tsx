@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PlannerApp } from "@/components/PlannerApp";
 import { PageHeader } from "@/components/ui";
-import { pipelineCreatedByWeek, winRates } from "@/lib/analysis";
+import { pipelineCreatedByWeek, retentionSummary, winRates } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
 import { SEGMENTS } from "@/lib/metrics";
 import { plannerContext } from "@/lib/planDefaults";
@@ -29,5 +29,5 @@ async function PlannerBody({ searchParams }: { searchParams: PageProps<"/planner
   const ds = await getDataset();
   const ctx = plannerContext(ds);
   const created = pipelineCreatedByWeek(ds, 4).reduce((a, w) => a + SEGMENTS.reduce((b, s) => b + Number(w[s]), 0), 0) / 4;
-  return <PlannerApp defaults={ctx.defaults} existing={ctx.existing} customers={ctx.customers} actuals={ctx.actuals} pace={ctx.pace} fy26NewLogo={ctx.fy26NewLogo} winRate={winRates(ds).team ?? 0.25} createdPerWeek={created} />;
+  return <PlannerApp defaults={ctx.defaults} existing={ctx.existing} customers={ctx.customers} actuals={ctx.actuals} pace={ctx.pace} fy26NewLogo={ctx.fy26NewLogo} winRate={winRates(ds).team ?? 0.25} createdPerWeek={created} fy26Nrr={retentionSummary(ds).nrr ?? 0} />;
 }

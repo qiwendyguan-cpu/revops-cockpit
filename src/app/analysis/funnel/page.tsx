@@ -145,9 +145,9 @@ export default async function FunnelPage() {
           />
           <SourceNote><span className="hidden sm:inline">Shaded = lowest in its segment. </span>Bars run to 8 points either side of the average.</SourceNote>
           <h3 className="mt-6 text-sm font-semibold">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <ul className="mt-1 flex flex-wrap gap-x-5 text-sm">
+          <ul className="mt-2 grid gap-x-10 text-sm sm:grid-cols-2">
             {reasons.map((r) => (
-              <li key={r.reason}><Link className="hit gap-1.5 text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason} <span className="tabular text-ink">{r.deals}</span></Link></li>
+              <li key={r.reason} className="flex items-center justify-between gap-3 border-b border-black/5 py-1"><Link className="hit text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link><CellBar value={r.deals} max={reasons[0].deals} text={r.deals} /></li>
             ))}
           </ul>
         </Section>

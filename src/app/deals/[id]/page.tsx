@@ -62,7 +62,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
-        <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back to list" /> ·{" "}
+        <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back" /> ·{" "}
         <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hit text-link hover:underline">All of {o.ownerName}&apos;s deals</Link>
       </nav>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-8">

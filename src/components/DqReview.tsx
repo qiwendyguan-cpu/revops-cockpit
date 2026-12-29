@@ -44,8 +44,8 @@ export function DqReview() {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="order-last rounded-full bg-black/5 px-2 py-0.5 text-xs font-medium text-ink-2"><span aria-hidden>• </span>Shown on deals; not in the CRM</span>
-        <button type="button" onClick={run} disabled={loading} className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+        <span className="order-last text-xs text-ink-2">Shown on deals; not in the CRM</span>
+        <button type="button" onClick={run} disabled={loading} className="inline-flex h-7 items-center rounded-md bg-ink px-3 text-xs max-sm:h-9 font-medium text-white disabled:opacity-50">
           {loading ? "Reviewing…" : result ? "Run again" : "Review late-stage deals"}
         </button>
         {result && (

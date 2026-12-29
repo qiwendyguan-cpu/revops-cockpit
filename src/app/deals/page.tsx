@@ -16,7 +16,7 @@ import { lossQuestion, openingFacts, openingQuestion } from "@/lib/dealQuestions
 import type { Opportunity } from "@/lib/dataset";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref, type DealFilters } from "@/lib/links";
-import { winRateForecast } from "@/lib/history";
+import { slippedDeals, winRateForecast } from "@/lib/history";
 import { CURRENT_QUARTER, daysBetween, quarterOf, segmentCoverage, SEGMENTS, SNAPSHOT, stageShort } from "@/lib/metrics";
 import { CALL_DATE, computeRisks, dealFlags, stageAgeP75 } from "@/lib/risks";
 import { MANAGERS } from "@/lib/team";
@@ -108,7 +108,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const closing = rep?.coach.text === "Close late-stage deals";
   const losses = rep?.coach.text === "Review recent losses";
   // Weak POC and Proposal deals still in the quarter come before deals that already left it.
-  const ask = (o: Opportunity) => (quarterOf(o.closeDate) !== CURRENT_QUARTER ? 2 : /^[34]/.test(o.stage) && (moving(o) || dealQuality(o).fields.filter((x) => x.status !== "ok").length >= 2) ? 0 : moving(o) ? 1 : 3);
+  const biggest = rep ? Math.max(0, ...ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && !o.isClosed && o.forecastCategory !== "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER).map((o) => o.amount)) : 0;
+  // The largest open deal outside Commit is always discussed: the review counts on it to close the gap.
+  const ask = (o: Opportunity) => (quarterOf(o.closeDate) !== CURRENT_QUARTER ? 2 : (o.amount === biggest || /^[34]/.test(o.stage)) && (moving(o) || dealQuality(o).fields.filter((x) => x.status !== "ok").length >= 2) ? 0 : moving(o) ? 1 : 3);
   const top = rep && losses ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).sort((a, b) => b.closeDate.localeCompare(a.closeDate)).slice(0, 3) : rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && !o.isClosed && o.isSqo && (closing ? quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage) : dealFlags(o, p75).length > 0)).sort((a, b) => (closing ? a.closeDate.localeCompare(b.closeDate) : ask(a) - ask(b)) || b.amount - a.amount).slice(0, 4) : [];
   const defend = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && !o.isClosed && o.forecastCategory === "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((a, b) => b.amount - a.amount).slice(0, 3) : [];
   const pushedSome = rep && losses && !defend.length ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && !o.isClosed && o.isSqo && moving(o)).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 3) : [];
@@ -156,7 +158,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
     </Link>
   );
 
-  const rest = top.filter((o) => !defend.includes(o));
+  // Every deal that left the quarter this week is asked about, even past the first four.
+  const leftNow = rep ? slippedDeals(ds).filter((d) => d.leftQuarter && d.opp.ownerId === rep.repId && !top.includes(d.opp)).map((d) => d.opp) : [];
+  const rest = [...top, ...(losses ? [] : leftNow)].filter((o) => !defend.includes(o));
   const day = (o: Opportunity) => shortDate(o.closeDate).split(",")[0];
   const facts = (o: Opportunity) => openingFacts(o, dealFlags(o, p75));
   const topQuestion = (o: Opportunity) => openingQuestion(o, dealFlags(o, p75).map((x) => x.code));
@@ -340,8 +344,6 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 const warn = (x: { code: string; label: string }) => x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" || x.label === "Pushed this week";
                 const flags = dealFlags(o, p75).sort((a, b) => Number(b.code === leadFlag) - Number(a.code === leadFlag) || Number(b.code === "slipped") - Number(a.code === "slipped") || Number(warn(a)) - Number(warn(b)));
                 // One colour per kind of flag: a lost quarter is red, a stalled or moving deal amber, tidy-up grey.
-                // On the full list, amber is kept for Commit, where Thursday's number is at stake.
-                const calm = isBare && o.forecastCategory !== "Commit";
                 const tone = (x: { code: string; label: string }) => (x.label === "Slipped a quarter" ? "bad" : x.code === "meddpicc" && weak(o) ? "warn" : warn(x) && x.label !== "Pushed this week" ? "neutral" : "warn");
                 const amtChanged = o.prev && o.prev.amount !== o.amount;
                 const dateChanged = o.prev && o.prev.closeDate !== o.closeDate;
@@ -352,7 +354,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
                       <div className="min-w-[150px] text-xs text-ink-2 sm:whitespace-nowrap"><span className="hidden sm:inline">{o.oppId} · </span>{o.segment}<span className="hidden sm:inline"> · {o.source}</span><span className="sm:hidden">{f.owner ? "" : ` · ${o.ownerName}`} · {o.isWon ? "Won" : o.isClosed ? "Lost" : stageShort(o.stage)} · <span className="whitespace-nowrap">{o.isClosed ? "closed" : "closes"} {shortDate(o.closeDate).split(",")[0]}</span></span></div>
-                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden">{tone(flags[0]) === "neutral" ? <span className="text-ink-2">{flags[0].label}</span> : <Pill tone={calm ? "neutral" : tone(flags[0]) as Tone}>{flags[0].label}</Pill>}{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
+                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden">{tone(flags[0]) === "neutral" ? <span className="text-ink-2">{flags[0].label}</span> : <Pill tone={tone(flags[0]) as Tone}>{flags[0].label}</Pill>}{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       {usd(o.amount, { exact: true })}
@@ -372,7 +374,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="hidden h-9 px-2 py-1 sm:table-cell sm:px-3">
                       <div className="flex flex-wrap gap-1">
                         {flags.slice(0, 1).map((x) => (
-                          tone(x) === "neutral" ? <span key={x.code} title={x.reason} className="text-xs text-ink-2">{x.label}</span> : <Pill key={x.code} tone={calm ? "neutral" : tone(x) as Tone} title={x.reason}>{x.label}</Pill>
+                          tone(x) === "neutral" ? <span key={x.code} title={x.reason} className="text-xs text-ink-2">{x.label}</span> : <Pill key={x.code} tone={tone(x) as Tone} title={x.reason}>{x.label}</Pill>
                         ))}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}

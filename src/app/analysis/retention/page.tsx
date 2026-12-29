@@ -72,7 +72,7 @@ export default async function RetentionPage() {
           id="bridge"
           title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months${weak.length ? `, but ${weak.map((r) => r.segment).join(" and ")} miss${weak.length === 1 ? "es" : ""} the 90% retention goal` : ""}`}
           subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since.`}
-          takeaway={weak.length ? `Do: review the ${weak.reduce((a, r) => a + r.churnedCustomers, 0)} lost ${weak.map((r) => r.segment).join(" and ")} customers for what they had in common, and agree one fix per segment. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), by the December planning review.` : undefined}
+          takeaway={weak.length ? `Do: review the ${weak.reduce((a, r) => a + r.churnedCustomers, 0)} lost ${weak.map((r) => r.segment).join(" and ")} customers (listed below) for what they had in common, and agree one fix per segment. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), by the December planning review.` : undefined}
         >
           <h3 className=" text-sm font-semibold">What we kept: net dollar retention {pct(all.nrr)}, gross retention {pct(all.grr)}; {worstGrr.segment} keeps the least</h3>
           <SimpleTable
@@ -87,7 +87,7 @@ export default async function RetentionPage() {
               usd(r.contraction + r.churn),
             ])}
           />
-          <SourceNote>Amber is under 90%, red under 85%; bars run to 10 points either side.</SourceNote>
+          <SourceNote>Amber is under 90%, red under 85%; bars run to 10 points either side.{weak.length > 0 && <> <Link className="text-link hover:underline" href="/analysis/retention/customers?list=lost">See the {weak.reduce((a, r) => a + r.churnedCustomers, 0)} lost {weak.map((r) => r.segment).join(" and ")} customers →</Link></>}</SourceNote>
           <h3 className="mt-6 mb-1 text-sm font-semibold">What moved ARR in 12 months</h3>
           <WaterfallChart
             label="ARR bridge over the trailing 12 months"
@@ -107,7 +107,7 @@ export default async function RetentionPage() {
           id="expansion"
           title={`${usd(exp.total)} of expansion pipeline is open; ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).map((a) => a.repName).join(" and ") || "no AM"} ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).length === 1 ? "is" : "are"} behind on expansion quota`}
           subtitle={<>Open pipeline: {exp.bySegment.map((s, k) => <span key={s.segment}>{k ? ", " : ""}<Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, type: "Expansion", status: "open", title: `${s.segment} open expansion pipeline` })}>{s.segment} {usd(s.amount)}</Link></span>)}. Cross-sell = each customer&apos;s next likely product at list price.</>}
-          takeaway={`Do: offer Governance to the ${gov.want} regulated MM and ENT customers likely to need it, ${usd(gov.value)} of ARR. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), launched with Q1 planning.`}
+          takeaway={`Do: ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).map((a) => `${a.repName.split(" ")[0]} brings a close plan for the ${usd(exp.bySegment.filter((s) => a.segment.includes(s.segment)).reduce((t, s) => t + s.amount, 0))} open in ${a.segment} by November 24`).join("; ") || "keep the open deals moving"}. Then offer Governance to ${gov.want} regulated customers, worth ${usd(gov.value)} of ARR. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), Governance launched with Q1 planning.`}
         >
           <div className="space-y-6">
             <div>
@@ -123,7 +123,7 @@ export default async function RetentionPage() {
                 ])}
               />
             </div>
-            <p className="text-sm"><span className="font-medium">Largest cross-sell: </span>{topProduct.product}, {usd(topProduct.total)} of the {usd(ws.total)} open to existing customers.</p>
+            <p className="text-sm"><span className="font-medium">Largest cross-sell: </span>{topProduct.product}, {usd(topProduct.total)} of the {usd(ws.total)} open to existing customers. <Link className="hit text-link hover:underline" href="/analysis/retention/customers?list=governance">See the {gov.want} customers to offer Governance →</Link></p>
           </div>
         </Section>
 
