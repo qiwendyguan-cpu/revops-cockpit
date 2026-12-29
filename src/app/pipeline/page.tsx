@@ -93,7 +93,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        subtitle={`${delta(w.forecast.change)} vs last week. Managers commit ${usd(w.commit.now)}: closed won plus only the deals reps have called.`}
+        subtitle={`Won + each open Q4 deal × its segment's past win rate. ${delta(w.forecast.change)} vs last week. Managers commit ${usd(w.commit.now)}: closed won plus only the deals reps have called.`}
         takeaway={(() => {
           const worst = [...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota)[0];
           const g = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0];
@@ -154,14 +154,14 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </ScrollArea>
-        <p className="mt-2 text-xs text-ink-2">Forecast = won + each open Q4 deal × its segment&apos;s past win rate. The range applies the best and worst misses below.</p>
         <p className="mt-2 text-sm">
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
           <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> from {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} rests on placeholder fields.
         </p>
-        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-medium">How close this forecast came in past quarters</h3>
+        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">How far each method missed the actual in past quarters</h3>
         <SimpleTable
-          head={["Quarter", { label: "Forecast vs actual", metric: "forecastAccuracy" }, "CRM stage method vs actual", "Forecast at week 7", "Actual"]}
+          phoneHide={[3, 4]}
+          head={["Quarter", { label: "Forecast", metric: "forecastAccuracy" }, { label: "CRM stage method", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
           rows={backtest(ds).map((b) => [b.quarter, <ZeroBar key="f" value={b.winRateError} max={0.6} text={miss(b.winRateError)} />, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
         />
       </Section>
@@ -226,7 +226,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           return `${miss} AEs are heading for under 75% of Q4 quota${over.length ? `; ${over.join(" and ")}'s forecast is overstated` : ""}`;
         })()}
         subtitle="Overstated forecasts first, then the AEs furthest from quota. Forecast uses the same past-win-rate method as the headline."
-        takeaway={`Do: ${[...new Set(aes.filter((r) => attTone(r.projectedAttainment) === "bad" || r.flags.includes("Loose qualification")).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")} take these into this week's 1:1s. Click a name for that AE's deals.`}
+        takeaway={`Do: ${[...new Set(aes.filter((r) => attTone(r.projectedAttainment) === "bad" || r.flags.includes("Loose qualification")).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")} take these into this week's 1:1s. Click a name for that AE's 1:1 view.`}
       >
         <ScrollArea label="AEs">
           <table className="tabular w-full min-w-max text-sm">
@@ -252,7 +252,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="px-2 py-1 text-right sm:px-3">
                     {r.flags.includes("Loose qualification") ? (
                       // The forecast applies the segment win rate; this AE wins far less, so the % is overstated.
-                      <Pill tone="warn" title="Uses the segment win rate; this AE wins far less, so the real figure is lower.">{pct(r.projectedAttainment)} · overstated</Pill>
+                      <span title="Uses the segment win rate; this AE wins far less, so the real figure is lower."><Pill tone="warn">{pct(r.projectedAttainment)}</Pill><span className="block text-xs text-ink-2">overstated</span></span>
                     ) : (
                       <Attainment value={r.projectedAttainment} text={pct(r.projectedAttainment)} />
                     )}

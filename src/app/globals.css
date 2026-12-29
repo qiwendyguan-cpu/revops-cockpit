@@ -73,17 +73,6 @@ section table:not([data-pad]) :is(th, td):last-child {
   padding-right: 0;
 }
 
-/* Definitions stay out of the way in table heads until the reader is there (always full on touch). */
-@media (hover: hover) {
-  th button {
-    opacity: 0.55;
-  }
-  th:hover button,
-  th button:focus-visible {
-    opacity: 1;
-  }
-}
-
 /* A heading that names a table keeps a little air above it. */
 section h3:has(+ .overflow-x-auto) {
   margin-bottom: 8px;
@@ -97,13 +86,15 @@ td:first-child a {
   font-weight: 500;
 }
 
-/* On phones, a soft edge shows while more columns remain. */
+/* A table that is too wide fades out at the edge until its last column is in view. */
+[data-scrolls]:not([data-end]) {
+  mask-image: linear-gradient(to left, transparent, #000 28px);
+}
+/* On phones it scrolls to the card's edge instead of stopping short of it. */
 @media (max-width: 639px) {
-  [data-scrolls] {
-    background:
-      linear-gradient(to left, #fff 60%, transparent) right top / 24px 100% no-repeat local,
-      linear-gradient(to left, rgba(16, 24, 40, 0.12), transparent) right / 8px 100% no-repeat scroll;
-    background-color: #fff;
+  section .overflow-x-auto {
+    margin-right: -20px;
+    padding-right: 20px;
   }
 }
 

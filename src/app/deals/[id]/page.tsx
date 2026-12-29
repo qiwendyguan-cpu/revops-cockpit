@@ -7,7 +7,7 @@ import { getDataset } from "@/lib/data";
 import { dealQuality } from "@/lib/dataQuality";
 import { pct, shortDate, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
-import { daysBetween, segmentCoverage, SNAPSHOT } from "@/lib/metrics";
+import { daysBetween, segmentCoverage, SNAPSHOT, stageShort } from "@/lib/metrics";
 import { consistencyFlags } from "@/lib/dqReview";
 import { dealFlags, stageAgeP75 } from "@/lib/risks";
 import { MANAGERS } from "@/lib/team";
@@ -56,7 +56,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   // Each issue sits beside the question that settles it.
   const ask = (code: string) =>
     o.isClosed ? null
-    : code === "stale" ? `What moves it out of ${o.stage.replace(/^\d - /, "")} this week?`
+    : code === "stale" ? `What moves it out of ${stageShort(o.stage)} this week?`
     : code === "pushed" || code === "slipped" ? (pulledIn ? `What changed to bring the close date in from ${shortDate(o.prev!.closeDate)}?` : "Why does the date keep moving, and what is the next dated step?")
     : code === "meddpicc" && gaps.length ? gaps.map((g) => QUESTION[g] ?? `What do we know about ${g.toLowerCase()}?`).slice(0, 3).join(" ")
     : code === "fit" && misfit.size ? [...misfit].map((g) => QUESTION[g] ?? `Is the ${g.toLowerCase()} right?`).join(" ")
@@ -64,7 +64,9 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
     : null;
   const rate = 1 / (segmentCoverage(ds).find((x) => x.segment === o.segment)?.requiredCoverage ?? 3);
   const nextStep = !o.isClosed && flags.some((f) => ask(f.code));
-  const stageName = (x: string) => x.slice(4).split("/")[0];
+  const stageName = stageShort;
+  // The verdict first, built from the flags, then the questions that settle it.
+  const doubts = [gaps.length ? `${gaps.slice(0, 2).join(" and ").toLowerCase()} not confirmed` : "", flags.some((f) => f.code === "stale") ? `${age} days in ${stageName(o.stage)}` : "", o.closeDatePushes >= 2 ? `pushed ${o.closeDatePushes} times` : ""].filter(Boolean);
   const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "rounded bg-[#fff4d6] px-1.5 py-0.5 font-semibold" : ""}>{now}</span>];
 
   return (
@@ -77,23 +79,18 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight">{o.accountName}</h1>
           <p className="mt-1 text-sm text-ink-2">
-            {o.oppId} · {o.type} · {o.segment} · {o.source} ({o.sourceDetail}) · {o.useCase} · owner {o.ownerName}
+            {o.oppId} · {o.type} · {o.segment} · {o.source} · owner {o.ownerName}
           </p>
-          {acct && (
+          {(others.length > 0 || (acct?.currentArr ?? 0) > 0) && (
             <p className="mt-0.5 text-sm text-ink-2">
-              {acct.industry} · {acct.employees.toLocaleString("en-US")} employees · {acct.crm} · ICP score {acct.icpScore} <InfoTip metric="icpScore" />
-              {acct.currentArr > 0 && <> · current ARR {usd(acct.currentArr)}</>}
-              {others.length > 0 && (
-                <>
-                  {" "}· other deals:{" "}
-                  {others.map((x, i) => (
-                    <span key={x.oppId}>
-                      {i > 0 && ", "}
-                      <Link href={`/deals/${x.oppId}`} className="text-link hover:underline">{x.oppId}</Link> ({x.isWon ? "won" : x.isClosed ? "lost" : "open"}, {usd(x.amount)})
-                    </span>
-                  ))}
-                </>
-              )}
+              {(acct?.currentArr ?? 0) > 0 && <>Current ARR {usd(acct!.currentArr)}. </>}
+              {others.length > 0 && <>Other deals: </>}
+              {others.map((x, i) => (
+                <span key={x.oppId}>
+                  {i > 0 && ", "}
+                  <Link href={`/deals/${x.oppId}`} className="text-link hover:underline">{x.oppId}</Link> ({x.isWon ? "won" : x.isClosed ? "lost" : "open"}, {usd(x.amount)})
+                </span>
+              ))}
             </p>
           )}
         </div>
@@ -106,8 +103,8 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
 
       {flags.length > 0 && (
         <div className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <h2 className="text-[16px] font-semibold">{nextStep ? `Ask ${first} before Thursday's forecast call` : "Why this deal is flagged"}</h2>
-          {nextStep && <p className="mt-0.5 text-xs text-ink-2">{MANAGERS[o.segment] ?? "The manager"} asks, {o.ownerName} answers.</p>}
+          <h2 className="text-[16px] font-semibold">{nextStep && doubts.length ? `${shortDate(o.closeDate).split(",")[0]} is at risk: ${doubts.join(", ")}` : nextStep ? `Ask ${first} before Thursday's forecast call` : "Why this deal is flagged"}</h2>
+          {nextStep && <p className="mt-0.5 text-xs text-ink-2">{MANAGERS[o.segment] ?? "The manager"} asks {first} before Thursday&apos;s forecast call.</p>}
           <dl className="mt-3 divide-y divide-black/5 text-sm">
             {flags.map((f) => (
               <div key={f.code} className="grid gap-x-6 gap-y-0.5 py-2 first:pt-0 last:pb-0 sm:grid-cols-2">
@@ -144,13 +141,23 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <dt className="text-ink-2">
               Days in stage <InfoTip metric="stageAge" />
             </dt>
-            <dd>{age !== null ? `${age} (most are under ${p75[o.stage] ?? "–"})` : "–"}</dd>
+            <dd>{age !== null ? `${age} (most are under ${p75[o.stage] === undefined ? "–" : p75[o.stage] + 1})` : "–"}</dd>
             <dt className="text-ink-2">Close date pushes</dt>
             <dd>{o.closeDatePushes}</dd>
             <dt className="text-ink-2">Weight in the forecast</dt>
             <dd>{o.isClosed || !o.isSqo || o.type !== "New Logo" ? "–" : `${pct(rate)} (${o.segment} past win rate)`}</dd>
             <dt className="text-ink-2">Amount source</dt>
             <dd>{o.amountSource}</dd>
+            <dt className="text-ink-2">Source and use case</dt>
+            <dd>{o.sourceDetail}, {o.useCase}</dd>
+            {acct && (
+              <>
+                <dt className="text-ink-2">Company</dt>
+                <dd>{acct.industry}, {acct.employees.toLocaleString("en-US")} employees, {acct.crm}</dd>
+                <dt className="text-ink-2">ICP score <InfoTip metric="icpScore" /></dt>
+                <dd>{acct.icpScore}</dd>
+              </>
+            )}
             {o.lossReason && (
               <>
                 <dt className="text-ink-2">Loss reason</dt>

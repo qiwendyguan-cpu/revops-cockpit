@@ -13,6 +13,7 @@ export function ScrollArea({ label = "Table", className = "", children }: { labe
     const update = () => {
       const wide = el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible";
       el.toggleAttribute("data-scrolls", wide);
+      el.toggleAttribute("data-end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
       if (wide) {
         el.tabIndex = 0;
         el.setAttribute("role", "region");
@@ -22,10 +23,14 @@ export function ScrollArea({ label = "Table", className = "", children }: { labe
       }
     };
     update();
+    el.addEventListener("scroll", update, { passive: true });
     const watch = new ResizeObserver(update);
     watch.observe(el);
     if (el.firstElementChild) watch.observe(el.firstElementChild);
-    return () => watch.disconnect();
+    return () => {
+      watch.disconnect();
+      el.removeEventListener("scroll", update);
+    };
   }, [label]);
   return <div ref={ref} className={`overflow-x-auto ${className}`}>{children}</div>;
 }

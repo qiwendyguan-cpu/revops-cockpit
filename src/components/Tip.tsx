@@ -1,4 +1,5 @@
 "use client";
+import { Info } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 const WIDTH = 288;
@@ -54,9 +55,7 @@ export function Tip({ label, title, body }: { label: string; title?: string; bod
         onClick={show}
         className="group -my-1 ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full"
       >
-        <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-black/20 text-xs leading-none text-ink-2 group-hover:border-black/40">
-          i
-        </span>
+        <Info aria-hidden size={14} strokeWidth={1.75} className="text-[#8a909b] group-hover:text-ink group-focus-visible:text-ink" />
       </button>
       {pos && (
         <span

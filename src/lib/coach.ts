@@ -1,4 +1,5 @@
 /** One coaching point per AE, used by Rep performance and the 1:1 strip on a rep's deal list. */
+import { dealQuality } from "./dataQuality";
 import { attainmentDistribution, winRates } from "./analysis";
 import type { Dataset } from "./dataset";
 import { aeActivity } from "./growth";
@@ -19,6 +20,12 @@ export function repCoaching(ds: Dataset) {
     const flags = score?.flags ?? [];
     const small = !win || win.closed < SMALL_SAMPLE;
     const lowWin = !small && wr.team !== null && (win.winRate ?? 0) < 0.75 * wr.team;
+    // Open Commit deals this quarter with under half of their required fields filled in properly.
+    const weakCommit = ds.opportunities
+      .filter((o) => o.ownerId === r.repId && o.type === "New Logo" && !o.isClosed && o.forecastCategory === "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER)
+      .filter((o) => { const q = dealQuality(o); return q.ok < q.required.length / 2; })
+      .sort((a, b) => a.closeDate.localeCompare(b.closeDate))
+      .slice(0, 3);
     // The first thing to work on, most specific signal first.
     const coach: { text: string; ask: string; tone: CoachTone } =
       act?.flag === "Logging gap"
@@ -27,6 +34,8 @@ export function repCoaching(ds: Dataset) {
           ? { text: "Agree a 30-day ramp plan", ask: "Set weekly SQO targets for the next 30 days and check them in each 1:1.", tone: "bad" }
           : flags.includes("Loose qualification")
             ? { text: "Qualify harder", ask: "Re-check each open SQO against the exit criteria.", tone: "bad" }
+            : weakCommit.length
+              ? { text: "Defend the commit", ask: `Get the missing answers on ${weakCommit.map((o) => o.accountName).join(" and ")} before Thursday's call, or move ${weakCommit.length === 1 ? "it" : "them"} out of Commit.`, tone: "bad" }
             : lowWin
               ? { text: "Review recent losses", ask: "Go through the last three losses together and agree what to change.", tone: "warn" }
               : act?.flag === "Effort gap"

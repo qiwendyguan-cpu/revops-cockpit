@@ -33,6 +33,7 @@ export default async function RetentionPage() {
   const done = eff.filter((e) => !e.partial);
   const avgMagic = done.reduce((a, e) => a + (e.magicNumber ?? 0), 0) / done.length;
   const avgPayback = done.reduce((a, e) => a + (e.cacPaybackMonths ?? 0), 0) / done.length;
+  const topProduct = ws.byProduct.map((x) => ({ product: String(x.label), total: Number(x.SMB) + Number(x.MM) + Number(x.ENT) })).sort((x, y) => y.total - x.total)[0];
   const low = done.reduce((a, e) => ((e.magicNumber ?? 9) < (a.magicNumber ?? 9) ? e : a));
   const planNrr = Number(ASSUMPTIONS.nrr?.value ?? 1.15);
 
@@ -44,7 +45,7 @@ export default async function RetentionPage() {
           id="churn-risk"
           title={`${risk.accounts.length} low-health customers renew in the next 180 days: ${usd(riskTotal)} of ARR, mostly ${[...risk.bySegment].sort((a, c) => c.arrAtRisk - a.arrAtRisk)[0].segment}`}
           subtitle="Active customers who renew in the next 180 days with a health score under 50."
-          takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first and ${worstGrr.segment} above all, since it keeps the least ARR. Owner: the AM on each, first call within two weeks.`}
+          takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first and ${worstGrr.segment} above all, since it keeps the least ARR. Owner: ${[...new Set(risk.accounts.map((r) => amOf(r.accountId)))].join(" and ")} (AMs), first calls by November 27.`}
         >
           <SimpleTable
             leftCols={[4]}
@@ -66,7 +67,7 @@ export default async function RetentionPage() {
 
         <Section
           id="bridge"
-          title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months: ${usd(b.newLogo)} new logo, ${usd(b.expansion)} expansion, ${usd(b.contraction + b.churn)} lost`}
+          title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months`}
           subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since.`}
         >
           <WaterfallChart
@@ -80,7 +81,7 @@ export default async function RetentionPage() {
               { name: "ARR today", value: b.today, kind: "total" },
             ]}
           />
-          <h3 className="mt-5 text-sm font-medium">What we kept: net retention {pct(all.nrr)}, gross retention {pct(all.grr)}; {worstGrr.segment} keeps the least</h3>
+          <h3 className="mt-6 text-sm font-semibold">What we kept: net retention {pct(all.nrr)}, gross retention {pct(all.grr)}; {worstGrr.segment} keeps the least</h3>
           <SimpleTable
             head={["Segment", { label: "Gross", metric: "grr" }, { label: "Net", metric: "nrr" }, { label: "Customers kept", metric: "logoRetention" }, "Customers lost", "ARR a year ago", "ARR lost"]}
             rows={[...segs, all].map((r) => [
@@ -100,11 +101,11 @@ export default async function RetentionPage() {
           id="expansion"
           title={`${usd(exp.total)} of expansion pipeline is open; ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).map((a) => a.repName).join(" and ") || "no AM"} ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).length === 1 ? "is" : "are"} behind on expansion quota`}
           subtitle={<>Open pipeline: {exp.bySegment.map((s, k) => <span key={s.segment}>{k ? ", " : ""}<Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, type: "Expansion", status: "open", title: `${s.segment} open expansion pipeline` })}>{s.segment} {usd(s.amount)}</Link></span>)}. Cross-sell = each customer&apos;s next likely product at list price.</>}
-          takeaway={`Do: run a Governance play for regulated customers. ${gov.want} of ${gov.customers} fintech, healthtech and government customers in MM and ENT want it and ${gov.own} own it: ${usd(gov.value)} of ARR. Owner: the AMs, launched with Q1 planning.`}
+          takeaway={`Do: run a Governance play for regulated customers. ${gov.want} of ${gov.customers} fintech, healthtech and government customers in MM and ENT want it and ${gov.own} own it: ${usd(gov.value)} of ARR. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), launched with Q1 planning.`}
         >
-          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-5">
-            <div className="lg:col-span-2">
-              <h3 className="text-sm font-medium">Account managers, FY2026 to date</h3>
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-sm font-semibold">Account managers, FY2026 to date</h3>
               <SimpleTable
                 wrap
                 head={["AM", "Attainment", "Won", "Quota"]}
@@ -116,8 +117,8 @@ export default async function RetentionPage() {
                 ])}
               />
             </div>
-            <div className="lg:col-span-3">
-          <h3 className="text-sm font-medium">Cross-sell opportunity: {usd(ws.total)} by product and segment</h3>
+            <div>
+          <h3 className="text-sm font-semibold">{topProduct.product} is the largest cross-sell: {usd(topProduct.total)} of {usd(ws.total)}</h3>
           <StackedBars
             label="Cross-sell opportunity by product and segment"
             data={[...ws.byProduct].sort((x, y) => Number(y.SMB) + Number(y.MM) + Number(y.ENT) - (Number(x.SMB) + Number(x.MM) + Number(x.ENT)))}
@@ -137,8 +138,8 @@ export default async function RetentionPage() {
 
         <Section
           id="spend"
-          title={`Each $1 of sales and marketing spend bought $${avgMagic.toFixed(2)} of net new ARR on average in Q1–Q3; CAC pays back in ${Math.round(avgPayback)} months`}
-          subtitle={`Complete quarters only. Magic number = net new ARR ÷ prior-quarter spend; above 0.75 is healthy. Payback = that spend ÷ gross new ARR at ${pct(GROSS_MARGIN)} margin; under 18 months is healthy.`}
+          title={`CAC pays back in ${Math.round(avgPayback)} months`}
+          subtitle={`Q1–Q3 average; each $1 of spend bought $${avgMagic.toFixed(2)} of net new ARR. Magic number = net new ARR ÷ prior-quarter spend; above 0.75 is healthy. Payback = that spend ÷ gross new ARR at ${pct(GROSS_MARGIN)} margin; under 18 months is healthy.`}
           takeaway={`Do: hold spend per quarter steady until the FY27 hires are approved: ${low.quarter.slice(0, 2)} returned only ${low.magicNumber?.toFixed(2)}, ${(low.magicNumber ?? 0) < 0.75 ? "under" : "close to"} the 0.75 line. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable

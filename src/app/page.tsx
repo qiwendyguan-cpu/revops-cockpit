@@ -13,6 +13,8 @@ export default async function Home() {
   const quarterRisks = w.risks.filter((r) => r.horizon === "quarter").slice(0, 3);
   const structural = w.risks.filter((r) => r.horizon === "structural");
 
+  const rank = (t: string) => (/forecast call/.test(t) ? 0 : /FY27/.test(t) ? 2 : 1);
+
   return (
     <>
       <PageHeader
@@ -24,9 +26,8 @@ export default async function Home() {
       <section aria-labelledby="verdict" className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={tone}>Q4 {w.status}</Pill>
-          <span className="text-xs text-ink-2">Managers commit {usd(w.commit.now)}</span>
         </div>
-        <h2 id="verdict" className="mt-3 text-[22px] font-semibold leading-snug tracking-tight sm:text-[30px]">
+        <h2 id="verdict" className="mt-3 text-[24px] font-semibold leading-snug tracking-tight sm:text-[30px]">
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota, {usd(w.shortfall)} short.
         </h2>
         {(() => {
@@ -34,6 +35,12 @@ export default async function Home() {
           const at = (v: number) => `${(v / max) * 100}%`;
           return (
             <div className="mt-4">
+              {/* Phones have no room for "Gap" between Forecast and Quota, so it sits above the bar */}
+              {w.shortfall > 0 && (
+                <div aria-hidden className="relative h-5 text-xs text-[#a32020] sm:hidden">
+                  <span className="absolute -translate-x-1/2" style={{ left: at((w.forecast.value + w.quota) / 2) }}>Gap</span>
+                </div>
+              )}
               <div role="img" aria-label={`Won ${usd(w.won.now)}, forecast ${usd(w.forecast.value)}, quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
                 {w.shortfall > 0 && <span className="absolute inset-y-0 rounded-sm bg-[#f6d5d5]" style={{ left: at(w.forecast.value), width: at(w.shortfall) }} />}
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
@@ -50,7 +57,10 @@ export default async function Home() {
             </div>
           );
         })()}
-        <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm">
+        {w.commit.now < w.forecast.value && (
+          <p className="mt-3 text-sm"><span className="font-medium">Decide: </span>send the board this forecast, or the managers&apos; {usd(w.commit.now)} commit? <span className="text-ink-2">The CRO, before Thursday&apos;s forecast call.</span></p>
+        )}
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
             How we get there →
           </Link>
@@ -67,7 +77,7 @@ export default async function Home() {
               <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Overstated" : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
-            <p className="mt-0.5 text-xs text-ink-2">{r.evidence}</p>
+            <p className="mt-0.5 text-xs text-ink-2">{r.why}</p>
             <p className="mt-2 text-sm">
               <span className="font-medium">Do: </span>
               {r.action}
@@ -84,11 +94,11 @@ export default async function Home() {
 
       {/* 3. Not a Q4 fix, but owned and dated */}
       <div className="mt-4" />
-      <Section title="Also on the list: these won't move Q4">
+      <Section title="Also on the list">
         <ul className="grid gap-x-8 gap-y-5 lg:grid-cols-3">
-          {[...structural].sort((a, b) => Number(/FY27/.test(a.timing)) - Number(/FY27/.test(b.timing))).map((r) => (
+          {[...structural].sort((a, b) => rank(a.timing) - rank(b.timing)).map((r) => (
             <li key={r.id}>
-              <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : "In the next 30 days"}</p>
+              <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
               <p className="mt-1 text-sm font-medium">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
               <p className="mt-0.5 text-xs text-ink-2">{r.owner} · {r.timing}</p>

@@ -82,7 +82,7 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
             {/* Conversion badge between this arrow and the next */}
             {k < rates.length && (
               <div className="z-10 -my-3 flex justify-center md:-mx-5 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
-                <span className={`rounded-full border border-black/10 bg-white px-3.5 py-1 text-center text-xs shadow-sm`}>
+                <span className={`rounded-full border border-black/10 bg-white px-2 py-1 text-center text-xs shadow-sm`}>
                   <span className="tabular block text-sm font-semibold text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
                 </span>
@@ -93,15 +93,15 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
       </ol>
 
       <p className="mt-4 text-sm" aria-live="polite">
-        Showing {g.key === "All" ? "all leads" : g.key}: {g.leads.toLocaleString("en-US")} leads, {g.won} won. <span className="font-medium">{pct(g.leadToWon, 1)}</span> of {g.key === "All" ? "all" : g.key} leads become a win.{" "}
+        <span className="font-medium">{pct(g.leadToWon, 1)}</span> of {g.key === "All" ? "all" : g.key} leads become a win.{" "}
         <Link href={g.href} className="hit font-medium text-link hover:underline">
           See the deals →
         </Link>
       </p>
 
-      <h3 className="mt-6 text-sm font-medium">Conversion by source and by segment</h3>
+      <h3 className="mt-6 text-sm font-semibold">Conversion by source and by segment</h3>
       <SimpleTable
-        highlight={rows.findIndex((r) => typeof r !== "string" && r.key === sel)}
+        highlight={rows.findIndex((r) => typeof r !== "string" && r.key === sel && r.by !== undefined)}
         head={["", { label: "Lead → won", metric: "leadToWon" }, "Leads", { label: "Lead → SQL", metric: "leadToSql" }, { label: "SQL → SQO", metric: "sqlToSqo" }, { label: "Win rate", metric: "winRate" }, "Won ARR"]}
         rows={rows.map((r) =>
           typeof r === "string"

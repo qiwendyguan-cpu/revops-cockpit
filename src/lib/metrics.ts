@@ -345,3 +345,7 @@ export function outboundPace(ds: Dataset, segment: Segment) {
   const per = (from: string, to: string, months: number) => out.filter((o) => o.createdDate >= from && o.createdDate < to).length / months;
   return { before: per("2026-01-01", "2026-07-15", 6.5), after: per("2026-07-15", "2026-11-14", 4) };
 }
+
+/** One short name per stage, used on every page. */
+const STAGE_NAMES: Record<string, string> = { "0 - SQL": "SQL", "1 - Qualified": "Qualified", "2 - Demo": "Demo", "3 - Validation/POC": "POC", "4 - Proposal/Negotiation": "Proposal" };
+export const stageShort = (stage: string) => STAGE_NAMES[stage] ?? stage.replace(/^\d - /, "");

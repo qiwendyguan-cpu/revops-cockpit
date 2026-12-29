@@ -105,7 +105,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       >
         <div className="grid gap-x-8 gap-y-6 lg:grid-cols-3">
           <div className="order-2 lg:order-1">
-            <h3 className="mb-3 text-sm font-medium">Plan design</h3>
+            <h3 className="mb-3 text-sm font-semibold">Plan design</h3>
           <label htmlFor="rep" className="text-xs font-medium">AE (sets OTE and bookings)</label>
           <select id="rep" value={rep.repId} onChange={(e) => set("rep", e.target.value)} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1.5 text-sm">
             {reps.map((r) => (
@@ -166,9 +166,9 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </dl>
         <div>
           <div>
-            <h3 className="text-sm font-medium">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={t.attainment < 0.5 ? "bad" : "neutral"} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
-            <SourceNote>Red = under 50% of quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment here is on a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
+            <h3 className="text-sm font-semibold">By AE on this design</h3>
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={t.attainment < 0.75 ? "bad" : "neutral"} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
+            <SourceNote>Red = under 75% of quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment here is on a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
           </div>
         </div>
       </Section>
@@ -181,7 +181,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       >
         <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
           <div>
-            <h3 className="text-sm font-medium">{Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1 ? "Rolling quota: same pay for these bookings" : `Rolling quota: pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} for the same bookings`}</h3>
+            <h3 className="text-sm font-semibold">{Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1 ? "Rolling quota: same pay for these bookings" : `Rolling quota: pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} for the same bookings`}</h3>
             <p className="mb-2 mt-0.5 text-xs text-ink-2">Nobody gains by pushing a deal into the next quarter.</p>
             <p className="text-xs font-medium">Commission by quarter for {rep.repName}, Q1 to Q3</p>
             <GroupedBars
@@ -194,14 +194,14 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             />
           </div>
           <div>
-            <h3 className="text-sm font-medium">Conditional draw: pays {owen.repName.split(" ")[0]} for ramp, not for time</h3>
+            <h3 className="text-sm font-semibold">Conditional draw: pays {owen.repName.split(" ")[0]} for ramp, not for time</h3>
             <p className="mt-0.5 text-xs text-ink-2">{owen.ramp?.sqos ?? 0} of {owen.ramp?.target ?? 6} ramp SQOs so far. Made recoverable, it claws back {usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months if the hire doesn&apos;t ramp.</p>
             <label className="mt-2 flex items-center gap-2 text-xs font-medium">
               <input type="checkbox" className="h-4 w-4 accent-[#257de0]" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
             </label>
-            <div className="mt-2 flex gap-4 text-sm">
-              <div>Unconditional: <span className="font-semibold">{usd(draw.unconditional, { exact: true })}</span></div>
-              <div>Conditional: <span className="font-semibold">{usd(draw.conditional, { exact: true })}</span></div>
+            <div className="mt-3 flex gap-6 text-sm">
+              <div>Unconditional <span className="block text-[16px] font-semibold">{usd(draw.unconditional, { exact: true })}</span></div>
+              <div>Conditional <span className="block text-[16px] font-semibold">{usd(draw.conditional, { exact: true })}</span></div>
             </div>
             <MathTable lines={draw.math} />
           </div>

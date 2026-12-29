@@ -78,7 +78,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
       >
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
           <div>
-            <h3 className="text-sm font-medium">Books today</h3>
+            <h3 className="text-sm font-semibold">Books today</h3>
             <SimpleTable
               rightFrom={1}
               head={["AE", { label: "vs average", metric: "vsAvg" }, { label: "Prospects", metric: "prospects" }, { label: "A / B / C", metric: "icpTier" }]}
@@ -92,10 +92,10 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                   `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
                 ])}
             />
-            <SourceNote>Amber = more than 15% from the average.</SourceNote>
+            <SourceNote>Amber = more than 15% from the average. Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
           </div>
           <div>
-            <h3 className="text-sm font-medium">Suggested moves</h3>
+            <h3 className="text-sm font-semibold">Suggested moves</h3>
             {moves.length === 0 ? (
               <p className="mt-2 text-sm text-ink-2">Books are already within 20 points of each other.</p>
             ) : (
@@ -105,7 +105,6 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 rows={moves.map((m) => [m.accountName, <span key="m"><span className="sm:hidden">{name(m.from).split(" ")[0]} → {name(m.to).split(" ")[0]}</span><span className="hidden sm:inline">{name(m.from)} → {name(m.to)}</span></span>, m.points.toFixed(0)])}
               />
             )}
-            <SourceNote>Each move takes a prospect from the richest book to the poorest. Prospects only; customers stay with their owner.</SourceNote>
           </div>
         </div>
       </Section>
@@ -138,7 +137,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           </table>
         </ScrollArea>
         <div>
-          <h3 className="text-sm font-medium">Why {sel?.a.accountName ?? "this account"} scores {sel?.s.total.toFixed(0) ?? "–"}</h3>
+          <h3 className="text-sm font-semibold">Why {sel?.a.accountName ?? "this account"} scores {sel?.s.total.toFixed(0) ?? "–"}</h3>
           {sel && (
             <>
               <SimpleTable

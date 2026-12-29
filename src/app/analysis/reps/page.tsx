@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountBars } from "@/components/charts";
-import { CellBar, PageHeader, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { attTone, CellBar, PageHeader, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { attainmentDistribution, rampAndProductivity, winRates } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
@@ -37,22 +37,25 @@ export default async function RepsPage() {
           <SimpleTable
             leftCols={[3]}
             phoneHide={[3]}
-            head={["AE", { label: "Q4 % of quota", metric: "projectedAttainment" }, { label: "FY26 attainment", metric: "attainmentFy" }, "Work on", { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers"]}
+            head={["AE", { label: "Q4 % of quota", metric: "projectedAttainment" }, { label: "FY26 attainment", metric: "attainmentFy" }, "What to work on", { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers"]}
             rows={rows.map((r) => [
               <span key="n">
                 <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
                 <span className="block text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
               </span>,
-              <span key="q">{pct(r.score?.projectedAttainment ?? null)}{r.score?.flags.includes("Loose qualification") && <span className="block text-xs text-ink-2">overstated</span>}</span>,
-              <CellBar key="a" value={r.attainment ?? 0} max={1.2} target={1} tone={(r.attainment ?? 0) < 0.5 ? "bad" : "neutral"} text={pct(r.attainment)} />,
+              <span key="q">
+                <CellBar value={r.score?.projectedAttainment ?? 0} max={1.6} target={1} tone={r.score?.flags.includes("Loose qualification") ? "warn" : attTone(r.score?.projectedAttainment) === "bad" ? "bad" : "neutral"} text={pct(r.score?.projectedAttainment ?? null)} />
+                {r.score?.flags.includes("Loose qualification") && <span className="block text-xs text-ink-2">overstated</span>}
+              </span>,
+              pct(r.attainment),
               <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act ? r.act.meetings.toFixed(1) : "–",
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. Red = under 50% of quota for the year. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Review recent losses&quot; = win rate under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. The line marks 100% of Q4 quota; red is under 75%. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Review recent losses&quot; = win rate under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
         </Section>
 
         <Section
@@ -63,7 +66,7 @@ export default async function RepsPage() {
         >
           <div>
             <div>
-              <h3 className="text-sm font-medium">AEs by FY2026 attainment</h3>
+              <h3 className="text-sm font-semibold">AEs by FY2026 attainment</h3>
               <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length, names: b.reps }))} highlight="100%+" target={{ value: Math.ceil(dist.measured * 0.6), text: `Healthy: ${Math.ceil(dist.measured * 0.6)}+` }} />
             </div>
             <p className="mt-3 text-sm">

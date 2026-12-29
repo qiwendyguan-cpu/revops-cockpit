@@ -85,10 +85,13 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
 
       {/* The template headline would repeat the verdict at the top of the page */}
       {result.source === "claude" && <p className="mt-3 text-sm font-medium">{result.body.headline}</p>}
-      <p className="mt-2 text-sm">
-        <span className="font-medium">Decision needed: </span>
-        {result.body.ask}
-      </p>
+      {/* The template's decision already sits under the headline at the top of the page */}
+      {result.source === "claude" && (
+        <p className="mt-2 text-sm">
+          <span className="font-medium">Decision needed: </span>
+          {result.body.ask}
+        </p>
+      )}
       <ul className="mt-2 space-y-1.5">
         {result.body.bullets.map((b, k) => (
           <li key={k} className="text-sm">

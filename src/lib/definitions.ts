@@ -57,12 +57,12 @@ export const METRICS = {
   },
   expected: {
     label: "Expected value",
-    definition: "Closed won + Σ (open amount × stage probability). Stage probabilities: SQL 5%, Qualified 10%, Demo 25%, Validation/POC 50%, Proposal 75%.",
+    definition: "Closed won + Σ (open amount × stage probability). Stage probabilities: SQL 5%, Qualified 10%, Demo 25%, POC 50%, Proposal 75%.",
     source: "metrics.ts STAGE_PROB, rollup()",
   },
   forecastRange: {
     label: "Forecast",
-    definition: "The win-rate forecast (won + open Q4 SQOs × segment win rate), widened by that method's best and worst week-7 errors in Q1–Q3 (reconstructed backtest). The headline uses this method.",
+    definition: "Closed won + each open Q4 SQO × its segment's past win rate. The range around it applies this method's best and worst misses at week 7 of Q1–Q3.",
     source: "history.ts winRateForecast(), forecastRange(…, \"winRate\")",
   },
   projectedAttainment: {
@@ -142,7 +142,7 @@ export const METRICS = {
   },
   bookBalance: {
     label: "Book balance (CV)",
-    definition: "How unevenly fit points are spread across the AEs in a segment (the coefficient of variation: standard deviation ÷ average). Lower is fairer; above 20% suggests moving accounts.",
+    definition: "How unevenly fit points are spread across the AEs in a segment (the coefficient of variation: standard deviation ÷ average). Lower is fairer; a segment spread above 20% suggests moving accounts.",
     source: "territory.ts bookBalance()",
   },
   nrr: {
@@ -202,7 +202,7 @@ export const METRICS = {
   },
   stage: {
     label: "Stage",
-    definition: "Sales stage: 0 SQL, 1 Qualified, 2 Demo, 3 Validation/POC, 4 Proposal/Negotiation, then Closed Won or Closed Lost. Stages 1–4 are SQOs (open pipeline).",
+    definition: "Sales stage: 0 SQL, 1 Qualified, 2 Demo, 3 POC, 4 Proposal, then Closed Won or Closed Lost. Stages 1–4 are SQOs (open pipeline).",
     source: "Opportunities.stage",
   },
   closeDate: {
@@ -287,7 +287,7 @@ export const METRICS = {
   },
   vsAvg: {
     label: "vs avg",
-    definition: "This AE's ICP points ÷ the segment average, minus 1. ±10% is balanced.",
+    definition: "This AE's ICP points ÷ the segment average, minus 1. Within 15% either way is balanced.",
     source: "territory.ts bookBalance()",
   },
   closedSqos: {
@@ -307,7 +307,7 @@ export const METRICS = {
   },
   stageAtRisk: {
     label: "Open stage 3–4 at risk",
-    definition: "Open pipeline at Validation/POC or Proposal whose required MEDDPICC fields include a placeholder or a blank. This is the forecast dollars resting on unverifiable qualification.",
+    definition: "Open pipeline at POC or Proposal whose required MEDDPICC fields include a placeholder or a blank. This is the forecast dollars resting on unverifiable qualification.",
     source: "dataQuality.ts dataQualitySummary()",
   },
   leadToWon: {
@@ -322,13 +322,18 @@ export const METRICS = {
   },
   stageMedian: {
     label: "Days in stage (median)",
-    definition: "Median days open deals have sat in their current stage, as of the snapshot. 'Stuck' = longer than 75% of deals at that stage.",
+    definition: "Median days open deals have sat in their current stage, as of the snapshot. Stale = longer than 75% of deals at that stage.",
     source: "analysis.ts stageAge()",
   },
   weeklyCreated: {
     label: "Pipeline created per week",
     definition: "SQO amount created each week (by the date the deal became an SQO), by source and by segment. A leading indicator of bookings one to two quarters out.",
     source: "analysis.ts pipelineCreatedByWeek()",
+  },
+  stageMethod: {
+    label: "CRM stage method",
+    definition: "The CRM's default forecast: closed won + each open deal × a fixed probability for its stage (10% Qualified, 25% Demo, 50% POC, 75% Proposal). Shown to compare with the win-rate forecast.",
+    source: "history.ts backtest()",
   },
   forecastAccuracy: {
     label: "Forecast accuracy",

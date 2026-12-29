@@ -19,6 +19,7 @@ import {
   repScorecard,
   segmentCoverage,
   SNAPSHOT,
+  stageShort,
   weekOfQuarter, outboundPace } from "./metrics";
 
 export interface Risk {
@@ -33,6 +34,8 @@ export interface Risk {
   finding: string;
   /** One short "metric vs target" line for the WBR card. */
   evidence: string;
+  /** The same reason in words, for the first screen of the review. */
+  why: string;
   rule: string;
   recommendation: string;
   /** One imperative line for the WBR card; the full recommendation stays alongside it. */
@@ -42,6 +45,13 @@ export interface Risk {
   evidenceHref: string;
   evidenceLabel: string;
 }
+
+/** The next weekly forecast call after the as-of date. */
+const nextThursday = () => {
+  const d = new Date(`${SNAPSHOT}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + (((4 - d.getUTCDay() + 7) % 7) || 7));
+  return d.toISOString().slice(0, 10);
+};
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const RULES = {
@@ -70,13 +80,14 @@ export function computeRisks(ds: Dataset): Risk[] {
     const lead = [...late].sort((a, b) => b.amount - a.amount).slice(0, 3).map((o) => o.accountName);
     risks.push({
       id: `coverage-${s.segment}`,
-      action: lead.length > 2 ? `Close plan and an executive sponsor on the ${late.length} late-stage ${s.segment} deals, starting with ${lead[0]}, ${lead[1]} and ${lead[2]}` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
+      action: lead.length > 2 ? `Close plan and an executive sponsor on the late-stage ${s.segment} deals, starting with ${lead[0]}, ${lead[1]} and ${lead[2]}` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
       impact: shortBy,
       impactLabel: `${usd(shortBy)} short (${s.segment}'s part of the Q4 gap, win-rate method)`,
       finding: `${s.segment} coverage is ${s.coverage.toFixed(1)}x on a ${usd(s.gap)} gap, ${usd(pace.shortfall)} of pipeline short of 3x (target 3x; historical win rate implies ${s.requiredCoverage?.toFixed(1)}x). ${s.segment} outbound fell from ${before.toFixed(1)} to ${after.toFixed(1)} new opps a month after mid-July.`,
+      why: s.coverage < 0.5 * (s.requiredCoverage ?? 3) ? "Coverage is under half of what it needs" : "Coverage is below what it needs",
       evidence: `Coverage ${s.coverage.toFixed(1)}x vs ${s.requiredCoverage?.toFixed(1) ?? "3.0"}x needed`,
       rule: `Fires when a segment's coverage < ${RULES.coverage.threshold}x from week ${RULES.coverage.fromWeek} (now week ${week}).`,
       recommendation: `This quarter: run a close plan on the ${late.length} late-stage ${s.segment} deals, with an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so rebuilding ${s.segment} outbound belongs in the Q1 plan.`,
@@ -105,8 +116,9 @@ export function computeRisks(ds: Dataset): Risk[] {
       horizon: "quarter",
       impact: overstated,
       impactLabel: `${usd(overstated)} overstated (Q4 forecast)`,
-      finding: `Qualifies ${pct(r.conv.sqlToSqo)} of SQLs vs ${pct(team.sqlToSqo)} for the team, but wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)}. ${Math.round((topSdr[1] / sdr.length) * 100)}% of the deals come from one SDR (${topSdr[0]}).`,
-      evidence: `Wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)} for the team`,
+      finding: `Qualifies ${pct(r.conv.sqlToSqo)} of SQLs vs ${pct(team.sqlToSqo)} for the other AEs, but wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)}. ${Math.round((topSdr[1] / sdr.length) * 100)}% of the deals come from one SDR (${topSdr[0]}).`,
+      why: "Wins far fewer SQOs than the other AEs",
+      evidence: `Wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)} for the other AEs`,
       rule: `Fires when a rep's SQL→SQO rate is ≥ ${RULES.looseQual.qualPts * 100} pts above the team AND their win rate is ≥ ${RULES.looseQual.winPts * 100} pts below.`,
       recommendation: `Re-review ${r.repName.split(" ")[0]}'s ${r.dealsOpen} open SQOs against MEDDPICC exit criteria in this week's 1:1; route ${topSdr[0]}'s meetings round-robin instead of to one AE.`,
       owner: managerOf(r.segment),
@@ -130,6 +142,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: missing,
       impactLabel: `${usd(missing)} of pipeline not yet built`,
       finding: `${r.ramp!.sqos} SQO${r.ramp!.sqos === 1 ? "" : "s"} vs a ramp target of ${r.ramp!.target} by day ${r.daysSinceHire}. Q4 quota is already set at ${Math.round((ds.quotas.find((q) => q.repId === r.repId && q.quarter === CURRENT_QUARTER)?.rampPct ?? 0.5) * 100)}% ramp (${usd(r.quota)}).`,
+      why: "Too few qualified deals for the time in seat",
       evidence: `${r.ramp!.sqos} of ${r.ramp!.target} ramp SQOs`,
       rule: `Fires when a rep in their first 180 days holds < ${RULES.ramp.share * 100}% of their ramp SQO target.`,
       recommendation: `Tie the rest of the draw to qualified opportunities (conditional draw); route the next 4 ${r.segment} inbound leads to ${r.repName.split(" ")[0]} and pair with a tenured AE on discovery calls.`,
@@ -154,11 +167,12 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: slippedEv,
       impactLabel: `${usd(slippedPrev)} slipped (${usd(slippedEv)} of expected value)`,
       finding: `${slipped.length} open deals moved their close date out of Q4 in the last 7 days; ${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} have now been pushed 2+ times.`,
+      why: slipped.some((s) => s.opp.closeDatePushes >= 2) ? "Some have been pushed more than once" : "Close dates moved in the last seven days",
       evidence: `${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} of ${slipped.length} pushed 2+ times`,
       rule: `Fires when deals worth ≥ ${usd(RULES.slip.minTotal)} move out of the quarter in one week.`,
       recommendation: "In Thursday's forecast call, each owner gives the reason and a dated next step; managers join the next customer call on any deal pushed 2+ times.",
       owner: [...new Set(slipped.map((s) => s.opp.segment))].map(managerOf).join(", "),
-      timing: "This Thursday",
+      timing: `Thursday, ${shortDate(nextThursday()).split(",")[0]}`,
       evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: `Deals that slipped out of Q4 this week (amounts now; ${usd(slippedPrev)} last week)` }),
       evidenceLabel: `${slipped.length} slipped deals`,
     });
@@ -185,6 +199,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: lift,
       impactLabel: `≈${usd(lift)}/yr upside`,
       finding: `Partner-sourced deals win ${pct(partner.conv.winRate)} vs ${pct(other.winRate)} for other sources and close in ${Math.round(partner.avgWonCycleDays ?? 0)} days, yet they are ${pct(partner.shareOfNewLogoOpps)} of new-logo opportunities.`,
+      why: "Wins more often than any other source",
       evidence: `Wins ${pct(partner.conv.winRate)} vs ${pct(other.winRate)} for other sources`,
       rule: `Fires when partner win rate ≥ ${RULES.partner.winLift}x other sources and partner share < ${RULES.partner.maxShare * 100}%.`,
       recommendation: `Set a partner-sourced target of ${RULES.partner.targetShare * 100}% of new-logo opps in the FY27 plan; start co-selling with the warehouse and cloud-marketplace partners on open ENT deals.`,
@@ -209,6 +224,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: atRisk,
       impactLabel: `${usd(atRisk)} of stage 3–4 pipeline unverified`,
       finding: `${junkReps.map((r) => `${r.ownerName.split(" ")[0]} ${pct(r.junkShare)}`).join(", ")}: share of MEDDPICC fields filled with placeholders (everyone else ≤ ${pct(Math.max(...dq.byRep.filter((r) => r.junkShare <= RULES.junk.maxShare).map((r) => r.junkShare)))}).`,
+      why: "Required fields say TBD or similar",
       evidence: `${junkReps.length} reps above ${RULES.junk.maxShare * 100}% placeholders`,
       rule: `Fires when a rep's junk share of entered MEDDPICC fields > ${RULES.junk.maxShare * 100}%.`,
       recommendation: "Block stage moves when a required field is a placeholder; pre-fill Metrics, Pain and Champion from call notes so reps only confirm; review these reps' stage 3–4 deals first.",
@@ -249,7 +265,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const flags: DealFlag[] = [];
   if (o.stageEnteredDate && p75[o.stage] !== undefined) {
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
-    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4).split("/")[0]}; 75% of open deals there are at ${p75[o.stage]} or fewer.` });
+    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${stageShort(o.stage)} (most are under ${p75[o.stage] + 1}).` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
   if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: quarterOf(o.prev.closeDate) !== quarterOf(o.closeDate) ? "Slipped a quarter" : "Pushed this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });

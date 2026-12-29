@@ -39,7 +39,7 @@ export default async function OnboardingPage() {
             phoneHide={[2, 3]}
             rows={open.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[o.status, o.blocker].filter(Boolean).join(" · ")}</span></span>,
-              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
+              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(Math.abs(o.daysSinceClose / o.targetDays - 1.5) < 0.05 ? 2 : 1)}x`} />,
               o.status === "Stalled" ? <Pill key="s" tone="bad">{o.status}</Pill> : o.status,
               o.blocker ?? "–",
               `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
@@ -54,9 +54,9 @@ export default async function OnboardingPage() {
           subtitle="Median days to go-live as a multiple of the segment target (SMB 14, MM 30, ENT 60 days). Handoff complete = the AE filled the handoff note at Closed Won."
           takeaway={`Do: make the handoff note a required step for Closed Won, accepted by the AM within two days. Owner: RevOps, live by December 1. ${withNotes.stalled === 0 ? `All ${without.stalled} stalled onboardings` : `${without.stalled} of ${without.stalled + withNotes.stalled} stalled onboardings`} had an incomplete handoff.`}
         >
-          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+          <div className="grid gap-y-6">
           <div>
-          <h3 className="text-sm font-medium">Go-live by handoff</h3>
+          <h3 className="text-sm font-semibold">Go-live by handoff</h3>
           <SimpleTable
             head={["Handoff", "Median vs target", "Live on time", "Deals", "Stalled now"]}
             rows={[withNotes, without].map((r) => [
@@ -69,7 +69,7 @@ export default async function OnboardingPage() {
           />
           </div>
           <div>
-          <h3 className="text-sm font-medium">Handoff completion by AE</h3>
+          <h3 className="text-sm font-semibold">Handoff completion by AE</h3>
           <SimpleTable
             head={["AE", "Complete handoffs", "Missing notes", "Deals"]}
             rows={byAe.map((a) => [
@@ -88,7 +88,7 @@ export default async function OnboardingPage() {
           id="segments"
           title={`${worstSeg.segment} goes live on time least often (${pct(worstSeg.onTime)}); the median ${worstSeg.segment} customer is live in ${Math.round(worstSeg.medianDays ?? 0)} days vs a ${worstSeg.target}-day target`}
           subtitle="Live customers only. On time = live within the segment target."
-          takeaway={`Do: book the ${worstSeg.segment} kickoff before signature, and start the security questionnaire at Proposal. Owner: the AE and AM on each deal, from the next close.`}
+          takeaway={`Do: book the ${worstSeg.segment} kickoff before signature, and start the security questionnaire at Proposal. Owner: ${[...new Set(open.filter((o) => o.segment === worstSeg.segment).map((o) => repName(o.amId)))].join(" and ") || "the AM"} (AM) with the AE, from the next close.`}
         >
           <SimpleTable
             head={["Segment", "On time", "Median days to live", "Target (days)", "Deals won", "Live", "Not live yet"]}
