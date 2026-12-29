@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader, Pill, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
+import { repeatPushers } from "@/lib/analysis";
 import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
 import { shortDate, usd } from "@/lib/format";
 import { dealsHref, type DealFilters } from "@/lib/links";
@@ -89,6 +90,16 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
           <Link className="text-link hover:underline" href={dealsHref({ ...f, flag: "pushed", title: undefined })}>Pushed 2+ times</Link>
           <Link className="text-link hover:underline" href={dealsHref({ ...f, dq: "issues", title: undefined })}>MEDDPICC gaps</Link>
         </div>
+        {(isBare || f.flag === "pushed") && (
+          <div id="repeat-pushers" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="font-medium text-ink-2">Deals pushed 2+ times, by owner:</span>
+            {repeatPushers(ds).slice(0, 8).map((p) => (
+              <Link key={p.owner} className="hit text-link hover:underline" href={dealsHref({ ids: p.ids, title: `${p.owner}: deals pushed 2+ times` })}>
+                {p.owner} ({p.deals})
+              </Link>
+            ))}
+          </div>
+        )}
         <p className="tabular mt-4 text-sm">
           <span className="text-2xl font-semibold">{usd(total)}</span> <span className="text-ink-2">across {deals.length} deals</span>
           {isBare && (

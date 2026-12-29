@@ -5,7 +5,7 @@ import { WaterfallChart } from "@/components/charts";
 import { ChartLinks, PageHeader, Pill, Section, SimpleTable, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
-import { creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
+import { backtest, creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
 import { dealsHref } from "@/lib/links";
 import { repScorecard, SEGMENTS } from "@/lib/metrics";
 import { buildWbr } from "@/lib/wbr";
@@ -79,6 +79,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 <Th right metric="quota">Quota</Th>
                 <Th right metric="won">Won</Th>
                 <Th right metric="commit">Commit (incl. won)</Th>
+                <Th right metric="bestCase">Best Case</Th>
               </tr>
             </thead>
             <tbody>
@@ -100,6 +101,9 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     <td className="px-3 py-1.5 text-right">
                       <Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, forecast: "commit", type: "New Logo", quarter: "current", title: `${s.segment} Commit (won + open Commit)` })}>{usd(s.commit)}</Link>
                     </td>
+                    <td className="px-3 py-1.5 text-right">
+                      <L href={dealsHref({ segment: s.segment, forecast: "bestcase", type: "New Logo", quarter: "current", title: `${s.segment} Best Case (won + Commit + Best Case)` })}>{usd(s.bestCase)}</L>
+                    </td>
                   </tr>
                 );
               })}
@@ -112,10 +116,18 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 <td className="px-3 py-1.5 text-right">
                   <Link className="text-link hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit (won + open Commit)" })}>{usd(w.commit.now)}</Link>
                 </td>
+                <td className="px-3 py-1.5 text-right">
+                  <L href={dealsHref({ forecast: "bestcase", type: "New Logo", quarter: "current", title: "Best Case (won + Commit + Best Case)" })}>{usd(w.bestCase.now)}</L>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
+        <h3 id="accuracy" className="mt-6 scroll-mt-20 text-sm font-medium">How close this forecast came in past quarters</h3>
+        <SimpleTable
+          head={["Quarter", { label: "Forecast miss", metric: "forecastAccuracy" }, "Forecast at week 7", "Actual", "CRM stage forecast miss"]}
+          rows={backtest(ds).map((b) => [b.quarter, pct(b.winRateError), usd(b.winRateForecastAtWeek7), usd(b.actual), pct(b.error)])}
+        />
       </Section>
 
       {/* Coverage */}
@@ -142,7 +154,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 <Th right metric="requiredCoverage">Required</Th>
                 <Th right metric="gap">Gap</Th>
                 <Th right metric="openPipeline">Open pipeline</Th>
-                <Th right metric="createdPerWeek">Created / week (last 4)</Th>
+                <Th right metric="createdPerWeek">Q4 pipeline added / week</Th>
               </tr>
             </thead>
             <tbody>

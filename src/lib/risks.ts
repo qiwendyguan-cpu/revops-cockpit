@@ -157,7 +157,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       evidence: `${slipped.filter((s) => s.opp.closeDatePushes >= 2).length} of ${slipped.length} pushed 2+ times`,
       rule: `Fires when deals worth ≥ ${usd(RULES.slip.minTotal)} move out of the quarter in one week.`,
       recommendation: "In Thursday's forecast call, each owner gives the reason and a dated next step; managers join the next customer call on any deal pushed 2+ times.",
-      owner: `${MANAGERS.SMB}, ${MANAGERS.MM}, ${MANAGERS.ENT} (each deal's manager)`,
+      owner: [...new Set(slipped.map((s) => s.opp.segment))].map(managerOf).join(", "),
       timing: "This Thursday",
       evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: "Deals that slipped out of Q4 this week" }),
       evidenceLabel: `${slipped.length} slipped deals`,

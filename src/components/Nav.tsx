@@ -5,12 +5,9 @@ import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import {
   Activity,
-  PhoneCall,
   Rocket,
-  PieChart,
   Filter,
   Repeat,
-  Zap,
   BookOpen,
   Calculator,
   ChevronDown,
@@ -51,12 +48,9 @@ const GROUPS: Group[] = [
   {
     folder: "Analysis",
     items: [
-      { href: "/analysis/funnel", label: "Funnel & conversion", short: "Funnel", icon: Filter },
-      { href: "/analysis/pipeline-health", label: "Pipeline health", short: "Pipeline health", icon: Activity },
-      { href: "/analysis/efficiency", label: "Sales efficiency", short: "Efficiency", icon: Zap },
+      { href: "/analysis/funnel", label: "Funnel & velocity", short: "Funnel", icon: Filter },
+      { href: "/analysis/reps", label: "Rep performance", short: "Reps", icon: Activity },
       { href: "/analysis/retention", label: "Revenue & retention", short: "Retention", icon: Repeat },
-      { href: "/analysis/segmentation", label: "Segmentation & growth", short: "Segmentation", icon: PieChart },
-      { href: "/analysis/activity", label: "Sales activity", short: "Activity", icon: PhoneCall },
       { href: "/analysis/onboarding", label: "Onboarding & activation", short: "Onboarding", icon: Rocket },
     ],
   },

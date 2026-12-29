@@ -60,30 +60,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Tooltip for metric definitions: shown on hover and keyboard focus. */
-.tip {
-  position: relative;
-}
-.tip > .tip-body {
-  display: none;
-}
-.tip:hover > .tip-body,
-.tip:focus-within > .tip-body {
-  display: block;
-}
-
-/* Keep tooltips on screen on narrow viewports. */
-@media (max-width: 640px) {
-  .tip > .tip-body {
-    position: fixed;
-    left: 1rem;
-    right: 1rem;
-    top: auto;
-    bottom: 1rem;
-    width: auto;
-  }
-}
-
 /* Let grid and flex children shrink below their content so wide tables scroll inside their wrapper
    instead of widening the page on phones. */
 main,

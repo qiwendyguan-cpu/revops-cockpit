@@ -2,30 +2,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { METRICS, type MetricKey } from "@/lib/definitions";
+import { Tip } from "./Tip";
 
 export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: string; label?: string }) {
   const def = metric ? METRICS[metric] : null;
   const body = text ?? def?.definition ?? "";
-  return (
-    <span className="tip inline-flex align-middle">
-      <button
-        type="button"
-        aria-label={`Definition: ${label ?? def?.label ?? "info"}`}
-        className="group -my-1 ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
-      >
-        <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-black/20 text-xs leading-none text-ink-2 group-hover:border-black/40">
-          i
-        </span>
-      </button>
-      <span
-        role="tooltip"
-        className="tip-body absolute left-0 top-5 z-30 w-72 rounded-md border border-black/10 bg-white p-3 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-ink shadow-lg"
-      >
-        {def && <span className="mb-1 block font-semibold">{def.label}</span>}
-        {body}
-      </span>
-    </span>
-  );
+  return <Tip label={label ?? def?.label ?? "info"} title={def?.label} body={body} />;
 }
 
 /** Column header with a definition tooltip. */
@@ -121,6 +103,8 @@ export function Section({
   children: ReactNode;
   actions?: ReactNode;
 }) {
+  // A takeaway written as "Do: …" is an action, so it gets that label instead.
+  const isAction = typeof takeaway === "string" && takeaway.startsWith("Do: ");
   return (
     <section id={id} className="scroll-mt-20 rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -132,8 +116,8 @@ export function Section({
       </div>
       {takeaway && (
         <p className="mt-3 border-l-2 border-series-1 pl-3 text-sm text-ink">
-          <span className="font-medium">Takeaway: </span>
-          {takeaway}
+          <span className="font-medium">{isAction ? "Do: " : "Takeaway: "}</span>
+          {isAction ? (takeaway as string).slice(4) : takeaway}
         </p>
       )}
       <div className="mt-4">{children}</div>

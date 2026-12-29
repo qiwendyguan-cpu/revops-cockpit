@@ -23,21 +23,6 @@ const snapshotWeek = (() => {
 })();
 export const ACTIVITY_FROM = addDays(snapshotWeek, -7 * ACTIVITY_WEEKS);
 
-/** Team activity per week (all reps), for the trend chart. */
-export function activityTrend(ds: Dataset, weeks = 26) {
-  const from = addDays(snapshotWeek, -7 * weeks);
-  const by = new Map<string, { calls: number; emails: number; meetings: number }>();
-  for (const a of ds.activities) {
-    if (a.weekStart < from || a.weekStart >= snapshotWeek) continue;
-    const r = by.get(a.weekStart) ?? { calls: 0, emails: 0, meetings: 0 };
-    r.calls += a.calls;
-    r.emails += a.emails;
-    r.meetings += a.meetingsHeld;
-    by.set(a.weekStart, r);
-  }
-  return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([week, v]) => ({ week, ...v }));
-}
-
 export type ActivityFlag = "Logging gap" | "Effort gap" | "Ramping" | null;
 
 /** AEs: average weekly activity vs segment peers, and SQOs created per 10 meetings held. */
@@ -160,28 +145,6 @@ export const ADD_ONS = ["Real-time CDC", "Reverse ETL", "Governance"] as const;
 const customers = (ds: Dataset) => ds.accounts.filter((a) => a.type === "Customer");
 const price = (ds: Dataset, product: string, segment: Segment) =>
   ds.products.find((p) => p.product === product && p.segment === segment)?.listArr ?? 0;
-
-/** Customers and ARR by industry, split by segment. */
-export function customerMix(ds: Dataset) {
-  const industries = [...new Set(customers(ds).map((a) => a.industry))];
-  return industries
-    .map((industry) => {
-      const rows = customers(ds).filter((a) => a.industry === industry);
-      const bySeg = Object.fromEntries(SEGMENTS.map((s) => [s, rows.filter((a) => a.segment === s).length])) as Record<Segment, number>;
-      return { industry, customers: rows.length, arr: rows.reduce((s, a) => s + a.currentArr, 0), bySeg };
-    })
-    .sort((a, b) => b.arr - a.arr);
-}
-
-/** Share of customers in each segment that own each add-on. */
-export function productPenetration(ds: Dataset) {
-  return SEGMENTS.map((segment) => {
-    const rows = customers(ds).filter((a) => a.segment === segment);
-    const out: Record<string, number | string> = { segment, customers: rows.length };
-    for (const p of ADD_ONS) out[p] = rows.length ? rows.filter((a) => a.productsOwned.includes(p)).length / rows.length : 0;
-    return out as { segment: Segment; customers: number } & Record<(typeof ADD_ONS)[number], number>;
-  });
-}
 
 /** Whitespace = list ARR of each customer's next likely product (product_interest), by product and segment. */
 export function whitespace(ds: Dataset) {

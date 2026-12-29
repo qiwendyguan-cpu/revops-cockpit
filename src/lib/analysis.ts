@@ -105,6 +105,16 @@ export function stageAge(ds: Dataset) {
   });
 }
 
+/** Why new-logo SQOs were lost at one stage, most common first. */
+export function lossReasons(ds: Dataset, stage: string) {
+  const lost = ds.opportunities.filter((o) => isNewLogo(o) && o.isSqo && o.isClosed && !o.isWon && o.lostAtStage === stage);
+  const m = new Map<string, Opportunity[]>();
+  for (const o of lost) m.set(o.lossReason ?? "Not recorded", [...(m.get(o.lossReason ?? "Not recorded") ?? []), o]);
+  return [...m.entries()]
+    .map(([reason, xs]) => ({ reason, deals: xs.length, share: xs.length / lost.length, amount: sum(xs.map((o) => o.amount)), ids: xs.map((o) => o.oppId) }))
+    .sort((a, b) => b.deals - a.deals);
+}
+
 // ---------------------------------------------------------------- pipeline creation
 const weekStart = (d: string) => {
   const t = new Date(d + "T00:00:00Z");
