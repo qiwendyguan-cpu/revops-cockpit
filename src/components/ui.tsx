@@ -173,16 +173,13 @@ export function Section({
 }) {
   // A takeaway written as "Do: …" is an action, so it gets that label instead.
   const isAction = typeof takeaway === "string" && takeaway.startsWith("Do: ");
-  // "Owner: name, date." moves to its own grey line, as on the risk cards.
+  // "Owner: name, date." moves into "Details" with the scope note, closed by default.
   const owner = typeof takeaway === "string" ? /\s*Owner: ([^]*?\.)(?=\s|$)/.exec(takeaway) : null;
   const text = typeof takeaway === "string" ? takeaway.replace(owner?.[0] ?? "", "").slice(isAction ? 4 : 0) : takeaway;
   return (
     <section id={id} className="scroll-mt-20 rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[16px] font-semibold leading-snug text-ink">{title}</h2>
-          {subtitle && <p className="mt-1 max-w-[115ch] text-pretty text-sm text-ink-2">{subtitle}</p>}
-        </div>
+        <h2 className="text-[16px] font-semibold leading-snug text-ink">{title}</h2>
         {actions}
       </div>
       {takeaway && (
@@ -191,10 +188,18 @@ export function Section({
             <span className="font-medium">{isAction ? "Do: " : "Takeaway: "}</span>
             {isAction && typeof text === "string" ? text.charAt(0).toUpperCase() + text.slice(1) : text}
           </p>
-          {owner && <p className="mt-0.5 text-xs text-ink-2">Owner: {owner[1].replace(/\.$/, "")}</p>}
         </div>
       )}
       <div className="mt-5">{children}</div>
+      {(subtitle || owner) && (
+        <details className="mt-4 text-sm text-ink-2">
+          <summary className="w-fit cursor-pointer text-xs font-medium leading-6 text-link">
+            Details<span className="sr-only">: {title}</span>
+          </summary>
+          {subtitle && <p className="mt-2 max-w-[115ch] text-pretty">{subtitle}</p>}
+          {owner && <p className="mt-2 text-xs">Owner: {owner[1].replace(/\.$/, "")}</p>}
+        </details>
+      )}
     </section>
   );
 }
