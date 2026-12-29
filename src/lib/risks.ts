@@ -93,9 +93,11 @@ export function computeRisks(ds: Dataset): Risk[] {
     // An account with a second deal that slipped is named with its deal ID, so the two risks don't seem to disagree.
     const twice = new Set(slippedDeals(ds).filter((x) => x.leftQuarter).map((x) => x.opp.accountName));
     const soon = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate <= CALL_DATE).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 2).map((o) => (twice.has(o.accountName) ? `${o.accountName} (${o.oppId})` : o.accountName));
+    // The other Commit deals close later, so they need a plan rather than a signature.
+    const plan = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate > CALL_DATE).sort((a, b) => b.amount - a.amount).slice(0, 2).map((o) => o.accountName);
     risks.push({
       id: `coverage-${s.segment}`,
-      action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} sign by Wednesday; bring` : "Bring"} close plans for ${lead.join(", ").replace(/, ([^,]*)$/, " and $1")} Thursday` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
+      action: lead.length > 2 ? soon.length ? `Get ${soon.join(" and ")} signed by Wednesday${plan.length ? `; bring a close plan for ${plan.join(" and ")} Thursday` : ""}` : `Bring close plans for ${lead.join(", ").replace(/, ([^,]*)$/, " and $1")} Thursday` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
@@ -127,7 +129,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     risks.push({
       id: `loose-${r.repId}`,
       action: `Re-qualify ${r.repName.split(" ")[0]}'s open pipeline in this week's 1:1`,
-      title: `${r.repName}'s pipeline is likely overstated`,
+      title: `${r.repName}'s forecast is likely overstated`,
       scope: `${r.repName} (${r.segment} AE)`,
       horizon: "quarter",
       impact: overstated,

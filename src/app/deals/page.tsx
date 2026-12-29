@@ -12,7 +12,7 @@ import { repeatPushers } from "@/lib/analysis";
 import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
 import { dealQuality } from "@/lib/dataQuality";
 import { repCoaching } from "@/lib/coach";
-import { lossQuestion, openingFacts, openingQuestion } from "@/lib/dealQuestions";
+import { lossQuestion, openingFacts, openingQuestion, signerQuestion } from "@/lib/dealQuestions";
 import type { Opportunity } from "@/lib/dataset";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref, type DealFilters } from "@/lib/links";
@@ -295,8 +295,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               </div>
             ))}
           </dl>
-          {harder.length > 0 && <AskList who={rep.repName.split(" ")[0]} title={`The last ${harder.length === 3 ? "three losses" : "losses"}`} deals={harder} note={(o) => `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.`} question={lossQuestion} />}
           {defend.length > 0 && <AskList who={rep.repName.split(" ")[0]} title="Commit deals to defend" deals={defend} note={(o) => `Closes ${day(o)}. ${facts(o)}`} question={topQuestion} />}
+          {harder.length > 0 && <AskList who={rep.repName.split(" ")[0]} title={`The last ${harder.length === 3 ? "three losses" : "losses"}`} deals={harder} note={(o) => `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.`} question={lossQuestion} />}
           {rest.length > 0 && (
             <AskList
               who={rep.repName.split(" ")[0]}
@@ -345,9 +345,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 const dueSoon = closeFirst && deals[0].closeDate <= CALL_DATE && (i === 0 || (o.closeDate > CALL_DATE && deals[i - 1].closeDate <= CALL_DATE)) ? (i === 0 ? `Closes before Thursday's call (${deals.filter((x) => x.closeDate <= CALL_DATE).length})` : `Closes later (${deals.length - i})`) : null;
                 const head = group ?? dueSoon ?? (half && `${["Open", "Won", "Lost"][settled(o)]} (${half.length}, ${usd(half.reduce((a, x) => a + x.amount, 0))})`);
                 const warn = (x: { code: string; label: string }) => x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" || x.label === "Pushed this week";
-                const flags = dealFlags(o, p75).sort((a, b) => Number(b.code === leadFlag) - Number(a.code === leadFlag) || Number(b.code === "slipped") - Number(a.code === "slipped") || Number(warn(a)) - Number(warn(b)));
-                // One colour per kind of flag: a lost quarter is red, a stalled or moving deal amber, tidy-up grey.
-                const tone = (x: { code: string; label: string }) => (x.label === "Slipped a quarter" ? "bad" : x.code === "meddpicc" && weak(o) ? "warn" : warn(x) && x.label !== "Pushed this week" ? "neutral" : "warn");
+                const flags = dealFlags(o, p75).sort((a, b) => Number(b.code === leadFlag) - Number(a.code === leadFlag) || Number(b.code === "slipped") - Number(a.code === "slipped") || (weak(o) ? Number(b.code === "meddpicc") - Number(a.code === "meddpicc") : 0) || Number(warn(a)) - Number(warn(b)));
+                // Red is a lost quarter; amber is a date moved this week or under half the fields known. The rest stay grey so those stand out.
+                const tone = (x: { code: string; label: string }) => (x.label === "Slipped a quarter" ? "bad" : x.label === "Pushed this week" || (x.code === "meddpicc" && weak(o)) ? "warn" : "neutral");
                 const amtChanged = o.prev && o.prev.amount !== o.amount;
                 const dateChanged = o.prev && o.prev.closeDate !== o.closeDate;
                 return (
@@ -379,9 +379,10 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                         {flags.slice(0, 1).map((x) => (
                           tone(x) === "neutral" ? <span key={x.code} title={x.reason} className="text-xs text-ink-2">{x.label}</span> : <Pill key={x.code} tone={tone(x) as Tone} title={x.reason}>{x.label}</Pill>
                         ))}
+                        {isBare && tier(o) === 0 && flags[0]?.code !== "meddpicc" && <span className="self-center text-xs text-ink-2">{flags.some((x) => x.code === "meddpicc") && `${flags[0] && tone(flags[0]) === "neutral" ? "· " : ""}${flags.find((x) => x.code === "meddpicc")!.label}`}</span>}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}
-                      {isBare && tier(o) === 0 ? <div className="mt-0.5 max-w-[280px] text-xs text-ink">Ask: {topQuestion(o).match(/[^?]+\?/)?.[0] ?? topQuestion(o)}</div> : (() => {
+                      {isBare && tier(o) === 0 ? <div className="mt-0.5 max-w-[300px] text-xs text-ink">Ask: {(weak(o) && signerQuestion(o)) || (topQuestion(o).match(/[^?]+\?/)?.[0] ?? topQuestion(o))}</div> : (() => {
                         // One line under the label: the detail behind it, then any other flags by name.
                         const detail = flags[0]?.code === "pushed" || flags[0]?.code === "slipped" || !flags[0] ? "" : flags[0].code === "fit" ? "" : flags[0].reason.replace(/^(\d+) days in .+; usually (\d+).*/, "$1 days, usually $2 or less").replace(/\.$/, "");
                         // Qualification comes first, and two facts at most: the deal page has the rest.

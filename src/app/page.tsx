@@ -56,7 +56,7 @@ export default async function Home() {
               {/* The names sit under the bar, so the gap is named above it */}
               {w.shortfall > 0 && (
                 <div aria-hidden className="relative h-5 text-xs text-[#a32020]">
-                  {w.forecast.high < w.quota && <span className="absolute right-9 whitespace-nowrap text-ink-2 sm:right-auto sm:left-[var(--high)] sm:-translate-x-full" style={{ "--high": at(w.forecast.high) } as CSSProperties}>High end {usd(w.forecast.high)}</span>}
+                  {w.forecast.high < w.quota && <span className="absolute right-9 whitespace-nowrap text-ink-2 sm:right-auto sm:left-[var(--high)] sm:-translate-x-full" style={{ "--high": at(w.forecast.high) } as CSSProperties}>High end of range</span>}
                   <span className="absolute right-0">Gap</span>
                 </div>
               )}
@@ -78,17 +78,17 @@ export default async function Home() {
           );
         })()}
         {w.commit.now < w.forecast.value && (
-          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end of the range misses quota. " : ""}<span className="text-ink-2">Your call before Thursday&apos;s forecast call.</span></p>
+          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end of the range misses quota. " : ""}<span className="text-ink-2">Decide before Thursday&apos;s forecast call.</span></p>
         )}
         {closers.length > 0 && (
           <div className="mt-3 text-sm">
-            <p><span className="font-medium">To close the gap: </span>win these {closers.length === 4 ? "four" : closers.length}, the largest deals outside Commit. {lift >= w.shortfall ? "Together they would cover it" : "Together they would cover part of it"}{unready.length > 0 ? `, but ${["none", "one", "two", "three", "four"][unready.length] ?? unready.length} need${unready.length === 1 ? "s" : ""} qualifying first` : ""}.</p>
+            <p><span className="font-medium">To close the gap: </span>win these {closers.length === 4 ? "four" : closers.length}, the largest deals outside Commit, {usd(closers.reduce((a, o) => a + o.amount, 0))} in total. {lift >= w.shortfall ? "Together they would cover it" : "Together they would cover part of it"}{unready.length > 0 ? `, but ${["none", "one", "two", "three", "four"][unready.length] ?? unready.length} need${unready.length === 1 ? "s" : ""} qualifying first` : ""}.</p>
             <ul className="mt-1 grid gap-x-10 sm:grid-cols-2">
               {closers.map((o) => {
                 const gap = dealQuality(o).fields.find((x) => x.status !== "ok")?.field;
                 return (
                   <li key={o.oppId} className="flex flex-wrap items-center gap-x-2 border-b border-black/5 py-1.5">
-                    <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
+                    <Link href={`/deals/${o.oppId}`} className="hit font-medium text-link hover:underline">{o.accountName}</Link>
                     <span className="text-ink-2">{o.ownerName.split(" ")[0]}, closes {shortDate(o.closeDate).split(",")[0]}</span>
                     <span className="ml-auto text-xs">{unready.includes(o) ? <Pill tone="warn">Qualify first</Pill> : <span className="text-ink-2">{gap ? `Confirm ${gap}` : "Get a dated next step"}</span>}</span>
                   </li>

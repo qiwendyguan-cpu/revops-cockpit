@@ -167,7 +167,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
           label={barLabel}
         >
           {rows.map((r) => (
-            <Cell key={r.name} fill={emphasis && r.kind === "out" && r.name !== emphasis ? "#dd9c9c" : color(r.kind)} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
+            <Cell key={r.name} fill={color(r.kind)} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
           ))}
         </Bar>
       </BarChart>
@@ -324,7 +324,7 @@ export function StackedBars({
           <ReferenceArea ifOverflow="visible" key={`a-${r.from}`} x1={r.from} x2={r.to} fill={C.strong} fillOpacity={r.shade ? 0.07 : 0} />
         ))}
         {/* An empty week says so, or it reads as missing data. */}
-        {max !== undefined && data.filter((d) => sum(d) === 0).map((d) => (
+        {max !== undefined && data.slice(0, averages.find((a) => a.shade) ? data.findIndex((d) => d.label === averages.find((a) => a.shade)!.from) : undefined).filter((d) => sum(d) === 0).map((d) => (
           <ReferenceDot key={`z-${d.label}`} x={String(d.label)} y={0} r={0} label={{ value: "0", position: "top", fontSize: 12, fill: C.ink2 }} />
         ))}
         {averages.map((r) => (

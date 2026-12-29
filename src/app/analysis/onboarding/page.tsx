@@ -42,14 +42,14 @@ export default async function OnboardingPage() {
             phoneHide={[2, 3, 4, 5]}
             rows={late.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[`${o.status}, ${o.daysSinceClose - o.targetDays} days late`, o.blocker, usd(o.arr)].filter(Boolean).join("\u00a0· ")}</span></span>,
-              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : o.daysSinceClose > o.targetDays ? "warn" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(1)}x`} />,
-              `${o.status}, ${o.daysSinceClose - o.targetDays} days late`,
+              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone="neutral" text={`${(o.daysSinceClose / o.targetDays).toFixed(1)}x`} />,
+              <Pill key="s" tone={o.status === "Stalled" ? "bad" : "warn"}>{`${o.status}, ${o.daysSinceClose - o.targetDays} days late`}</Pill>,
               o.blocker ?? "–",
               `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
               usd(o.arr),
             ])}
           />
-          {open.length > late.length && <SourceNote>Red = stalled; amber = past target. The other {open.length - late.length} are still inside their target.</SourceNote>}
+          {open.length > late.length && <SourceNote>The other {open.length - late.length} are still inside their target.</SourceNote>}
         </Section>
 
         <Section
@@ -58,8 +58,8 @@ export default async function OnboardingPage() {
           subtitle="Median days to go-live as a multiple of the segment target (SMB 14, MM 30, ENT 60 days). Handoff complete = the AE filled the handoff note at Closed Won."
           takeaway={`Do: make the handoff note a required step for Closed Won, accepted by the AM within two days. Owner: RevOps, live by December 1. ${withNotes.stalled === 0 ? `All ${without.stalled} stalled onboardings` : `${without.stalled} of ${without.stalled + withNotes.stalled} stalled onboardings`} had an incomplete handoff.`}
         >
-          <div className="space-y-6">
-          <div className="max-w-[760px]">
+          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+          <div>
           <h3 className="text-sm font-semibold">Go-live by handoff</h3>
           <SimpleTable
             phoneHide={[3]}
@@ -72,7 +72,7 @@ export default async function OnboardingPage() {
             ])}
           />
           </div>
-          <div className="max-w-[760px]">
+          <div>
           <h3 className="text-sm font-semibold">Handoff completion by AE</h3>
           <SimpleTable
             phoneHide={[2, 3]}
@@ -92,13 +92,13 @@ export default async function OnboardingPage() {
         <Section
           id="segments"
           title={`${worstSeg.segment} goes live on time least often (${pct(worstSeg.onTime)}); the median ${worstSeg.segment} customer is live in ${Math.round(worstSeg.medianDays ?? 0)} days vs a ${worstSeg.target}-day target`}
-          subtitle="Live customers only. On time = live within the segment target."
+          subtitle="Live customers only. On time = live within the segment target; the aim is 60%."
           takeaway={`Do: book the ${worstSeg.segment} kickoff before signature, and start the security questionnaire at Proposal. Owner: ${[...new Set(open.filter((o) => o.segment === worstSeg.segment).map((o) => repName(o.amId)))].join(" and ") || "the AM"} (AM) with the AE, for every close from December 1.`}
         >
           <SimpleTable
             phoneHide={[2, 3, 4]}
             head={["Segment", "On time", "Median days to live / target", "Median vs target", "Not live yet"]}
-            rows={segs.map((s) => [<span key="s">{s.segment}<span className="block text-xs text-ink-2 sm:hidden">{s.medianDays === null ? "–" : Math.round(s.medianDays)} of {s.target} days, {s.open} not live</span></span>, <CellBar key="o" value={s.onTime ?? 0} max={1} strong={s === worstSeg} text={pct(s.onTime)} />, `${s.medianDays === null ? "–" : Math.round(s.medianDays)} / ${s.target}`, s.medianDays === null ? "–" : `${(s.medianDays / s.target).toFixed(2)}x`, s.open])}
+            rows={segs.map((s) => [<span key="s">{s.segment}<span className="block text-xs text-ink-2 sm:hidden">{s.medianDays === null ? "–" : Math.round(s.medianDays)} days, target {s.target}; {s.open} not live</span></span>, <CellBar key="o" value={s.onTime ?? 0} max={1} tone={(s.onTime ?? 0) < 0.3 ? "bad" : (s.onTime ?? 0) < 0.6 ? "warn" : "neutral"} text={pct(s.onTime)} />, `${s.medianDays === null ? "–" : Math.round(s.medianDays)} / ${s.target}`, s.medianDays === null ? "–" : `${(s.medianDays / s.target).toFixed(1)}x`, s.open])}
           />
         </Section>
       </div>

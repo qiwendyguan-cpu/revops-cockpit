@@ -43,6 +43,12 @@ export function dealQuestion(o: Opportunity, code: string): string | null {
   return code === "default-amount" ? "Confirm the amount with the buyer." : null;
 }
 
+/** With most fields unknown, the gap that decides the deal: who signs, then who sells for us. */
+export function signerQuestion(o: Opportunity): string | null {
+  const gap = ["Economic Buyer", "Champion"].find((g) => dealQuality(o).fields.some((f) => f.field === g && f.status !== "ok"));
+  return gap ? QUESTION[gap] : null;
+}
+
 /** The one or two questions to open a 1:1 with: the date if it keeps moving, then the biggest unknowns. */
 export function openingQuestion(o: Opportunity, codes: string[]): string {
   const date = codes.find((c) => c === "slipped" || c === "pushed");
@@ -63,6 +69,7 @@ export function openingFacts(o: Opportunity, flags: { code: string; reason: stri
 /** For a lost deal: what to learn from it. */
 export function lossQuestion(o: Opportunity): string {
   const r = (o.lossReason ?? "").toLowerCase();
+  if (/timing/.test(r) && o.lostAtStage?.startsWith("1")) return "What event would bring them back, and is it in the calendar?";
   if (/timing/.test(r)) return "What would have made it urgent, and when do we call back?";
   if (/feature/.test(r)) return "Which feature, and when did we first hear about it?";
   if (/in-house|build/.test(r)) return "Did we show the cost of building it themselves?";

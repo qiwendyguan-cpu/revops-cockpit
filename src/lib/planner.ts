@@ -17,6 +17,8 @@ export interface PlannerInputs {
   quotaMultiple: number;
   attritionAnnual: number;
   backfillLagMonths: number;
+  /** Months added to the ramp, to test a slower one. */
+  rampExtra?: number;
   maxHiresPerMonth: number;
   /** Month the first new AE can start (1 = January). */
   firstStart: number;
@@ -38,7 +40,8 @@ export interface ExistingAe {
 
 /** Share of full quota by month of tenure (0 = first month). Matches the dataset's ramp. */
 export const RAMP: Record<Seg, number[]> = ASSUMPTIONS.ramp.value as Record<Seg, number[]>;
-const ramp = (seg: Seg, tenure: number) => (tenure < 0 ? 0 : tenure < RAMP[seg].length ? RAMP[seg][tenure] : 1);
+const ramp = (seg: Seg, t: number, extra = 0) => rampAt(seg, t < 0 ? t : Math.max(0, t - extra));
+const rampAt = (seg: Seg, tenure: number) => (tenure < 0 ? 0 : tenure < RAMP[seg].length ? RAMP[seg][tenure] : 1);
 
 export interface SegmentPlan {
   segment: Seg;
@@ -86,12 +89,12 @@ function aeMonthly(seg: Seg, monthlyQuota: number, tenureAtStart: number, startM
   for (let m = 0; m < 12; m++) {
     if (m < startMonth) continue;
     const t = m - startMonth;
-    out[m] += monthlyQuota * ramp(seg, tenureAtStart + t) * survival(t, i.attritionAnnual);
+    out[m] += monthlyQuota * ramp(seg, tenureAtStart + t, i.rampExtra) * survival(t, i.attritionAnnual);
     // Expected backfills: someone leaving in month d is replaced at d + lag, then ramps.
     for (let d = startMonth; d < m; d++) {
       const leftAtD = survival(d - startMonth, i.attritionAnnual) * hazard;
       const backfillStart = d + 1 + i.backfillLagMonths;
-      if (m >= backfillStart) out[m] += leftAtD * monthlyQuota * ramp(seg, m - backfillStart);
+      if (m >= backfillStart) out[m] += leftAtD * monthlyQuota * ramp(seg, m - backfillStart, i.rampExtra);
     }
   }
   return out;

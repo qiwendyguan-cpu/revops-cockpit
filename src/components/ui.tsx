@@ -187,7 +187,7 @@ export function Section({
       </div>
       {takeaway && (
         <div className="mt-3 do-bar border-l-2 border-series-1 pl-3 text-sm text-ink">
-          <p className="whitespace-pre-line text-pretty">
+          <p className="max-w-[115ch] whitespace-pre-line text-pretty">
             <span className="font-medium">{isAction ? "Do: " : "Takeaway: "}</span>
             {isAction && typeof text === "string" ? text.charAt(0).toUpperCase() + text.slice(1) : text}
           </p>
@@ -244,7 +244,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
         <tbody>
           {rows.map((r, i) => (
             <Fragment key={i}>
-            {groups?.[i] && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={head.length} className="px-1 py-1.5 text-left text-xs font-semibold sm:px-3">{groups[i]}</th></tr>}
+            {groups?.[i] && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={head.length} className="!pl-3 px-1 py-1.5 text-left text-xs font-semibold sm:px-3">{groups[i]}</th></tr>}
             <tr aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "font-semibold" : ""} hover:bg-[#f6f7f9]`}>
               {r.map((c, k) => (
                 <td key={k} className={`h-9 px-1 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>

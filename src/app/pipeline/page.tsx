@@ -10,7 +10,7 @@ import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
 import { atRiskDeals, dataQualitySummary } from "@/lib/dataQuality";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
-import { backtest, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
+import { backtest, segmentWinRates, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
 import { dealsHref, oneOnOne } from "@/lib/links";
 import { CURRENT_QUARTER, quarterOf, repScorecard, SEGMENTS } from "@/lib/metrics";
 import { MANAGERS } from "@/lib/team";
@@ -103,6 +103,10 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const leaning = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0].segment;
   const bestCase = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === leaning && o.isSqo && !o.isClosed && o.forecastCategory === "Best Case" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((x, y) => y.amount - x.amount).slice(0, 3);
   const joined = (xs: typeof bestCase) => xs.map((o, k) => <Fragment key={o.oppId}>{k ? (k === xs.length - 1 ? " and " : ", ") : ""}<Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link></Fragment>);
+  // The step from won to forecast, by CRM category: the same sum as the headline.
+  const wr = segmentWinRates(ds);
+  const open = ds.opportunities.filter((o) => o.type === "New Logo" && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER);
+  const fromOpen = (c: "Commit" | "Best Case" | "Pipeline") => open.filter((o) => (c === "Pipeline" ? o.forecastCategory !== "Commit" && o.forecastCategory !== "Best Case" : o.forecastCategory === c)).reduce((a, o) => a + o.amount * wr[o.segment], 0);
   const openQ4 = (segment?: string) => dealsHref({ segment, status: "open", type: "New Logo", quarter: "current", title: `${segment ?? "All"} open Q4 deals in the forecast` });
 
   return (
@@ -165,6 +169,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </ScrollArea>
+        <p className="mt-3 text-sm">{usd(w.won.now)} won + {(["Commit", "Best Case", "Pipeline"] as const).map((c, k) => <Fragment key={c}>{k > 0 && " + "}{usd(fromOpen(c))} from open {c}</Fragment>)} = {usd(w.forecast.value)}. <span className="text-ink-2">Each open deal counts at its segment&apos;s past win rate. The range is this method&apos;s best and worst miss at week 7, Q1–Q3.</span></p>
         <h3 className="mt-6 text-sm font-semibold">Three asks for Thursday&apos;s call</h3>
         <ul className="mt-1 list-disc space-y-1 pl-4 text-sm max-sm:space-y-2 max-sm:leading-6 max-sm:[&_a]:py-1">
           {w.segments.filter((x) => x.commit > x.winRateForecast * 1.05).map((x) => (
@@ -173,8 +178,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           <li><span className="font-medium">{MANAGERS[leaning]}</span> says which of {joined(bestCase)} are real.</li>
           <li><span className="font-medium">{[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}</span> fill in the fields behind <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link>.</li>
         </ul>
-        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
-        <p className="mb-3 mt-0.5 max-w-[115ch] text-sm">Every open deal gets its segment&apos;s past win rate, whatever its stage. That missed by {span(record.map((b) => b.winRateError))}; weighting by stage missed by {span(record.map((b) => b.error))}. <span className="text-ink-2">All segments, rebuilt at week 7 of each quarter. Bars run to 60% either side of actual.</span></p>
+        <h3 id="accuracy" className="mt-8 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
+        <p className="mb-3 mt-0.5 max-w-[115ch] text-sm">Our method missed by {span(record.map((b) => b.winRateError))}; the CRM&apos;s by {span(record.map((b) => b.error))}. <span className="text-ink-2">Bars run to 60% either side of actual.</span></p>
         <SimpleTable
           phoneHide={[2, 3, 4]}
           head={["Quarter", { label: "Forecast error", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
@@ -233,7 +238,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     <td className="px-2 py-1 text-right sm:px-3">–</td>
                     <td className="px-2 py-1 text-right sm:px-3">–</td>
                     <td className="px-2 py-1 text-right sm:px-3"><L href={openQ4()}>{usd(w.openPipeline.now)}</L></td>
-                    <td className="px-2 py-1 text-right sm:px-3">{usd(next.reduce((x, o) => x + o.amount, 0))}</td>
+                    <td className="px-2 py-1 text-right sm:px-3">{next.length ? <L href={dealsHref({ ids: next.map((o) => o.oppId), title: "Open pipeline closing in Q1 FY2027" })}>{usd(next.reduce((x, o) => x + o.amount, 0))}</L> : usd(0)}</td>
                   </tr>
                 );
               })()}
@@ -268,7 +273,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             <tbody>
               {focus.map((r, k) => (
                 <Fragment key={r.repId}>
-                {focus[0].flags.includes("Loose qualification") && (k === 0 || (!r.flags.includes("Loose qualification") && focus[k - 1].flags.includes("Loose qualification"))) && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={5} className="px-2 py-1.5 text-left text-xs font-semibold sm:px-3">{k === 0 ? "Forecast in doubt" : "Furthest from quota"}</th></tr>}
+                {focus[0].flags.includes("Loose qualification") && (k === 0 || (!r.flags.includes("Loose qualification") && focus[k - 1].flags.includes("Loose qualification"))) && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={5} className="!pl-3 px-2 py-1.5 text-left text-xs font-semibold sm:px-3">{k === 0 ? "Forecast in doubt" : "Furthest from quota"}</th></tr>}
                 <tr className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
                   <td className="px-2 py-1 font-medium sm:px-3">
                     <L strong href={oneOnOne(r.repId, r.repName)}>{r.repName}</L>

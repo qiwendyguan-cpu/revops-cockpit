@@ -108,7 +108,7 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
         head={["", { label: "Lead → won", metric: "leadToWon" }, "Leads", { label: "Lead → SQL", metric: "leadToSql" }, { label: "SQL → SQO", metric: "sqlToSqo" }, { label: "Win rate", metric: "winRate" }, "Won ARR"]}
         rows={rows.map((r) =>
           typeof r === "string"
-            ? [<span key="h" className="text-xs font-medium text-ink-2">{r}</span>]
+            ? [<span key="h" className="text-xs font-semibold">{r}</span>]
             : [
                 r.by ? <Link key="n" className="text-link hover:underline" href={r.listHref}>{r.key}</Link> : <strong key="n">Total</strong>,
                 <CellBar key="w" value={r.leadToWon ?? 0} max={0.12} strong={r.key === best} text={pct(r.leadToWon, 1)} />,

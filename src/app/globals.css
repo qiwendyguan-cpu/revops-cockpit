@@ -241,6 +241,7 @@ main .flex > * {
 /* A number that opens its deals: ink with a dotted line. Blue is kept for names and text links. */
 @utility num-link {
   display: inline-block;
+  padding-block: 2px;
   min-width: 24px;
   text-decoration: underline dotted rgba(0, 0, 0, 0.35);
   text-underline-offset: 4px;

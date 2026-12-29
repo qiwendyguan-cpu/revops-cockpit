@@ -50,10 +50,10 @@ export default async function RepsPage() {
               pct(r.attainment),
               <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.next ? <Link className="text-link hover:underline" href={`/deals/${r.next.oppId}`}>{r.todo}</Link> : r.coach.text === "Review recent losses" ? <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, status: "lost", type: "New Logo", title: `${r.repName}: lost deals` })}>{r.todo}</Link> : r.coach.tone === "good" ? r.todo : <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.todo}</Link>}{r.score?.flags.includes("Loose qualification") && <> <Pill tone="warn">Forecast overstated</Pill></>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
               r.win?.closed ? <span key="w">{r.small ? <span className="text-ink-2">{pct(r.win.winRate)}</span> : pct(r.win.winRate)} <span className="text-xs text-ink-2">of {r.win.closed}</span></span> : "–",
-              r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
+              r.act?.vsPeers ? (r.act.vsPeers < 0.8 ? <Pill key="v" tone="warn">{pct(r.act.vsPeers)}</Pill> : pct(r.act.vsPeers)) : "–",
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. ✕ is under 75%, ! is under 97%.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. ✕ is under 75%, ! is under 97% of quota or 80% of peer activity.</SourceNote>
         </Section>
 
         <Section
@@ -95,7 +95,7 @@ export default async function RepsPage() {
           subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks. Red is under 65%.`}
           takeaway={`Do: review ${low.repName.split(" ")[0]}'s no-shows this week, and confirm each meeting the day before. For the FY27 plan, propose paying SDRs on meetings held. Owner: ${MANAGERS.SDR} (SDR manager).`}
         >
-          <div className="max-w-[760px]">
+          <div>
           <SimpleTable
             phoneHide={[2, 3]}
             head={["SDR", "Held rate (line = 75% goal)", "Booked", "Held"]}

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { oneOnOne } from "@/lib/links";
 import { useState } from "react";
 import { useLiveParams } from "@/lib/useLiveParams";
 import { DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
@@ -116,7 +117,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       {/* 1. What one AE earns: the design on the left, the pay on the right */}
       <Section
         title={`At ${pct(att)} of quota, ${rep.repName.split(" ")[0]} earns ${usd(b.base + at.commission)}`}
-        subtitle={`At the same attainment: ${(["SMB", "MM", "ENT"] as const).flatMap((s) => { const r = reps.find((x) => x.segment === s); if (!r) return []; const rc = { ...c, ote: r.ote }; return [`${s} ${usd(planBasics(rc).base + payoutAt(rc, att).commission)}`]; }).join(", ")}. Every figure on this page follows the sliders.`}
+        subtitle={`At the same attainment: ${(["SMB", "MM", "ENT"] as const).flatMap((s) => { const r = reps.find((x) => x.segment === s); if (!r) return []; const rc = { ...c, ote: r.ote }; return [`${s} ${usd(planBasics(rc).base + payoutAt(rc, att).commission)}`]; }).join(", ")}. The attainment slider moves this card; the plan sliders move the whole page.`}
       >
         <div className="grid gap-x-8 gap-y-6 lg:grid-cols-3">
           <div className="order-2 lg:order-1 lg:border-r lg:border-black/10 lg:pr-8">
@@ -207,10 +208,10 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
           <div>
             <h3 className="text-sm font-semibold">By AE on this design</h3>
-            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Full-year pace", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}{t.r.hireDate >= "2026-01-01" && <span title="Hired this year">*</span>}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Pace (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n"><Link className="text-link hover:underline" href={oneOnOne(t.r.repId, t.r.repName)}>{t.r.repName}</Link>{t.r.hireDate >= "2026-01-01" && <span title="Hired this year">*</span>}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} tone={t.attainment < 0.5 ? "bad" : "good"} />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
-        <SourceNote>✕ is under 75%, ! is under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. The line on each bar is quota. * Hired this year: the quota here is a full year with no ramp, so they read higher on Rep performance.</SourceNote>
+        <SourceNote>✕ is under 50%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. * Hired this year: the quota here is a full year with no ramp, so they read higher on Rep performance.</SourceNote>
       </Section>
 
       {/* 3. Plan rules that change behaviour */}

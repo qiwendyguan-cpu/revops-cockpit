@@ -90,7 +90,7 @@ export default async function DataQualityPage() {
                   <tr className="border-b border-black/10 font-semibold">
                     <td className="h-9 px-2 py-1 sm:px-3">These {worst.length}<span className="block text-xs font-normal text-ink-2 sm:hidden">{usd(atRisk)} late-stage</span></td>
                     <td className="h-9 px-2 py-1" />
-                    <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(atRisk)}</td>
+                    <td className="h-9 px-2 py-1 text-right sm:px-3"><Link className="num-link" href={dealsHref({ ids: atRiskIds, title: "Late-stage deals with missing answers" })}>{usd(atRisk)}</Link></td>
                     <td className="h-9 px-2 py-1 text-right sm:px-3">{worst.reduce((a, x) => a + gaps(x.ownerId), 0)}</td>
                     <td className="h-9 px-2 py-1" />
                   </tr>

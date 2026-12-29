@@ -79,6 +79,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
     ["Attainment 5 pts lower", { attainmentFactor: inputs.attainmentFactor - 0.05 }],
     ["NDR 5 pts lower", { nrr: inputs.nrr - 0.05 }],
     ["Target $1M higher", { targetArr: inputs.targetArr + 1e6 }],
+    ["Ramp a month longer", { rampExtra: 1 }],
   ] as [string, Partial<PlannerInputs>][])
     .map(([label, patch]) => { const p = runPlan({ ...inputs, ...patch }, existing, customers); return { label, hires: p.totalHires - plan.totalHires, ote: totalOte(p) - totalOte(plan) }; })
     .sort((x, y) => y.ote - x.ote);
@@ -120,8 +121,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       <div className="grid lg:col-span-2">
       <Section
         title={plan.totalHires === 0 ? `Today's AEs cover the target: no AE hires${plan.seHires + plan.csmHires ? `, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}` : ""}` : `${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
-        subtitle={`${plan.totalHires ? `Offers go out ${ASSUMPTIONS.offerLeadDays.value} days before each start month. ` : ""}The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
-        takeaway={`Do: ${scenario === "Base" || (firm.length && gated.length) ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE) that every scenario needs,` : `${usd(totalOte(plan))} of new OTE${plan.totalHires ? "" : ` for ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy)).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? `\nOn ${held}: decide the other ${plan.totalHires - firmCount === 1 ? "AE" : `${plan.totalHires - firmCount} AEs`}${plan.seHires ? ` and the SE${plan.seHires === 1 ? "" : "s"}` : ""}. Go if ${scenario === "Stretch" ? `Q4 is heading for ${pct(ASSUMPTIONS.triggers.value.projectedAttainmentAbove)} of quota or coverage reaches ${ASSUMPTIONS.triggers.value.coverageAbove}x` : `ENT win rate is at least ${pct(ASSUMPTIONS.triggers.value.entWinRateBelow)} and coverage ${ASSUMPTIONS.triggers.value.coverageBelow}x`}.${plan.csmHires ? `\nCSMs: hire each one as customers pass ${SEGS.map((x) => `${inputs.logosPerCsm[x]} ${x}`).join(", ").replace(/, ([^,]*)$/, " or $1")} per CSM.` : ""}` : ""} Owner: the CRO, with the CFO.`}
+        subtitle={`The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
+        takeaway={`Do: ${scenario === "Base" || (firm.length && gated.length) ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE) that every scenario needs,` : `${usd(totalOte(plan))} of new OTE${plan.totalHires ? "" : ` for ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy)).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? `\nOn ${held}: decide the other ${plan.totalHires - firmCount === 1 ? "AE" : `${plan.totalHires - firmCount} AEs`}${plan.seHires ? ` and the SE${plan.seHires === 1 ? "" : "s"}` : ""}. Go if ${scenario === "Stretch" ? `Q4 is heading for ${pct(ASSUMPTIONS.triggers.value.projectedAttainmentAbove)} of quota or coverage reaches ${ASSUMPTIONS.triggers.value.coverageAbove}x` : `ENT win rate is at least ${pct(ASSUMPTIONS.triggers.value.entWinRateBelow)} and coverage ${ASSUMPTIONS.triggers.value.coverageBelow}x`}.` : ""} Owner: the CRO, with the CFO.`}
         actions={
           <div role="group" aria-label="Scenario" className="flex gap-1.5 text-xs">
             {SCENARIOS.map((n) => (
@@ -224,7 +225,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
           <div className="space-y-4">
             <div className="space-y-4">
             {/* On a phone the plan is a screen away, so its answer follows the sliders. */}
-            <p aria-live="polite" className="tabular sticky top-14 z-10 -mx-5 border-b border-black/10 bg-white px-5 py-2 text-sm font-medium lg:hidden">{scenario}: {plan.totalHires} AEs, {plan.seHires} SEs, {plan.csmHires} CSMs</p>
+            <p aria-live="polite" className="tabular sticky top-14 z-10 -mx-5 border-b border-black/10 bg-white px-5 py-2 text-sm font-medium">{scenario}: {plan.totalHires} AEs, {plan.seHires} SEs, {plan.csmHires} CSMs</p>
             {KNOBS.map((k) => {
               const v = base[k.field] as number;
               const id = `knob-${k.key}`;
@@ -238,7 +239,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                     <span className="tabular">{k.fmt(v)}{scenario !== "Base" && k.fmt(inputs[k.field] as number) !== k.fmt(v) && <span className="text-ink-2"> · {scenario} {k.fmt(inputs[k.field] as number)}</span>}</span>
                   </div>
                   <input id={id} type="range" min={k.min} max={k.max} step={k.step} value={v} aria-valuetext={k.fmt(v)} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
-                  <p className="text-xs text-ink-2">{k.key === "nrr" ? <>Last 12 months: {pct(fy26Nrr)}, from a small base (<Link className="text-link hover:underline" href="/analysis/retention#bridge">source</Link>)</> : k.key === "af" ? <>FY26 actual, ramped AEs: {pct(actuals.ytdAttainmentPace)} (<Link className="text-link hover:underline" href="/analysis/reps#attainment">source</Link>)</> : k.from}</p>
+                  <p className="text-xs text-ink-2">{k.key === "nrr" ? <>Last 12 months: {pct(fy26Nrr)}, from a small base (<Link className="text-link hover:underline max-sm:inline-block max-sm:py-1" href="/analysis/retention#bridge">source</Link>)</> : k.key === "af" ? <>FY26 actual, ramped AEs: {pct(actuals.ytdAttainmentPace)} (<Link className="text-link hover:underline max-sm:inline-block max-sm:py-1" href="/analysis/reps#attainment">source</Link>)</> : k.from}</p>
                 </div>
               );
             })}
@@ -248,7 +249,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 <span className="tabular">{pct(winRate)}</span>
               </div>
               <input id="knob-wr" type="range" min={0.15} max={0.5} step={0.01} value={winRate} aria-valuetext={pct(winRate)} onChange={(e) => set("wr", e.target.value)} className="mt-1 w-full accent-[#257de0]" />
-              <p className="text-xs text-ink-2">Past win rate: {pct(pastWinRate)} (<Link className="text-link hover:underline" href="/analysis/funnel">source</Link>). Moves every segment&apos;s rate by the same points; changes the pipeline needed, not the hires.</p>
+              <p className="text-xs text-ink-2">Past win rate: {pct(pastWinRate)} (<Link className="text-link hover:underline max-sm:inline-block max-sm:py-1" href="/analysis/funnel">source</Link>). Moves every segment&apos;s rate by the same points; changes the pipeline needed, not the hires.</p>
             </div>
             </div>
             {changed && (
@@ -274,7 +275,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       </Section>
 
       {/* 3. Scenarios and drivers */}
-          <Section title={plans.Stretch.totalHires === 0 ? "No scenario needs new AEs at this target" : `Stretch needs ${plans.Stretch.totalHires} AEs, Base ${plans.Base.totalHires} and Conservative ${plans.Conservative.totalHires}`} takeaway={held && triggers.some((t) => t.status === "near") ? `Do: check the close switch signals on ${held} before releasing the other offers. Owner: RevOps with the CFO.` : undefined}>
+          <Section title={plans.Stretch.totalHires === 0 ? "No scenario needs new AEs at this target" : `Stretch needs ${plans.Stretch.totalHires} AEs, Base ${plans.Base.totalHires} and Conservative ${plans.Conservative.totalHires}`}>
             <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
             <div>
             <ScrollArea label="Scenarios">
@@ -308,7 +309,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                     <Fragment key={label}>
                       {(k === 0 || k === 7) && (
                         <tr>
-                          <th scope="colgroup" className="pb-1 pt-3 text-left text-xs font-medium text-ink-2">{k === 0 ? "Results" : "Assumptions"}</th>
+                          <th scope="colgroup" className="pb-1 pt-3 text-left text-xs font-semibold">{k === 0 ? "Results" : "Assumptions"}</th>
                           {COLS.map((n) => <td key={n} className={n === scenario ? "bg-[#257de0]/10" : ""} />)}
                         </tr>
                       )}
@@ -316,7 +317,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                       <td className="h-9 py-1 pr-1 sm:pr-3">{label}</td>
                       {COLS.map((n) => (
                         <td key={n} className={`h-9 px-1 py-1 sm:px-3 text-right ${n === scenario ? "bg-[#257de0]/10 font-semibold" : ""}`}>
-                          <span className="sm:hidden">{fmt(f(n)).replace(/(\.\d)\dM$/, "$1M")}</span><span className="hidden sm:inline">{fmt(f(n))}</span>
+                          <span className="sm:hidden">{/M$/.test(fmt(f(n))) ? `$${(f(n) / 1e6).toFixed(1)}M` : fmt(f(n))}</span><span className="hidden sm:inline">{fmt(f(n))}</span>
                         </td>
                       ))}
                     </tr>
@@ -332,7 +333,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
               {(() => {
                 const met = triggers.filter((t) => t.status === "met");
                 const near = triggers.filter((t) => t.status === "near");
-                return met.length ? `Switch signal fired: ${met.map((t) => t.label).join(", ")}` : near.length ? `Stay on Base for now; ${near.length} switch signal${near.length === 1 ? " is" : "s are"} close` : "Stay on Base: no switch signal is close";
+                return met.length ? `Trigger met: ${met.map((t) => t.label).join(", ")}` : near.length ? `Stay on Base for now; ${near.length} trigger${near.length === 1 ? "" : "s"} to change plan ${near.length === 1 ? "is" : "are"} close` : "Stay on Base: no trigger is close";
               })()}
             </h3>
             <p className="mt-0.5 text-xs text-ink-2">Closest first, checked at each month-end.</p>
