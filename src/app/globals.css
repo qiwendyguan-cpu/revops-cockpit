@@ -73,13 +73,30 @@ section table:not([data-pad]) :is(th, td):last-child {
   padding-right: 0;
 }
 
+/* Definitions stay out of the way in table heads until the reader is there (always full on touch). */
+@media (hover: hover) {
+  th button {
+    opacity: 0.55;
+  }
+  th:hover button,
+  th button:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* The name that opens a row reads the same in every table. */
+td:first-child a {
+  font-weight: 500;
+}
+
 /* On phones, a soft edge shows while more columns remain. */
 @media (max-width: 639px) {
   section .overflow-x-auto,
   .edge-fade {
     background:
-      linear-gradient(to left, #fff 60%, transparent) right -2px top 0 / 42px 100% no-repeat local,
-      linear-gradient(to left, rgba(16, 24, 40, 0.14), transparent) right / 14px 100% no-repeat scroll;
+      linear-gradient(to left, #fff 60%, transparent) right -2px top 0 / 24px 100% no-repeat local,
+      linear-gradient(to left, rgba(16, 24, 40, 0.12), transparent) right / 8px 100% no-repeat scroll;
+    background-color: #fff;
   }
 }
 

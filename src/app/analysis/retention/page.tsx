@@ -34,7 +34,6 @@ export default async function RetentionPage() {
   const avgMagic = done.reduce((a, e) => a + (e.magicNumber ?? 0), 0) / done.length;
   const avgPayback = done.reduce((a, e) => a + (e.cacPaybackMonths ?? 0), 0) / done.length;
   const planNrr = Number(ASSUMPTIONS.nrr?.value ?? 1.15);
-  const planGrr = Number(ASSUMPTIONS.grr?.value ?? 0.88);
 
   return (
     <>
@@ -68,7 +67,7 @@ export default async function RetentionPage() {
           id="bridge"
           title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months: ${usd(b.newLogo)} new logo, ${usd(b.expansion)} expansion, ${usd(b.contraction + b.churn)} lost`}
           subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since.`}
-          takeaway={`NRR runs well above the plan's ${pct(planNrr)} because this year's ${usd(all.expansion)} of expansion landed on a small starting book (${usd(all.start)}); as the base grows, that rate won't hold, so the plan keeps ${pct(planNrr)}. GRR (${pct(all.grr)}) is close to the plan's ${pct(planGrr)}.`}
+          takeaway={`Do: call every ${worstGrr.segment} customer with a health score under 50 before its renewal month; ${worstGrr.segment} keeps the least ARR. Owner: ${exp.ams.find((a) => a.segment.includes(worstGrr.segment))?.repName ?? "the AM"} (AM), starting this month.`}
         >
           <WaterfallChart
             label="ARR bridge over the trailing 12 months"
@@ -94,6 +93,7 @@ export default async function RetentionPage() {
               usd(r.contraction + r.churn),
             ])}
           />
+          <SourceNote>Gross retention: green is 90% or more, red under 85%. The plan keeps {pct(planNrr)} NRR because this year&apos;s expansion came on a small starting book.</SourceNote>
         </Section>
 
         <Section
@@ -106,7 +106,6 @@ export default async function RetentionPage() {
             <div>
               <h3 className="text-sm font-medium">Account managers, FY2026 to date</h3>
               <SimpleTable
-                narrow
                 head={["AM", "Attainment", "Won", "Quota to date"]}
                 rows={exp.ams.map((a) => [
                   <span key="n">{a.repName} <span className="text-xs text-ink-2">{a.segment}</span></span>,

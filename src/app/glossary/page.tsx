@@ -10,13 +10,13 @@ export default async function GlossaryPage() {
   const ds = await getDataset();
   const metrics = Object.values(METRICS).map((m) => ({ term: m.label, definition: m.definition }));
   // The dataset's own glossary repeats some metrics under another name; the metric's entry wins.
-  const known = new Set([...metrics.map((m) => m.term.toLowerCase()), "forecast categories", "pipeline", "icp tier", "required fields by stage"]);
-  const terms = [...metrics.filter((m) => !["ICP tier", "Usable", "Win-rate forecast"].includes(m.term)), ...ds.glossary.filter((g) => !known.has(g.term.toLowerCase()))].sort((a, b) => a.term.localeCompare(b.term));
+  const known = new Set([...metrics.map((m) => m.term.toLowerCase()), "forecast categories", "pipeline", "icp tier", "required fields by stage", "discount approval"]);
+  const terms = [...metrics.filter((m) => !["ICP tier", "Usable", "Win-rate forecast", "Expected value", "Share of opps", "Quota over-allocation"].includes(m.term)), ...ds.glossary.filter((g) => !known.has(g.term.toLowerCase())).map((g) => (/^ramp/i.test(g.term) ? { ...g, definition: "The months before a new AE carries full quota: SMB and MM carry none in months 1–2 and half in month 3; ENT none in months 1–3 and half in month 4." } : g))].sort((a, b) => a.term.localeCompare(b.term));
   return (
     <>
       <PageHeader title="Glossary" lead="One definition per term. The tooltips across the app use the same list." />
       <div className="space-y-4">
-        <Section title="Metrics and terms">
+        <Section title={`${terms.length} terms, A to Z`}>
           <GlossaryList terms={terms} />
         </Section>
         <Section title="About the data">

@@ -1,11 +1,11 @@
 "use client";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useLiveParams } from "@/lib/useLiveParams";
 import { DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
 import { pct, usd } from "@/lib/format";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { GroupedBars, PayoutChart, NEUTRAL } from "./charts";
-import { attBar, CellBar, InfoTip, Section, SimpleTable, SourceNote } from "./ui";
+import { CellBar, InfoTip, Section, SimpleTable, SourceNote } from "./ui";
 
 export interface CompRep {
   repId: string;
@@ -41,9 +41,7 @@ function MathTable({ lines }: { lines: MathLine[] }) {
 }
 
 export function CompApp({ reps }: { reps: CompRep[] }) {
-  const sp = useSearchParams();
-  const router = useRouter();
-  const path = usePathname();
+  const { sp, edit } = useLiveParams();
   const rep = reps.find((r) => r.repId === sp.get("rep")) ?? reps.find((r) => r.segment === "MM")!;
   const c: CompInputs = { ...DEFAULT_COMP, ote: rep.ote };
   for (const k of KNOBS) {
@@ -51,12 +49,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     if (v !== null && Number.isFinite(Number(v))) (c[k.field] as number) = Math.min(k.max, Math.max(k.min, Number(v)));
   }
   const att = Math.min(2, Math.max(0, Number(sp.get("att") ?? 1.2)));
-  const set = (key: string, value: string | null) => {
-    const next = new URLSearchParams(sp.toString());
-    if (value === null) next.delete(key);
-    else next.set(key, value);
-    router.replace(`${path}?${next.toString()}`, { scroll: false });
-  };
+  const set = (key: string, value: string | null) => edit({ [key]: value });
 
   const [certified, setCertified] = useState(true);
 
@@ -95,6 +88,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     const q = planBasics(rc).quota;
     return { r, booked, attainment: booked / q, commission: payoutAt(rc, booked / q).commission };
   });
+  const low3 = new Set([...team].sort((x, y) => x.attainment - y.attainment).slice(0, 3).map((t) => t.r.repId));
   const teamBooked = team.reduce((a, t) => a + t.booked, 0);
   const costOfSales = team.reduce((a, t) => a + t.commission, 0) / Math.max(1, teamBooked);
   const atPlan = reps.reduce((a, r) => {
@@ -105,32 +99,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
 
   return (
     <div className="space-y-4">
-      {/* 1. What it costs: the CFO view */}
-      <Section
-        title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR`}
-        subtitle={`Every AE paid on FY26 bookings, scaled to a full year. AE variable pay only.`}
-        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above - options[1].above <= 1 ? `hold quota at 4x and fix win rate and pipeline first. At 3.75x only ${options[2].above} of ${reps.length} AEs reach quota, and commission rises to ${pct(options[2].cos, 1)} of new ARR` : `move to a 3.75x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
-      >
-        <dl className="mb-5 grid gap-x-10 gap-y-1 text-sm sm:grid-cols-2">
-          {rails.map((g) => (
-            <div key={g.label} className="flex items-baseline justify-between gap-3 border-b border-black/5 py-1.5">
-              <dt className="text-ink-2">{g.label}</dt>
-              <dd className="tabular text-right font-medium">
-                <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <div>
-          <div>
-            <h3 className="text-sm font-medium">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [t.r.repName, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={attBar(t.attainment)} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
-            <SourceNote>Red is under 75% of quota, amber under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR.</SourceNote>
-          </div>
-        </div>
-      </Section>
-
-      {/* 2. What one AE earns: the design on the left, the pay on the right */}
+      {/* 1. What one AE earns: the design on the left, the pay on the right */}
       <Section
         title={`At ${pct(att)} of quota, ${rep.repName.split(" ")[0]} earns ${usd(b.base + at.commission)}`}
         subtitle="Change the plan design or the attainment slider; the pay updates."
@@ -153,7 +122,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
                   <label htmlFor={`c-${k.key}`} className="font-medium">{k.label}</label>
                   <span className="tabular">{k.fmt(c[k.field] as number)}</span>
                 </div>
-                <input id={`c-${k.key}`} type="range" min={k.min} max={k.max} step={k.step} value={c[k.field] as number} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
+                <input id={`c-${k.key}`} type="range" min={k.min} max={k.max} step={k.step} value={c[k.field] as number} aria-valuetext={k.fmt(c[k.field] as number)} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
               </div>
             ))}
           </div>
@@ -174,8 +143,33 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />
             <label htmlFor="att" className="mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
             {/* Inset to the plot area, so the thumb sits under the marker */}
-            <div className="pl-14 pr-[76px]"><input id="att" type="range" min={0} max={2} step={0.05} value={att} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" /></div>
+            <div className="pl-14 pr-[76px]"><input id="att" type="range" min={0} max={2} step={0.05} value={att} aria-valuetext={pct(att)} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" /></div>
             <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base + commission`, value: b.base + at.commission }]} />
+          </div>
+        </div>
+      </Section>
+
+      {/* 2. What it costs: the CFO view */}
+      <Section
+        title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR`}
+        subtitle={`Every AE paid on FY26 bookings, scaled to a full year. AE variable pay only.`}
+        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above - options[1].above <= 1 ? `hold quota at 4x and fix win rate and pipeline first. At 3.75x only ${options[2].above} of ${reps.length} AEs reach quota, and commission rises to ${pct(options[2].cos, 1)} of new ARR` : `move to a 3.75x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
+      >
+        <dl className="mb-5 grid gap-x-10 gap-y-1 text-sm sm:grid-cols-2">
+          {rails.map((g) => (
+            <div key={g.label} className="flex items-baseline justify-between gap-3 border-b border-black/5 py-1.5">
+              <dt className="text-ink-2">{g.label}</dt>
+              <dd className="tabular text-right font-medium">
+                <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div>
+          <div>
+            <h3 className="text-sm font-medium">By AE on this design</h3>
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={low3.has(t.r.repId) ? "bad" : "neutral"} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
+            <SourceNote>Red = the three furthest from quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment here is on a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
           </div>
         </div>
       </Section>

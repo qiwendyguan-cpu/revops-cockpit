@@ -80,6 +80,8 @@ export interface WaterfallDatum {
   name: string;
   value: number; // signed for steps, absolute for totals
   kind: "total" | "in" | "out" | "won";
+  /** Said in the tooltip only, e.g. "5 deals". */
+  note?: string;
 }
 
 function waterfallRows(data: WaterfallDatum[], from0: number) {
@@ -131,7 +133,12 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0 
         <CartesianGrid vertical={phone} horizontal={!phone} stroke={C.grid} />
         {phone ? <XAxis type="number" {...axisProps} tickFormatter={money} {...scale} /> : <XAxis dataKey="name" {...axisProps} interval={0} />}
         {phone ? <YAxis type="category" dataKey="name" {...axisProps} width={86} interval={0} /> : <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} {...scale} />}
-        <Tooltip {...tooltipStyle} formatter={(_v, _n, item) => [text(item.payload as (typeof rows)[number]), (item.payload as (typeof rows)[number]).kind === "total" ? "Total" : "Change"]} />
+        <Tooltip {...tooltipStyle} formatter={(_v, _n, item) => {
+            const r = item.payload as (typeof rows)[number];
+            const note = data.find((d) => d.name === r.name)?.note;
+            const share = r.kind === "total" ? "" : `${Math.round((Math.abs(r.value) / Math.max(1, rows[0].value)) * 100)}% of ${rows[0].name.toLowerCase()}`;
+            return [[text(r), note, share].filter(Boolean).join(" · "), r.kind === "total" ? "Total" : "Change"];
+          }} />
         <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} tooltipType="none" />
         <Bar
           dataKey="bar"
@@ -196,7 +203,16 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
         <CartesianGrid vertical={false} stroke={C.grid} />
         <XAxis dataKey="label" {...axisProps} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} domain={[0, ticks[ticks.length - 1]]} ticks={ticks} />
-        <Tooltip {...tooltipStyle} formatter={(v, n) => [money(Number(v)), String(n)]} />
+        <Tooltip
+          {...tooltipStyle}
+          labelFormatter={(l) => {
+            const d = data.find((x) => x.label === l);
+            if (!d) return String(l);
+            const gap = d.existing + d.hires - d.needed;
+            return `${l}: ${label2(d.existing + d.hires)} in total, ${money(Math.abs(gap))} ${gap >= 0 ? "over" : "short"}`;
+          }}
+          formatter={(v, n) => [money(Number(v)), String(n).startsWith("Quota needed") ? "Quota needed" : String(n)]}
+        />
         <Legend wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
         <Bar dataKey="existing" legendType="square" name="Today's AEs (after attrition)" stackId="c" fill={C.muted} isAnimationActive={false} />
         <Bar dataKey="hires" legendType="square" name="Planned hires" stackId="c" fill={C.strong} isAnimationActive={false} radius={[2, 2, 0, 0]}
@@ -251,6 +267,8 @@ export function StackedBars({
   averages = [],
   totals = false,
   sideways = false,
+  max,
+  legend = true,
 }: {
   data: Record<string, string | number>[];
   keys: { key: string; name: string; color: string }[];
@@ -262,12 +280,15 @@ export function StackedBars({
   totals?: boolean;
   /** Run the bars sideways on phones, for long category names. */
   sideways?: boolean;
+  /** Same axis top across a row of small charts. */
+  max?: number;
+  legend?: boolean;
 }) {
   const small = usePhone();
   const phone = small && sideways;
   const sum = (d: Record<string, string | number>) => keys.reduce((a, k) => a + Number(d[k.key] ?? 0), 0);
   // Averages are named above the bars, so leave headroom for them.
-  const ticks = niceTicks(Math.max(...data.map(sum)) * (averages.length ? 1.15 : 1), 0, phone ? 3 : 5);
+  const ticks = niceTicks((max ?? Math.max(...data.map(sum))) * (averages.length ? 1.15 : 1), 0, phone || max ? 3 : 5);
   const scale = { domain: [0, ticks[ticks.length - 1]] as [number, number], ticks };
   return (
     <Frame label={label} height={height}>
@@ -276,7 +297,7 @@ export function StackedBars({
         {phone ? <XAxis type="number" {...axisProps} tickFormatter={money} {...scale} /> : <XAxis dataKey="label" {...axisProps} interval={data.length <= 5 ? 0 : "preserveStartEnd"} />}
         {phone ? <YAxis type="category" dataKey="label" {...axisProps} width={92} interval={0} /> : <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} {...scale} />}
         <Tooltip {...tooltipStyle} labelFormatter={(l, p) => (p?.[0] ? `${l} · total ${money(sum(p[0].payload as Record<string, string | number>))}` : String(l))} formatter={(v, n) => [money(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />
+        {legend && <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />}
         {keys.map((k, i) => (
           <Bar key={k.key} dataKey={k.key} name={k.name} stackId="s" fill={k.color} stroke="#fff" strokeWidth={1} isAnimationActive={false} radius={i === keys.length - 1 ? [2, 2, 0, 0] : 0}
             label={totals && i === keys.length - 1 ? (props: unknown) => {
@@ -288,7 +309,7 @@ export function StackedBars({
           />
         ))}
         {averages.map((r) => (
-          <ReferenceArea key={`a-${r.from}`} x1={r.from} x2={r.to} fill={C.strong} fillOpacity={r.shade ? 0.07 : 0} label={{ value: small ? `${money(r.y)} avg` : `${r.name}: ${money(r.y)} avg`, position: "insideTop", fontSize: 12, fill: C.ink }} />
+          <ReferenceArea key={`a-${r.from}`} x1={r.from} x2={r.to} fill={C.strong} fillOpacity={r.shade ? 0.07 : 0} label={{ value: small || max ? `${money(r.y)} avg` : `${r.name}: ${money(r.y)} avg`, position: "insideTop", fontSize: 12, fill: C.ink }} />
         ))}
         {averages.map((r) => (
           <ReferenceLine key={r.from} segment={[{ x: r.from, y: r.y }, { x: r.to, y: r.y }]} stroke={C.ink} strokeWidth={1.5} strokeDasharray="5 3" />
@@ -299,16 +320,16 @@ export function StackedBars({
 }
 
 // ---------- count histogram (e.g. reps per attainment band) ----------
-export function CountBars({ data, label, name, color = C.muted, highlight, target }: { data: { label: string; value: number }[]; label: string; name: string; color?: string; highlight?: string; /** Dashed outline showing where the highlighted bar should reach. */ target?: { value: number; text: string } }) {
+export function CountBars({ data, label, name, color = C.muted, highlight, target }: { data: { label: string; value: number; names?: string[] }[]; label: string; name: string; color?: string; highlight?: string; /** Dashed outline showing where the highlighted bar should reach. */ target?: { value: number; text: string } }) {
   const rows = data.map((d) => ({ ...d, gap: target && d.label === highlight ? Math.max(0, target.value - d.value) : 0 }));
   return (
     <Frame label={label} height={200}>
       <BarChart data={rows} margin={{ top: 20, right: 8, left: 8, bottom: 0 }}>
         <XAxis dataKey="label" {...axisProps} />
-        <Tooltip {...tooltipStyle} />
+        <Tooltip {...tooltipStyle} formatter={(v, n, item) => [`${v}${(item.payload as { names?: string[] }).names?.length ? `: ${(item.payload as { names: string[] }).names.join(", ")}` : ""}`, String(n)]} />
         <Bar dataKey="value" stackId="n" name={name} maxBarSize={120} isAnimationActive={false} label={{ position: "top", fontSize: 14, fontWeight: 600, fill: C.ink }}>
           {data.map((d) => (
-            <Cell key={d.label} fill={d.label === highlight ? C.good : color} />
+            <Cell key={d.label} fill={d.label === highlight ? C.strong : color} />
           ))}
         </Bar>
         {target && (

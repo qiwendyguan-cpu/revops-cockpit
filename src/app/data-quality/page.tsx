@@ -50,8 +50,8 @@ export default async function DataQualityPage() {
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Owner</Th>
-                <Th right metric="stageAtRisk"><span className="sm:hidden">At risk</span><span className="hidden sm:inline">Late-stage pipeline at risk</span></Th>
-                <Th right metric="placeholderShare">Placeholders</Th>
+                <Th right metric="placeholderShare" className="max-sm:[&_button]:hidden">Placeholders</Th>
+                <Th right metric="stageAtRisk"><span className="sm:hidden">At risk</span><span className="hidden sm:inline">Late-stage, placeholder or blank</span></Th>
                 <Th right metric="dqDeals">Deals</Th>
                 <Th right metric="completeness">Completeness</Th>
               </tr>
@@ -65,15 +65,22 @@ export default async function DataQualityPage() {
                     </Link>
                     {(() => {
                       const role = ds.reps.find((x) => x.repId === r.ownerId)?.role;
-                      return role && role !== "AE" ? <span className="ml-1 text-xs font-normal text-ink-2">{role}</span> : null;
+                      return role && role !== "AE" ? <span className="ml-1 hidden text-xs font-normal text-ink-2 sm:inline">{role}</span> : null;
                     })()}
                   </td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="text-link hover:underline" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="text-link hover:underline" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.deals}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
               ))}
+              <tr className="font-medium">
+                <td className="h-9 px-2 py-1 sm:px-3">All owners</td>
+                <td />
+                <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(reps.reduce((a, r) => a + r.openAtRisk, 0))}</td>
+                <td className="h-9 px-2 py-1 text-right sm:px-3">{reps.reduce((a, r) => a + r.deals, 0)}</td>
+                <td />
+              </tr>
             </tbody>
           </table>
         </div>
@@ -84,10 +91,9 @@ export default async function DataQualityPage() {
         id="trend"
         title={`Late stages are the least complete, and the score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} → ${pct(avg(lastQ))} over the year`}
         subtitle="Usable required fields ÷ required fields, by stage."
-        takeaway={`Do: require usable fields before a deal enters ${thinnest.stage.replace(/^\d - /, "")}. Owner: RevOps, with the placeholder block.`}
+        takeaway={`Do: require usable fields before a deal enters ${thinnest.stage.replace(/^\d - /, "")}. Owner: RevOps, live by December 1 with the placeholder block.`}
       >
         <SimpleTable
-          narrow
           head={["Stage", { label: "Completeness", metric: "completeness" }, { label: "Deals", metric: "dqDeals" }]}
           rows={dq.byStage.map((s) => [s.stage, <CellBar key="b" value={s.completeness ?? 0} max={1} tone={s === thinnest ? "bad" : "neutral"} text={pct(s.completeness)} />, s.deals])}
         />

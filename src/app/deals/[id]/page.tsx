@@ -7,7 +7,7 @@ import { getDataset } from "@/lib/data";
 import { dealQuality } from "@/lib/dataQuality";
 import { pct, shortDate, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
-import { daysBetween, SNAPSHOT, STAGE_PROB } from "@/lib/metrics";
+import { daysBetween, segmentCoverage, SNAPSHOT } from "@/lib/metrics";
 import { consistencyFlags } from "@/lib/dqReview";
 import { dealFlags, stageAgeP75 } from "@/lib/risks";
 import { MANAGERS } from "@/lib/team";
@@ -41,14 +41,17 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
   const first = o.ownerName.split(" ")[0];
   const gaps = q.fields.filter((f) => f.status !== "ok").map((f) => f.field);
   const pulledIn = !!o.prev && o.closeDate < o.prev.closeDate;
-  const asks = [
-    flags.some((f) => f.code === "stale") && `what moves it out of ${o.stage.replace(/^\d - /, "")} this week`,
-    flags.some((f) => f.code === "pushed" || f.code === "slipped") && (pulledIn ? `what changed to bring the close date in from ${shortDate(o.prev!.closeDate)} to ${shortDate(o.closeDate)}` : "why the close date keeps moving, and the next dated step with the buyer"),
-    gaps.length > 0 && `fill in ${gaps.join(" and ")}`,
-    misfit.size > 0 && `confirm the ${[...misfit].join(" and ").toLowerCase()}`,
-    flags.some((f) => f.code === "default-amount") && "confirm the amount with the buyer",
-  ].filter(Boolean) as string[];
-  const nextStep = !o.isClosed && asks.length > 0;
+  // Each issue sits beside the question that settles it.
+  const ask = (code: string) =>
+    o.isClosed ? null
+    : code === "stale" ? `What moves it out of ${o.stage.replace(/^\d - /, "")} this week?`
+    : code === "pushed" || code === "slipped" ? (pulledIn ? `What changed to bring the close date in from ${shortDate(o.prev!.closeDate)}?` : "Why does the date keep moving, and what is the next dated step?")
+    : code === "meddpicc" && gaps.length ? `Fill in ${gaps.join(" and ")}.`
+    : code === "fit" && misfit.size ? `Confirm the ${[...misfit].join(" and ").toLowerCase()}.`
+    : code === "default-amount" ? "Confirm the amount with the buyer."
+    : null;
+  const rate = 1 / (segmentCoverage(ds).find((x) => x.segment === o.segment)?.requiredCoverage ?? 3);
+  const nextStep = !o.isClosed && flags.some((f) => ask(f.code));
   const stageName = (x: string) => x.slice(4).split("/")[0];
   const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "rounded bg-[#fff4d6] px-1.5 py-0.5 font-semibold" : ""}>{now}</span>];
 
@@ -90,23 +93,16 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
 
       {flags.length > 0 && (
         <div className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          {nextStep && (
-            <>
-            <h2 className="text-[16px] font-semibold">Ask {first} before Thursday&apos;s forecast call</h2>
-            <p className="mt-0.5 text-xs text-ink-2">Owner: {MANAGERS[o.segment] ?? "Manager"}</p>
-            <ul className="mb-4 mt-2 list-disc pl-5 text-sm">
-              {asks.map((x) => <li key={x}>{x.charAt(0).toUpperCase() + x.slice(1)}</li>)}
-            </ul>
-            </>
-          )}
-          <h2 className="text-sm font-medium">Why this deal is flagged</h2>
-          <ul className="mt-1 list-disc pl-5 text-sm">
+          <h2 className="text-[16px] font-semibold">{nextStep ? `Ask ${first} before Thursday's forecast call` : "Why this deal is flagged"}</h2>
+          {nextStep && <p className="mt-0.5 text-xs text-ink-2">{MANAGERS[o.segment] ?? "The manager"} asks, {o.ownerName} answers.</p>}
+          <dl className="mt-3 divide-y divide-black/5 text-sm">
             {flags.map((f) => (
-              <li key={f.code}>
-                <span className="font-medium">{f.label}:</span> {f.reason}
-              </li>
+              <div key={f.code} className="grid gap-x-6 gap-y-0.5 py-2 first:pt-0 last:pb-0 sm:grid-cols-2">
+                <dt><span className="font-medium">{f.label}:</span> <span className="text-ink-2">{f.reason}</span></dt>
+                <dd>{ask(f.code)}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         </div>
       )}
 
@@ -138,8 +134,8 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <dd>{age !== null ? `${age} (75% of open deals here: ${p75[o.stage] ?? "–"} or fewer)` : "–"}</dd>
             <dt className="text-ink-2">Close date pushes</dt>
             <dd>{o.closeDatePushes}</dd>
-            <dt className="text-ink-2">Stage probability</dt>
-            <dd>{o.isClosed ? "–" : pct(STAGE_PROB[o.stage] ?? 0)}</dd>
+            <dt className="text-ink-2">Weight in the forecast</dt>
+            <dd>{o.isClosed || !o.isSqo || o.type !== "New Logo" ? "–" : `${pct(rate)} (${o.segment} past win rate)`}</dd>
             <dt className="text-ink-2">Amount source</dt>
             <dd>{o.amountSource}</dd>
             {o.lossReason && (

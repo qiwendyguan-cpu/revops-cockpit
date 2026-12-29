@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { segment as segmentButton } from "@/lib/controls";
 import { pct } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { managerOf } from "@/lib/team";
+import { useLiveParams } from "@/lib/useLiveParams";
 import { bookBalance, DEFAULT_WEIGHTS, scoreAccount, suggestRebalance, winRateByTier, type ScoredInput, type Seg, type Weights } from "@/lib/territory";
 import { Pill, Section, SimpleTable, SourceNote } from "./ui";
 
@@ -17,13 +17,13 @@ const W: { key: keyof Weights; label: string }[] = [
   { key: "layoffs", label: "Recent layoffs (penalty)" },
 ];
 
-/** Bar left or right of the segment average. Red = more than 15% off. */
+/** Bar left or right of the segment average. Amber = more than 15% off. */
 function Diverge({ value }: { value: number }) {
   const half = Math.min(50, (Math.abs(value) / 0.5) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-28">
-        <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: Math.abs(value) > 0.15 ? "#dc3c3d" : "#8b9bb0" }} />
+        <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: Math.abs(value) > 0.15 ? "#cf9a2e" : "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
       <span className="min-w-11">{value >= 0 ? "+" : "−"}{pct(Math.abs(value))}</span>
@@ -32,9 +32,7 @@ function Diverge({ value }: { value: number }) {
 }
 
 export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: { repId: string; repName: string; segment: Seg }[] }) {
-  const sp = useSearchParams();
-  const router = useRouter();
-  const path = usePathname();
+  const { sp, edit } = useLiveParams();
   const wKey = W.map(({ key }) => sp.get(`w_${key}`) ?? "").join("|");
   const w = useMemo(() => {
     const out: Weights = { ...DEFAULT_WEIGHTS };
@@ -43,12 +41,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
     });
     return out;
   }, [wKey]);
-  const set = (key: string, value: string | null) => {
-    const next = new URLSearchParams(sp.toString());
-    if (value === null) next.delete(key);
-    else next.set(key, value);
-    router.replace(`${path}?${next.toString()}`, { scroll: false });
-  };
+  const set = (key: string, value: string | null) => edit({ [key]: value });
   const segment: Seg = (["SMB", "MM", "ENT"] as Seg[]).find((s) => s === sp.get("segment")) ?? "MM";
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -57,7 +50,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
   const balance = useMemo(() => bookBalance(accounts, w, aeList), [accounts, w, aeList]);
   const rebalance = useMemo(() => suggestRebalance(accounts, w, aeList), [accounts, w, aeList]);
   const tiers = winRateByTier(accounts.filter((a) => a.closedSqos > 0), w);
-  const prospects = accounts.filter((a) => a.type === "Prospect" && a.segment === segment).map((a) => ({ a, s: scoreAccount(a, w) })).sort((x, y) => y.s.total - x.s.total);
+  const prospects = accounts.filter((a) => a.type === "Prospect" && a.segment === segment && !a.hasOpenDeal).map((a) => ({ a, s: scoreAccount(a, w) })).sort((x, y) => Math.round(y.s.total) - Math.round(x.s.total) || y.a.employees - x.a.employees);
   const sel = prospects.find((p) => p.a.accountId === selected) ?? prospects[0];
   const segCv = balance.bySeg.find((b) => b.segment === segment)!;
   const after = rebalance.after.find((b) => b.segment === segment)!;
@@ -113,7 +106,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         </div>
       </Section>
 
-      <Section title={`Top 8 ${segment} prospects by fit score`} subtitle="Click an account to see why it scores what it does." takeaway={`Do: each owner opens these accounts this week. Owner: ${managerOf(segment)}, checked in the next 1:1s.`}>
+      <Section title={`Top 8 ${segment} prospects with no open deal, by fit score`} subtitle="Ties go to the larger company. Click an account to see its score." takeaway={`Do: each owner opens these accounts this week. Owner: ${managerOf(segment)}, checked in the next 1:1s.`}>
         <div className="grid gap-6 lg:grid-cols-3">
         <div className="overflow-x-auto lg:col-span-2">
           <table data-pad className="tabular w-full text-sm">
@@ -157,7 +150,6 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                   [<strong key="t">Total</strong>, <Pill key="p" tone={sel.s.tier === "A" ? "good" : sel.s.tier === "B" ? "warn" : "neutral"}>Tier {sel.s.tier}</Pill>, <strong key="v">{sel.s.total.toFixed(0)}</strong>],
                 ]}
               />
-              <p className="mt-2 text-xs text-ink-2">Owner: {sel.a.ownerId ? name(sel.a.ownerId) : "unassigned"}</p>
             </>
           )}
         </div>
@@ -180,7 +172,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                   <label htmlFor={`w-${key}`} className="font-medium">{label}</label>
                   <span className="tabular">{w[key].toFixed(1)}x</span>
                 </div>
-                <input id={`w-${key}`} type="range" min={0} max={2} step={0.1} value={w[key]} onChange={(e) => set(`w_${key}`, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
+                <input id={`w-${key}`} type="range" min={0} max={2} step={0.1} value={w[key]} aria-valuetext={`${w[key].toFixed(1)}x`} onChange={(e) => set(`w_${key}`, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
               </div>
             ))}
           </div>

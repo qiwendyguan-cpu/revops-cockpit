@@ -175,6 +175,14 @@ export function runPlan(i: PlannerInputs, existing: ExistingAe[], existingCustom
   };
 }
 
+/** Q1 quota capacity if every planned hire starts this many months later. */
+export function q1WithDelay(plan: PlanResult, i: PlannerInputs, months: number): number {
+  return plan.segments.reduce((total, s) => {
+    const late = s.hiresByMonth.reduce((a, count, m) => (count && m + months < 12 ? a + count * quarterSums(aeMonthly(s.segment, s.quotaPerAe / 12, 0, m + months, i))[0] : a), 0);
+    return total + s.existingByQuarter[0] + late;
+  }, 0);
+}
+
 // ---------- scenarios ----------
 export type ScenarioName = "Conservative" | "Base" | "Stretch";
 export const SCENARIOS: ScenarioName[] = ["Conservative", "Base", "Stretch"];

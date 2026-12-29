@@ -24,18 +24,18 @@ export function repCoaching(ds: Dataset) {
       act?.flag === "Logging gap"
         ? { text: "Turn on activity sync", ask: "Turn on email and calendar sync, then check logging again in two weeks.", tone: "warn" }
         : flags.includes("Behind ramp")
-          ? { text: "Behind on ramp", ask: "Agree a 30-day plan for the missing SQOs.", tone: "bad" }
+          ? { text: "Agree a 30-day ramp plan", ask: "Set weekly SQO targets for the next 30 days and check them in each 1:1.", tone: "bad" }
           : flags.includes("Loose qualification")
             ? { text: "Qualify harder", ask: "Re-check each open SQO against the exit criteria.", tone: "bad" }
             : lowWin
-              ? { text: "Low win rate", ask: "Review the last three losses together.", tone: "warn" }
+              ? { text: "Review recent losses", ask: "Go through the last three losses together and agree what to change.", tone: "warn" }
               : act?.flag === "Effort gap"
-                ? { text: "Low activity", ask: "Set a weekly meetings goal.", tone: "bad" }
+                ? { text: "Set a meetings goal", ask: "Set a weekly meetings goal.", tone: "bad" }
                 : flags.includes("Pipeline short")
                   ? { text: "Build pipeline", ask: "Block prospecting time and agree a weekly SQO goal.", tone: "warn" }
-                  : (r.attainment ?? 0) < 0.75 || (score?.projectedAttainment ?? 1) < 0.75
+                  : (score?.projectedAttainment ?? 1) < 1 && ((r.attainment ?? 0) < 0.75 || (score?.projectedAttainment ?? 1) < 0.75)
                     ? { text: "Close late-stage deals", ask: "Pick the three deals that can still close and set dated next steps.", tone: "warn" }
-                    : { text: "On plan", ask: "Keep going; confirm close dates.", tone: "good" };
+                    : { text: "On track", ask: "Keep going; confirm close dates.", tone: "good" };
     return { ...r, win, act, small, coach, score };
   });
   // One order for every page: an overstated forecast first, then at risk, then lowest Q4 attainment.

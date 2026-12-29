@@ -130,8 +130,8 @@ export function drawSchedule(c: CompInputs, certified: boolean, sqos: number, sq
       { label: "Month 1 (certification)", formula: certified ? "certified by sales management" : "not certified: $0", value: certified ? monthlyVar : 0 },
       { label: "Months 2–3 pool", formula: "1.5 × monthly variable", value: pool },
       { label: "Paid per qualified opp", formula: `pool ÷ ${sqoTarget} target SQOs`, value: perSqo },
-      { label: "SQOs paid", formula: `min(${sqos}, ${sqoTarget})`, value: paidSqos },
-      { label: "Conditional draw", formula: "month 1 + per-SQO × SQOs", value: conditional },
+      { label: "SQOs paid", formula: `${paidSqos} of ${sqoTarget} target SQOs`, value: paidSqos },
+      { label: "Conditional draw", formula: `month 1 plus ${fmt(perSqo)} per SQO`, value: conditional },
     ] as MathLine[],
   };
 }

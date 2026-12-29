@@ -44,8 +44,19 @@ export function Pill({ tone, children, title, wrap }: { tone: Tone; children: Re
 /** One attainment scale for every page: green from 97%, amber from 75%, red below. */
 export const attTone = (v: number | null | undefined): Tone => ((v ?? 0) >= 0.965 ? "good" : (v ?? 0) >= 0.75 ? "warn" : "bad");
 
-/** The same scale for bars: nothing to flag stays neutral. */
-export const attBar = (v: number | null | undefined): Tone => (attTone(v) === "good" ? "neutral" : attTone(v));
+/** A bar left or right of zero, for a miss that can go either way. */
+export function ZeroBar({ value, max, text }: { value: number; max: number; text: string }) {
+  const half = Math.min(50, (Math.abs(value) / max) * 50);
+  return (
+    <span className="inline-flex items-center justify-end gap-2">
+      <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-28">
+        <span className="absolute inset-y-0 bg-[#8b9bb0]" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
+        <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
+      </span>
+      <span className="inline-block min-w-[60px] text-right">{text}</span>
+    </span>
+  );
+}
 
 /** An attainment figure: plain when fine, a pill only when it needs a look. */
 export function Attainment({ value, text }: { value: number | null | undefined; text: string }) {
@@ -147,7 +158,7 @@ export function Section({
       </div>
       {takeaway && (
         <div className="mt-3 border-l-2 border-series-1 pl-3 text-sm text-ink">
-          <p className="max-w-4xl">
+          <p className="text-pretty">
             <span className="font-medium">{isAction ? "Do: " : "Takeaway: "}</span>
             {isAction && typeof text === "string" ? text.charAt(0).toUpperCase() + text.slice(1) : text}
           </p>
@@ -181,11 +192,11 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, narrow, phoneHide = [] }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Few columns: keep the numbers near their labels. */ narrow?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
+export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [] }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
   const right = (k: number) => k >= rightFrom && !leftCols.includes(k);
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
-    <div className={`overflow-x-auto ${narrow ? "max-w-[720px]" : ""}`}>
+    <div className={`overflow-x-auto`}>
       <table className={`tabular w-full text-sm ${wrap ? "" : "min-w-max"}`}>
         <thead className="border-b border-black/10">
           <tr>

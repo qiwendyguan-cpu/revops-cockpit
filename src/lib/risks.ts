@@ -82,7 +82,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       owner: managerOf(s.segment),
       timing: "This week",
       evidenceHref: dealsHref({ ids: late.map((o) => o.oppId), title: `The ${late.length} late-stage ${s.segment} deals closing this quarter` }),
-      evidenceLabel: `${s.dealsOpen} open ${s.segment} deals`,
+      evidenceLabel: `late-stage ${s.segment} deals`,
     });
   }
 
@@ -214,7 +214,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       owner: "RevOps, with each rep's manager",
       timing: "Before next forecast call",
       evidenceHref: dealsHref({ ids: atRiskDeals(ds, junkReps.map((r) => r.ownerId)).map((o) => o.oppId), title: "Open stage 3–4 deals of the placeholder-heavy reps" }),
-      evidenceLabel: "Data quality by rep",
+      evidenceLabel: "late-stage deals with placeholder fields",
     });
   }
 

@@ -67,14 +67,14 @@ export function FunnelArrows({ groups }: { groups: FunnelGroup[] }) {
                 md:min-h-[84px] md:py-0 ${k > 0 ? "pt-7" : ""} ${k === 0 ? "md:[clip-path:polygon(0_0,88%_0,100%_50%,88%_100%,0_100%)] md:rounded-l-lg" : "md:[clip-path:polygon(0_0,88%_0,100%_50%,88%_100%,0_100%,12%_50%)] md:-ml-[3%] md:pl-[9%]"}`}
               style={{ background: FILL[k] }}
             >
-              <span className="text-xs font-medium uppercase tracking-wide text-white/90">{s.label}</span>
+              <span className="text-xs font-medium text-white/90">{s.label}</span>
               <span className="tabular text-[22px] font-semibold leading-tight">{s.value}</span>
               <span className="pb-3 text-xs text-white/90 md:pb-0">{s.sub}</span>
             </div>
             {/* Conversion badge between this arrow and the next */}
             {k < rates.length && (
               <div className="z-10 -my-3 flex justify-center md:-mx-5 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
-                <span className="rounded-full border border-black/10 bg-white px-2.5 py-1 text-center text-xs shadow-sm">
+                <span className={`rounded-full border border-black/10 ${rates[k].value === Math.min(...rates.map((r) => r.value ?? 1)) ? "bg-[#fff4d6]" : "bg-white"} px-3.5 py-1 text-center text-xs shadow-sm`}>
                   <span className="tabular block text-sm font-semibold text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
                 </span>
@@ -84,7 +84,7 @@ export function FunnelArrows({ groups }: { groups: FunnelGroup[] }) {
         ))}
       </ol>
 
-      <p className="mt-4 text-sm">
+      <p className="mt-4 text-sm" aria-live="polite">
         <span className="font-medium">{pct(g.leadToWon, 1)}</span> of {g.key === "All" ? "all" : g.key} leads become a win.{" "}
         <Link href={g.href} className="hit font-medium text-link hover:underline">
           See the deals →

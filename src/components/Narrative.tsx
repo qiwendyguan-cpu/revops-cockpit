@@ -81,12 +81,10 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
         <h2 id="ai-summary" className="text-base font-semibold">
           Summary for leadership
         </h2>
-        <span className="text-xs text-ink-2">
-          {result.source === "claude" ? `Written by Claude (${result.model})` : "Template summary, no AI"}
-        </span>
       </div>
 
-      <p className="mt-3 text-sm font-medium">{result.body.headline}</p>
+      {/* The template headline would repeat the verdict at the top of the page */}
+      {result.source === "claude" && <p className="mt-3 text-sm font-medium">{result.body.headline}</p>}
       <p className="mt-2 text-sm">
         <span className="font-medium">Decision needed: </span>
         {result.body.ask}
@@ -112,6 +110,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
             Not in the data: {check.checks.filter((c) => !c.found).map((c) => c.token).join(", ")}
           </Pill>
         )}
+        <span className="text-xs text-ink-2">{result.source === "claude" ? `Written by Claude (${result.model})` : "Written from a template, no AI"}</span>
         {review && <Pill tone={review === "accepted" ? "good" : "neutral"}>{review === "accepted" ? "Accepted by you" : "Rejected by you"}</Pill>}
       </div>
 

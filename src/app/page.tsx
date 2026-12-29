@@ -25,7 +25,7 @@ export default async function Home() {
       <section aria-labelledby="verdict" className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={tone}>Q4 {w.status}</Pill>
-          <span className="text-xs text-ink-2">Forecast from past win rates</span>
+          <span className="text-xs text-ink-2">Managers commit {usd(w.commit.now)}</span>
         </div>
         <h2 id="verdict" className="mt-3 text-[22px] font-semibold leading-snug tracking-tight sm:text-[30px]">
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota, {usd(w.shortfall)} short.
@@ -62,7 +62,7 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
-              <Pill tone="bad" title={`${r.impactLabel}. ${r.evidence}. Why it fired: ${r.rule}`}>{r.impactLabel.split(" (")[0]}</Pill>
+              <Pill tone="bad" title={`${r.impactLabel}. ${r.evidence}. Why it fired: ${r.rule}`}>{/overstated/.test(r.impactLabel) ? "Overstated" : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
             <p className="mt-2 text-sm">
@@ -82,28 +82,17 @@ export default async function Home() {
       {/* 3. Not a Q4 fix, but owned and dated */}
       <div className="mt-4" />
       <Section title="Also on the list: these won't move Q4">
-        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
-          {[
-            { label: "In the next 30 days", items: structural.filter((r) => !/FY27/.test(r.timing)) },
-            { label: "In next year's plan", items: structural.filter((r) => /FY27/.test(r.timing)) },
-          ].map((g) => (
-            <div key={g.label}>
-              <h3 className="text-xs font-medium text-ink-2">{g.label}</h3>
-              <ul className="mt-1 divide-y divide-black/5">
-                {g.items.map((r) => (
-                  <li key={r.id} className="py-2.5">
-                    <p className="text-sm font-medium">{r.title}</p>
-                    <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-ink-2">
-                      <span>{r.owner} · {r.timing}</span>
-                      <Link href={r.evidenceHref} aria-label={`See the deals: ${r.evidenceLabel}`} className="hit font-medium text-link hover:underline">See the deals →</Link>
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <ul className="grid gap-x-8 gap-y-5 lg:grid-cols-3">
+          {[...structural].sort((a, b) => Number(/FY27/.test(a.timing)) - Number(/FY27/.test(b.timing))).map((r) => (
+            <li key={r.id}>
+              <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : "In the next 30 days"}</p>
+              <p className="mt-1 text-sm font-medium">{r.title}</p>
+              <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
+              <p className="mt-0.5 text-xs text-ink-2">{r.owner} · {r.timing}</p>
+              <Link href={r.evidenceHref} aria-label={`See the deals: ${r.evidenceLabel}`} className="hit text-xs font-medium text-link hover:underline">See the deals →</Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </Section>
 
       <div id="summary" className="mt-4 scroll-mt-20">

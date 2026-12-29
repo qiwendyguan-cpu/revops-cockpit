@@ -94,7 +94,7 @@ export default async function FunnelPage() {
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`Stage-to-stage conversion of ${all.deals} closed new-logo SQOs. The last step is the move to Closed Won.`}
+          subtitle={`Stage-to-stage conversion of ${all.deals} closed new-logo SQOs. The last step is the move to Closed Won. Shaded = lowest in its segment.`}
           takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, starting with the top reason (${reasons[0]?.reason ?? "none recorded"}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
@@ -102,28 +102,28 @@ export default async function FunnelPage() {
             rows={all.steps.map((st, k) => [
               stageShort(st.stage),
               <CellBar key="b" value={st.rate ?? 0} max={1} tone={st === worst ? "bad" : "neutral"} text={pct(st.rate)} />,
-              ...segFunnels.map(({ s, f }) => <span key={s}>{pct(f.steps[k].rate)}</span>),
+              ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-[#fff4d6] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
               st.lostHere,
               stuckLink(st.stage),
             ])}
           />
           <h3 className="mt-5 text-sm font-medium">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <ul className="mt-2 grid max-w-xl gap-y-1.5 text-sm">
-            {reasons.map((r) => (
-              <li key={r.reason} className="flex items-center gap-3">
-                <Link className="hit w-32 shrink-0 text-link sm:w-44 hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link>
-                <span aria-hidden className="min-w-0 flex-1"><span className={`block h-2.5 rounded-sm ${r === reasons[0] ? "bg-[#4c5b73]" : "bg-[#c3ccd9]"}`} style={{ width: `${(r.deals / reasons[0].deals) * 100}%` }} /></span>
-                <span className="tabular w-6 shrink-0 text-right">{r.deals}</span>
-              </li>
-            ))}
-          </ul>
+          <p className="mt-1 text-sm">
+            {reasons[0].deals / reasons.reduce((a, r) => a + r.deals, 0) < 0.33 ? "No single reason dominates: " : "Most common first: "}
+            {reasons.map((r, k) => (
+              <span key={r.reason}>
+                {k > 0 && ", "}
+                <Link className="text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason.toLowerCase()}</Link> {r.deals}
+              </span>
+            ))}.
+          </p>
         </Section>
 
         <Section
           id="velocity"
           title={`Enterprise takes ${ent.leadToClose} days from lead to close, ${((ent.leadToClose ?? 0) / Math.max(1, smb.leadToClose ?? 1)).toFixed(1)}x SMB; ${stuck} open deals have sat in their stage longer than usual`}
           subtitle="Median days per step for won new-logo deals, from first touch to signature. The stage table above links the stuck deals."
-          takeaway={`Do: clear the ${stuck} stuck deals in the next deal reviews: a dated next step, or close them out. Owner: ${managers}.`}
+          takeaway={`Do: clear the ${stuck} stuck deals by the next forecast call: a dated next step, or close them out. Owner: ${managers}.`}
         >
           <div className="space-y-5">
             <div>
@@ -139,32 +139,32 @@ export default async function FunnelPage() {
         <Section
           id="created"
           title={`New-logo pipeline is running at ${usd(recent)} a week over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before`}
-          subtitle={`New deals by the week they qualified. Dashed lines show each period's average.`}
+          subtitle={`New deals by the week they qualified. Dashed lines are averages; the last 4 weeks are shaded. All three share one scale.`}
           takeaway={falling.length ? `Do: rebuild ${falling.map((c) => c.s).join(" and ")} pipeline creation for next quarter. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")}, plan by the next weekly review.` : undefined}
         >
-          <StackedBars
-            label="New-logo pipeline created per week by segment"
-            averages={[
-              { from: String(weeks[0].label), to: String(weeks[8].label), y: before, name: "9 weeks before" },
-              { from: String(weeks[9].label), to: String(weeks[12].label), y: recent, name: "Last 4 weeks", shade: true },
-            ]}
-            data={weeks}
-            keys={[
-              { key: "SMB", name: "SMB", color: SEGMENT.SMB },
-              { key: "MM", name: "MM", color: SEGMENT.MM },
-              { key: "ENT", name: "ENT", color: SEGMENT.ENT },
-            ]}
-          />
-          <h3 className="mt-4 text-sm font-medium">New-logo pipeline created per week, by segment</h3>
-          <SimpleTable
-            head={["Segment", "Change", "Last 4 weeks (avg)", "9 weeks before (avg)"]}
-            rows={created.map((c) => [
-              c.s,
-              c.change === null ? "–" : <Pill key="c" tone={c.change >= 0 ? "good" : c.change >= -0.3 ? "warn" : "bad"}>{`${c.change >= 0 ? "+" : "−"}${pct(Math.abs(c.change))}`}</Pill>,
-              usd(c.now),
-              usd(c.prior),
-            ])}
-          />
+          {/* One chart per segment on a shared axis, so the segment that fell is visible */}
+          <div className="grid gap-x-6 gap-y-5 lg:grid-cols-3">
+            {[...created].reverse().map((c) => (
+              <div key={c.s}>
+                <h3 className="flex items-center gap-2 text-sm font-medium">
+                  {c.s}
+                  {c.change !== null && <Pill tone={c.change >= 0 ? "good" : c.change >= -0.3 ? "warn" : "bad"}>{`${c.change >= 0 ? "+" : "−"}${pct(Math.abs(c.change))}`}</Pill>}
+                </h3>
+                <StackedBars
+                  label={`${c.s} new-logo pipeline created per week: ${usd(c.prior)} a week before, ${usd(c.now)} in the last 4 weeks`}
+                  height={190}
+                  legend={false}
+                  max={Math.max(...weeks.flatMap((x) => SEGMENTS.map((k) => Number(x[k]))))}
+                  averages={[
+                    { from: String(weeks[0].label), to: String(weeks[8].label), y: c.prior, name: "9 weeks before" },
+                    { from: String(weeks[9].label), to: String(weeks[12].label), y: c.now, name: "Last 4 weeks", shade: true },
+                  ]}
+                  data={weeks}
+                  keys={[{ key: c.s, name: c.s, color: SEGMENT[c.s] }]}
+                />
+              </div>
+            ))}
+          </div>
         </Section>
       </div>
     </>

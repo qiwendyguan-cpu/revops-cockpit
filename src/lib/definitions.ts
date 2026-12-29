@@ -142,7 +142,7 @@ export const METRICS = {
   },
   nrr: {
     label: "Net dollar retention",
-    definition: "(Starting ARR − churn − downgrades + expansion) ÷ starting ARR, over 12 months. Actuals come from the Retention sheet; the planner uses a separate planning assumption.",
+    definition: "(Starting ARR − churn − downgrades + expansion) ÷ starting ARR, over 12 months. Actuals come from the customer ARR records; the planner uses a separate planning assumption.",
     source: "analysis.ts retentionSummary(); planner.ts",
   },
   grr: {
@@ -377,8 +377,8 @@ export const METRICS = {
   },
   healthScore: {
     label: "Health score",
-    definition: "0–100 customer health from usage and engagement signals (Retention sheet). Under 50 = at risk.",
-    source: "Retention sheet",
+    definition: "0–100 customer health from usage and engagement signals. Under 50 = at risk.",
+    source: "Customer ARR records",
   },
 } satisfies Record<string, MetricDef>;
 

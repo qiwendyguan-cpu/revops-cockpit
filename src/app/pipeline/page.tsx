@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ScrollToHash } from "@/components/ScrollToHash";
 import { WaterfallChart } from "@/components/charts";
-import { Attainment, attTone, CellBar, ChartLinks, PageHeader, Pill, Section, SimpleTable, Th } from "@/components/ui";
+import { Attainment, attTone, CellBar, ChartLinks, PageHeader, Pill, Section, SimpleTable, Th, ZeroBar } from "@/components/ui";
 import { repCoaching } from "@/lib/coach";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
@@ -58,7 +59,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
     { name: "Last week", value: wf.start, kind: "total" as const },
     ...wf.steps.map((s) => {
       const inflow = ["Created", "Pulled in", "Increased"].includes(s.step);
-      return { name: s.step, value: inflow ? s.amount : -s.amount, kind: (inflow ? "in" : s.step === "Won" ? "won" : "out") as "in" | "out" | "won" };
+      return { name: s.step, value: inflow ? s.amount : -s.amount, kind: (inflow ? "in" : s.step === "Won" ? "won" : "out") as "in" | "out" | "won", note: `${s.oppIds.length} deal${s.oppIds.length === 1 ? "" : "s"}` };
     }),
     { name: "Today", value: wf.end, kind: "total" as const },
   ];
@@ -154,12 +155,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         <p className="mt-2 text-xs text-ink-2">Forecast = won + each open Q4 deal × its segment&apos;s past win rate. The range applies the best and worst misses below.</p>
         <p className="mt-2 text-sm">
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
-          <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> rests on placeholder fields.
+          <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> from {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} rests on placeholder fields.
         </p>
         <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-medium">How close this forecast came in past quarters</h3>
         <SimpleTable
           head={["Quarter", { label: "Forecast vs actual", metric: "forecastAccuracy" }, "CRM stage method vs actual", "Forecast at week 7", "Actual"]}
-          rows={backtest(ds).map((b) => [b.quarter, miss(b.winRateError), miss(b.error), usd(b.winRateForecastAtWeek7), usd(b.actual)])}
+          rows={backtest(ds).map((b) => [b.quarter, <ZeroBar key="f" value={b.winRateError} max={0.6} text={miss(b.winRateError)} />, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
         />
       </Section>
 
@@ -195,7 +196,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <tr key={s.segment} className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
                     <td className="px-2 py-1 font-medium sm:px-3">{s.segment}</td>
                     <td className="px-2 py-1 text-right sm:px-3">
-                      <CellBar value={s.coverage ?? 0} max={5} target={need(s)} tone={ratio >= 1 ? "good" : ratio >= 0.85 ? "warn" : "bad"} text={ratioX(s.coverage)} />
+                      <CellBar value={s.coverage ?? 0} max={5} target={need(s)} tone={ratio >= 1 ? "neutral" : ratio >= 0.85 ? "warn" : "bad"} text={ratioX(s.coverage)} />
                     </td>
                     <td className="px-2 py-1 text-right sm:px-3">
                       {ratioX(need(s))}
@@ -242,7 +243,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               {aes.map((r) => (
                 <tr key={r.repId} className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
                   <td className="px-2 py-1 font-medium sm:px-3">
-                    <L strong href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: Q4 new-logo deals` })}>{r.repName}</L>
+                    <L strong href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: 1:1 view` })}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
                     <span className="block text-xs font-normal text-ink-2 sm:hidden">{coach.get(r.repId)?.text}</span>
                   </td>
@@ -255,7 +256,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     )}
                   </td>
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
-                    {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">On plan</span> : coach.get(r.repId)?.text}
+                    {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">On track</span> : coach.get(r.repId)?.text}
                     {r.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (wins {pct(r.conv.winRate)})</span>}
                     {r.ramp && r.flags.includes("Behind ramp") && <span className="text-xs text-ink-2"> ({r.ramp.sqos} of {r.ramp.target} SQOs)</span>}
                   </td>
@@ -270,6 +271,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         </div>
       </Section>
 
+      <ScrollToHash />
       {/* What moved: waterfall plus the slipped deals */}
       <Section
         id="waterfall"

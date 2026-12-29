@@ -1,55 +1,26 @@
 "use client";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 /**
- * Two scroll fixes for streamed pages:
- * - moving to another page starts at its top, except on Back/Forward, where the browser restores the position;
- * - a link with a #hash scrolls once its target has streamed in.
- * Changing only the query string (a slider, a filter) never moves the page.
+ * The page streams in, so the browser looks for #section before it exists. Look again once it has settled:
+ * scrolling during the stream leaves the page blank. Does nothing if the reader has already scrolled.
  */
 export function ScrollToHash() {
-  const path = usePathname();
-  const params = useSearchParams();
-  const lastPath = useRef(path);
-  const viaHistory = useRef(false);
-
   useEffect(() => {
-    const onPop = () => {
-      viaHistory.current = true;
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-
-  useEffect(() => {
-    const changedPage = lastPath.current !== path;
-    lastPath.current = path;
-    const back = viaHistory.current;
-    viaHistory.current = false;
-    if (changedPage && !back && !window.location.hash) window.scrollTo(0, 0);
-  }, [path, params]);
-
-  useEffect(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    const id = window.location.hash.slice(1);
     if (!id) return;
-    // Content above the target streams in after it, so keep correcting for four seconds or until the reader scrolls.
-    let tries = 0;
-    let t = 0;
-    const stop = () => window.clearInterval(t);
-    t = window.setInterval(() => {
-      // Next keeps the previous page mounted but hidden, so the same id can appear twice: take the visible one.
-      const el = [...document.querySelectorAll(`[id="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0);
-      const margin = el ? parseFloat(getComputedStyle(el).scrollMarginTop) || 0 : 0;
-      if (el && Math.abs(el.getBoundingClientRect().top - margin) > 4) el.scrollIntoView({ block: "start" });
-      if (++tries > 40) stop();
-    }, 100);
-    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
-    events.forEach((e) => window.addEventListener(e, stop, { once: true, passive: true }));
-    return () => {
-      stop();
-      events.forEach((e) => window.removeEventListener(e, stop));
+    let frame = 0;
+    const go = () => {
+      // Wait for a drawn frame, so there is a laid-out page to scroll.
+      frame = window.requestAnimationFrame(() => {
+        if (window.scrollY === 0) document.getElementById(id)?.scrollIntoView();
+      });
     };
-  }, [path, params]);
+    const t = window.setTimeout(go, 300);
+    return () => {
+      window.clearTimeout(t);
+      window.cancelAnimationFrame(frame);
+    };
+  }, []);
   return null;
 }

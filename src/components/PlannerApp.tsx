@@ -1,5 +1,4 @@
 "use client";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import {
@@ -8,6 +7,7 @@ import {
   scenarioInputs,
   SCENARIOS,
   SEGS,
+  q1WithDelay,
   type ExistingAe,
   type PlannerInputs,
   type ScenarioName,
@@ -15,6 +15,7 @@ import {
   type TriggerActuals,
 } from "@/lib/planner";
 import { segment as segmentButton } from "@/lib/controls";
+import { useLiveParams } from "@/lib/useLiveParams";
 import { CapacityChart } from "./charts";
 import { ASSUMPTIONS } from "@/lib/assumptions";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
@@ -44,9 +45,7 @@ const totalOte = (p: { seHires: number; csmHires: number; hireCostOte: number })
 const COLS: ScenarioName[] = ["Base", "Conservative", "Stretch"];
 
 export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26NewLogo, winRate }: { defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace; fy26NewLogo: number; winRate: number }) {
-  const sp = useSearchParams();
-  const router = useRouter();
-  const path = usePathname();
+  const { sp, edit } = useLiveParams();
   const scenario = (SCENARIOS as string[]).includes(sp.get("s") ?? "") ? (sp.get("s") as ScenarioName) : "Base";
 
   const base = useMemo(() => {
@@ -64,12 +63,12 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
   const triggers = evaluateTriggers(actuals);
   const changed = KNOBS.some((k) => sp.get(k.key) !== null);
 
-  const set = (key: string, value: string | null) => {
-    const next = new URLSearchParams(sp.toString());
-    if (value === null) next.delete(key);
-    else next.set(key, value);
-    router.replace(`${path}?${next.toString()}`, { scroll: false });
-  };
+  const set = (key: string, value: string | null) => edit({ [key]: value });
+
+  const sum = (f: (s: (typeof plan.segments)[number]) => number) => plan.segments.reduce((a, s) => a + f(s), 0);
+  const q1Need = plan.quotaToAllocate / 4;
+  const q1Short = Math.max(0, q1Need - sum((s) => s.capacityByQuarter[0]));
+  const q1Late = Math.max(0, q1Need - q1WithDelay(plan, inputs, 1));
 
   const capData = [0, 1, 2, 3].map((q) => {
     const existingCap = plan.segments.reduce((a, s) => a + s.existingByQuarter[q], 0);
@@ -79,7 +78,9 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
 
   return (
     <div className="space-y-4">
-      {/* 1. The answer: who to hire, by when, at what cost */}
+      {/* 1. The answer: who to hire, by when, at what cost, beside the drivers that change it */}
+      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid lg:col-span-2">
       <Section
         title={plan.totalHires === 0 ? "Today's AEs cover the target; no AE hires needed" : `${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
         subtitle={`Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier. The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
@@ -103,8 +104,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
           rows={[...plan.segments.map((s) => [
             s.segment,
             <strong key="h">{s.hires}</strong>,
-            plan.hireBy.filter((h) => h.segment === s.segment).map((h) => shortDate(h.offerBy)).join(", ") || "–",
-            plan.hireBy.filter((h) => h.segment === s.segment).map((h) => (h.count === s.hires ? h.month : `${h.count} in ${h.month}`)).join(", ") || "–",
+            plan.hireBy.some((h) => h.segment === s.segment) ? <span key="o">{plan.hireBy.filter((h) => h.segment === s.segment).map((h) => <span key={h.month} className="block">{shortDate(h.offerBy)}</span>)}</span> : "–",
+            plan.hireBy.some((h) => h.segment === s.segment) ? <span key="m">{plan.hireBy.filter((h) => h.segment === s.segment).map((h) => <span key={h.month} className="block">{h.count === s.hires ? h.month : `${h.count} in ${h.month}`}</span>)}</span> : "–",
             usd(s.quotaNeeded),
             usd(s.existingCapacity),
           ]), [
@@ -116,25 +117,32 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
             <strong key="c">{usd(plan.segments.reduce((a, s) => a + s.existingCapacity, 0))}</strong>,
           ]]}
         />
-        {plan.totalHires > 0 && <p className="mt-3 text-sm"><span className="font-medium">Without these hires: </span>today&apos;s AEs cover {usd(plan.segments.reduce((a, s) => a + s.existingCapacity, 0))} of the {usd(plan.segments.reduce((a, s) => a + s.quotaNeeded, 0))} of quota needed.</p>}
-        {scenario === "Base" && plan.totalHires > 0 && <p className="mt-1 text-sm"><span className="font-medium">If the CFO says no: </span>the Conservative plan is {plans.Conservative.totalHires} AEs and {usd(totalOte(plans.Conservative))} of OTE.</p>}
+        {plan.totalHires > 0 && (
+          <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[150px_1fr]">
+            <dt className="font-medium">Without these hires</dt>
+            <dd>Today&apos;s AEs cover {usd(sum((s) => s.existingCapacity))} of the {usd(sum((s) => s.quotaNeeded))} quota, putting about {usd(sum((s) => Math.max(0, s.quotaNeeded - s.existingCapacity)) * inputs.attainmentFactor)} of new-logo ARR at risk.</dd>
+            {q1Late > q1Short + 1000 && (
+              <>
+                <dt className="font-medium">If offers slip a month</dt>
+                <dd>The Q1 shortfall grows from {usd(q1Short)} to {usd(q1Late)}.</dd>
+              </>
+            )}
+            <dt className="font-medium">What the OTE buys</dt>
+            <dd>{usd(sum((s) => s.capacity - s.existingCapacity))} of quota capacity in FY27, {ratioX(sum((s) => s.capacity - s.existingCapacity) / plan.hireCostOte, 1)} the new AE OTE in a ramp year; {ratioX(inputs.quotaMultiple, 1)} once ramped.</dd>
+            {scenario === "Base" && (
+              <>
+                <dt className="font-medium">If the CFO says no</dt>
+                <dd>The Conservative plan is {plans.Conservative.totalHires} AEs and {usd(totalOte(plans.Conservative))} of OTE.</dd>
+              </>
+            )}
+          </dl>
+        )}
         <SourceNote>
           OTE assumed at {usd(ASSUMPTIONS.seOte.value)} per SE and {usd(ASSUMPTIONS.csmOte.value)} per CSM. SEs at 1 per {inputs.aesPerSe} MM/ENT AEs ({plan.seNeeded} needed, {inputs.currentSes} today). CSMs by book size: {SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]} logos`).join(", ")} per CSM ({plan.csmNeeded} needed, {inputs.currentCsms} today).
         </SourceNote>
       </Section>
-
-      {/* 2. How the plan adds up */}
-      <Section
-        title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? plan.totalHires ? "capacity covers it once hires ramp" : "today's capacity covers it" : "hiring can't close the gap at this pace"}`}
-        subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} NRR. We assign ${ratioX(plan.overallocation, 2)} the target because reps typically land at ${pct(inputs.attainmentFactor)}. New hires carry no quota for two months (three in ENT).`}
-      >
-        <h3 className="text-sm font-medium">Quota capacity by quarter vs quota needed</h3>
-        <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />
-      </Section>
-
-      {/* 3. Scenarios and drivers */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Section title="Drivers" subtitle="Changes apply to all three scenarios.">
+      </div>
+        <Section title={scenario === "Base" ? "Drivers" : "Base drivers"} subtitle={scenario === "Base" ? "Move a slider; the plan updates. All three scenarios follow." : `${scenario} shifts these Base values; see its own values in the table below.`}>
           <div className="space-y-4">
             {KNOBS.map((k) => {
               const v = base[k.field] as number;
@@ -148,12 +156,12 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                     </label>
                     <span className="tabular">{k.fmt(v)}</span>
                   </div>
-                  <input id={id} type="range" min={k.min} max={k.max} step={k.step} value={v} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
+                  <input id={id} type="range" min={k.min} max={k.max} step={k.step} value={v} aria-valuetext={k.fmt(v)} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
                 </div>
               );
             })}
             {changed && (
-              <button type="button" onClick={() => router.replace(path + (scenario !== "Base" ? `?s=${scenario}` : ""), { scroll: false })} className="text-xs font-medium text-link hover:underline">
+              <button type="button" onClick={() => edit(Object.fromEntries(KNOBS.map((k) => [k.key, null])))} className="text-xs font-medium text-link hover:underline">
                 Reset drivers to data defaults
               </button>
             )}
@@ -162,11 +170,23 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
             Defaults come from the data (ARR, ACV, OTE, expected attainment {pct(defaults.attainmentFactor)} from {pace.rows.length} ramped AEs). The rest are planning assumptions.
           </p>
         </Section>
+      </div>
 
-        <div className="lg:col-span-2">
+      {/* 2. How the plan adds up */}
+      <Section
+        title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? plan.totalHires ? "capacity covers it once hires ramp" : "today's capacity covers it" : "hiring can't close the gap at this pace"}`}
+        subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} NRR. We assign ${ratioX(plan.overallocation, 2)} the target because reps typically land at ${pct(inputs.attainmentFactor)}. New hires carry no quota for two months (three in ENT).`}
+      >
+        <h3 className="text-sm font-medium">Quota capacity by quarter vs quota needed</h3>
+        <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />
+      </Section>
+
+      {/* 3. Scenarios and drivers */}
+      <div>
+        <div>
           <Section title="Base, Conservative and Stretch, and when to switch">
             <div className="overflow-x-auto">
-              <table className="tabular w-full text-[13px] sm:text-sm">
+              <table data-pad className="tabular w-full text-[13px] sm:text-sm">
                 <thead className="border-b border-black/10">
                   <tr>
                     <th scope="col" className="px-1 py-2 sm:px-3 text-left text-xs font-medium text-ink-2">Driver / output</th>
@@ -214,7 +234,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                 return met.length ? `Switch signal fired: ${met.map((t) => t.label).join(", ")}` : near.length ? `Stay on Base for now; ${near.length} switch signal${near.length === 1 ? " is" : "s are"} close` : "Stay on Base: no switch signal is close";
               })()}
             </h3>
-            <p className="mt-0.5 text-xs text-ink-2">Switch triggers agreed before the year starts; only those fired or within 10% are listed.</p>
+            <p className="mt-0.5 text-xs text-ink-2">Triggers fired or within 10%. Owner: RevOps with the CFO, checked at each month-end.</p>
             <div className="mt-2 overflow-x-auto">
               <table className="tabular w-full text-sm">
                 <thead className="border-b border-black/10">

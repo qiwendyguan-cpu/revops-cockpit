@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountBars } from "@/components/charts";
-import { attBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { attainmentDistribution, rampAndProductivity, winRates } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
@@ -22,6 +22,7 @@ export default async function RepsPage() {
   const others = sdrs.slice(1);
   const othersRate = others.reduce((a, s) => a + s.held, 0) / Math.max(1, others.reduce((a, s) => a + s.booked, 0));
   const rows = repCoaching(ds);
+  const low3 = new Set([...rows].sort((a, b) => (a.attainment ?? 0) - (b.attainment ?? 0)).slice(0, 3).map((r) => r.repId));
   const first = rows.slice(0, 3).map((r) => r.repName.split(" ")[0]);
 
   return (
@@ -40,11 +41,11 @@ export default async function RepsPage() {
             head={["AE", { label: "FY26 attainment", metric: "attainmentFy" }, "Work on", { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers", "Won"]}
             rows={rows.map((r) => [
               <span key="n">
-                <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, type: "New Logo", status: "open", title: `${r.repName}: open deals` })}>{r.repName}</Link>{" "}
+                <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: 1:1 view` })}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
                 <span className="block text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
               </span>,
-              <CellBar key="a" value={r.attainment ?? 0} max={1.2} target={1} tone={attBar(r.attainment)} text={pct(r.attainment)} />,
+              <CellBar key="a" value={r.attainment ?? 0} max={1.2} target={1} tone={low3.has(r.repId) ? "bad" : "neutral"} text={pct(r.attainment)} />,
               r.coach.tone === "bad" ? <Pill key="c" tone="bad">{r.coach.text}</Pill> : <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act ? r.act.meetings.toFixed(1) : "–",
@@ -52,7 +53,7 @@ export default async function RepsPage() {
               usd(r.won),
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. Red is under 75% of quota, amber under 97%. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Low win rate&quot; = under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. Red = the three furthest from quota for the year. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Review recent losses&quot; = win rate under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
         </Section>
 
         <Section
@@ -64,7 +65,7 @@ export default async function RepsPage() {
           <div>
             <div>
               <h3 className="text-sm font-medium">AEs by FY2026 attainment</h3>
-              <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length }))} highlight="100%+" target={{ value: Math.ceil(dist.measured * 0.6), text: `Healthy: ${Math.ceil(dist.measured * 0.6)}+` }} />
+              <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length, names: b.reps }))} highlight="100%+" target={{ value: Math.ceil(dist.measured * 0.6), text: `Healthy: ${Math.ceil(dist.measured * 0.6)}+` }} />
             </div>
             <p className="mt-3 text-sm">
               <span className="font-medium">Hired this year: </span>
@@ -80,7 +81,6 @@ export default async function RepsPage() {
           takeaway={`Do: pay SDRs on meetings held, not booked, and confirm each meeting the day before. Owner: ${MANAGERS.SDR} (SDR manager), from next month's plan.`}
         >
           <SimpleTable
-            narrow
             head={["SDR", "Held rate", "Booked", "Held"]}
             rows={sdrs.map((s) => [
               <span key="n">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
