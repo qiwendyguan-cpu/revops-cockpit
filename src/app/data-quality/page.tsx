@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ScrollArea";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
@@ -6,7 +7,7 @@ import { DqReview } from "@/components/DqReview";
 import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk } from "@/lib/dataQuality";
 import { MEDDPICC_FIELDS } from "@/lib/dataset";
 import { pct, usd } from "@/lib/format";
-import { dealsHref } from "@/lib/links";
+import { dealsHref, oneOnOne } from "@/lib/links";
 
 export const metadata: Metadata = { title: "Data quality & AI" };
 
@@ -31,6 +32,8 @@ export default async function DataQualityPage() {
   }
   const junkValues = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 
+  const avgStage = dq.byStage.reduce((a, s) => a + (s.completeness ?? 0), 0) / Math.max(1, dq.byStage.length);
+
   return (
     <>
       <PageHeader
@@ -45,7 +48,7 @@ export default async function DataQualityPage() {
         subtitle={`Share of filled-in fields that say TBD, N/A or similar. Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
         takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >
-        <div className="overflow-x-auto">
+        <ScrollArea label="Data quality by owner">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
@@ -60,7 +63,7 @@ export default async function DataQualityPage() {
               {reps.map((r) => (
                 <tr key={r.ownerId} className="border-b border-black/5">
                   <td className="h-9 px-2 py-1 sm:px-3 font-medium">
-                    <Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>
+                    <Link className="text-link hover:underline" href={ds.reps.find((x) => x.repId === r.ownerId)?.role === "AE" ? oneOnOne(r.ownerId, r.ownerName) : dealsHref({ owner: r.ownerId, title: `${r.ownerName}: all deals` })}>
                       {r.ownerName}
                     </Link>
                     {(() => {
@@ -70,7 +73,7 @@ export default async function DataQualityPage() {
                   </td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="text-link hover:underline" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.deals}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{r.deals}</Link></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
               ))}
@@ -83,21 +86,25 @@ export default async function DataQualityPage() {
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </Section>
 
       {/* 2. Where and when */}
       <Section
         id="trend"
         title={`Late stages are the least complete, and the score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} → ${pct(avg(lastQ))} over the year`}
-        subtitle="Usable required fields ÷ required fields, by stage."
+        subtitle="Usable required fields ÷ required fields, by stage. The line marks the average."
         takeaway={`Do: require usable fields before a deal enters ${thinnest.stage.replace(/^\d - /, "")}. Owner: RevOps, live by December 1 with the placeholder block.`}
       >
+        <div className="grid gap-x-10 gap-y-3 lg:grid-cols-5">
+        <div className="lg:col-span-3">
         <SimpleTable
           head={["Stage", { label: "Completeness", metric: "completeness" }, { label: "Deals", metric: "dqDeals" }]}
-          rows={dq.byStage.map((s) => [s.stage, <CellBar key="b" value={s.completeness ?? 0} max={1} tone={s === thinnest ? "bad" : "neutral"} text={pct(s.completeness)} />, s.deals])}
+          rows={dq.byStage.map((s) => [s.stage, <CellBar key="b" value={s.completeness ?? 0} max={1} strong={s === thinnest} target={avgStage} text={pct(s.completeness)} />, s.deals])}
         />
-        <p className="mt-3 text-sm">
+        </div>
+        <div className="lg:col-span-2">
+        <p className="text-sm">
           No single field is the problem: every one is {pct(Math.min(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))}–{pct(Math.max(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))} usable.
         </p>
         <SourceNote>
@@ -112,6 +119,8 @@ export default async function DataQualityPage() {
             <Link className="text-link hover:underline" href={dealsHref({ hygiene: "amount", title: "Late-stage deals on a default amount" })}>Default-amount deals →</Link>
           )}
         </SourceNote>
+        </div>
+        </div>
       </Section>
 
       {/* 3. AI second opinion */}
@@ -119,6 +128,7 @@ export default async function DataQualityPage() {
         id="ai-review"
         title="Second opinion: fields that pass the rule but contradict the deal"
         subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one."
+        takeaway="Do: run this before each forecast call and ask the owner about every flag you accept. Owner: RevOps, every Wednesday."
       >
         <DqReview />
       </Section>

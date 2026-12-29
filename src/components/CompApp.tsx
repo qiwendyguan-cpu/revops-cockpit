@@ -88,7 +88,6 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     const q = planBasics(rc).quota;
     return { r, booked, attainment: booked / q, commission: payoutAt(rc, booked / q).commission };
   });
-  const low3 = new Set([...team].sort((x, y) => x.attainment - y.attainment).slice(0, 3).map((t) => t.r.repId));
   const teamBooked = team.reduce((a, t) => a + t.booked, 0);
   const costOfSales = team.reduce((a, t) => a + t.commission, 0) / Math.max(1, teamBooked);
   const atPlan = reps.reduce((a, r) => {
@@ -119,7 +118,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             {KNOBS.map((k) => (
               <div key={k.key}>
                 <div className="flex justify-between text-xs">
-                  <label htmlFor={`c-${k.key}`} className="font-medium">{k.label}</label>
+                  <label htmlFor={`c-${k.key}`} className="font-medium">{k.label}{k.key === "racc" && <InfoTip metric="inYearAccelerator" />}</label>
                   <span className="tabular">{k.fmt(c[k.field] as number)}</span>
                 </div>
                 <input id={`c-${k.key}`} type="range" min={k.min} max={k.max} step={k.step} value={c[k.field] as number} aria-valuetext={k.fmt(c[k.field] as number)} onChange={(e) => set(k.key, e.target.value)} className="mt-1 w-full accent-[#257de0]" />
@@ -144,7 +143,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <label htmlFor="att" className="mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
             {/* Inset to the plot area, so the thumb sits under the marker */}
             <div className="pl-14 pr-[76px]"><input id="att" type="range" min={0} max={2} step={0.05} value={att} aria-valuetext={pct(att)} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" /></div>
-            <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base + commission`, value: b.base + at.commission }]} />
+            <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base`, value: b.base + at.commission }]} />
           </div>
         </div>
       </Section>
@@ -159,7 +158,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
           {rails.map((g) => (
             <div key={g.label} className="flex items-baseline justify-between gap-3 border-b border-black/5 py-1.5">
               <dt className="text-ink-2">{g.label}</dt>
-              <dd className="tabular text-right font-medium">
+              <dd className="tabular shrink-0 whitespace-nowrap text-right font-medium">
                 <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
               </dd>
             </div>
@@ -168,8 +167,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         <div>
           <div>
             <h3 className="text-sm font-medium">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={low3.has(t.r.repId) ? "bad" : "neutral"} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
-            <SourceNote>Red = the three furthest from quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment here is on a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={t.attainment < 0.5 ? "bad" : "neutral"} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
+            <SourceNote>Red = under 50% of quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment here is on a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
           </div>
         </div>
       </Section>

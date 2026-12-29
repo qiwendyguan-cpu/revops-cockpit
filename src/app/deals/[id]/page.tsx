@@ -12,6 +12,18 @@ import { consistencyFlags } from "@/lib/dqReview";
 import { dealFlags, stageAgeP75 } from "@/lib/risks";
 import { MANAGERS } from "@/lib/team";
 
+/** What a manager would ask out loud to fill each MEDDPICC field. */
+const QUESTION: Record<string, string> = {
+  Metrics: "What number does the buyer expect to move, and by when?",
+  "Economic Buyer": "Who signs, and have we met them?",
+  "Decision Criteria": "What will they judge us on?",
+  "Decision Process": "What steps are left before signature?",
+  "Paper Process": "Are legal and procurement engaged?",
+  "Identify Pain": "What breaks if they do nothing?",
+  Champion: "Who sells for us when we are not in the room?",
+  Competition: "Who else are they looking at?",
+};
+
 export async function generateStaticParams() {
   const ds = await getDataset();
   return ds.opportunities.map((o) => ({ id: o.oppId }));
@@ -46,8 +58,8 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
     o.isClosed ? null
     : code === "stale" ? `What moves it out of ${o.stage.replace(/^\d - /, "")} this week?`
     : code === "pushed" || code === "slipped" ? (pulledIn ? `What changed to bring the close date in from ${shortDate(o.prev!.closeDate)}?` : "Why does the date keep moving, and what is the next dated step?")
-    : code === "meddpicc" && gaps.length ? `Fill in ${gaps.join(" and ")}.`
-    : code === "fit" && misfit.size ? `Confirm the ${[...misfit].join(" and ").toLowerCase()}.`
+    : code === "meddpicc" && gaps.length ? gaps.map((g) => QUESTION[g] ?? `What do we know about ${g.toLowerCase()}?`).slice(0, 3).join(" ")
+    : code === "fit" && misfit.size ? [...misfit].map((g) => QUESTION[g] ?? `Is the ${g.toLowerCase()} right?`).join(" ")
     : code === "default-amount" ? "Confirm the amount with the buyer."
     : null;
   const rate = 1 / (segmentCoverage(ds).find((x) => x.segment === o.segment)?.requiredCoverage ?? 3);
@@ -61,7 +73,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
         <BackLink fallback={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} label="Back to list" /> ·{" "}
         <Link href={dealsHref({ owner: o.ownerId, title: `${o.ownerName}: all deals` })} className="hit hover:underline">All of {o.ownerName}&apos;s deals</Link>
       </nav>
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-8">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight">{o.accountName}</h1>
           <p className="mt-1 text-sm text-ink-2">
@@ -85,9 +97,10 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             </p>
           )}
         </div>
-        <div className="sm:text-right">
+        <div className="shrink-0 sm:text-right">
           <div className="tabular text-[22px] font-semibold">{usd(o.amount, { exact: true })}</div>
           <Pill tone={o.isWon ? "good" : "neutral"}>{status}</Pill>
+          <p className="mt-1 text-sm text-ink-2">{o.isClosed ? `Closed ${shortDate(o.closeDate)}` : `${stageName(o.stage)} · ${o.forecastCategory} · closes ${shortDate(o.closeDate).split(",")[0]}`}</p>
         </div>
       </header>
 
@@ -123,7 +136,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
                 : [["Created this week", "–", shortDate(o.createdDate)]]
             }
           />
-          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:text-right">
             <dt className="text-ink-2">Created</dt>
             <dd>{shortDate(o.createdDate)}</dd>
             <dt className="text-ink-2">Qualified (SQO)</dt>
@@ -131,7 +144,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <dt className="text-ink-2">
               Days in stage <InfoTip metric="stageAge" />
             </dt>
-            <dd>{age !== null ? `${age} (75% of open deals here: ${p75[o.stage] ?? "–"} or fewer)` : "–"}</dd>
+            <dd>{age !== null ? `${age} (most are under ${p75[o.stage] ?? "–"})` : "–"}</dd>
             <dt className="text-ink-2">Close date pushes</dt>
             <dd>{o.closeDatePushes}</dd>
             <dt className="text-ink-2">Weight in the forecast</dt>

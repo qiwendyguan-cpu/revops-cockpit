@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountBars } from "@/components/charts";
-import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { CellBar, PageHeader, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { attainmentDistribution, rampAndProductivity, winRates } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
 import { pct, shortDate, usd } from "@/lib/format";
 import { ACTIVITY_WEEKS, sdrMeetings } from "@/lib/growth";
-import { dealsHref } from "@/lib/links";
+import { oneOnOne } from "@/lib/links";
 import { MANAGERS } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Rep performance" };
@@ -22,7 +22,6 @@ export default async function RepsPage() {
   const others = sdrs.slice(1);
   const othersRate = others.reduce((a, s) => a + s.held, 0) / Math.max(1, others.reduce((a, s) => a + s.booked, 0));
   const rows = repCoaching(ds);
-  const low3 = new Set([...rows].sort((a, b) => (a.attainment ?? 0) - (b.attainment ?? 0)).slice(0, 3).map((r) => r.repId));
   const first = rows.slice(0, 3).map((r) => r.repName.split(" ")[0]);
 
   return (
@@ -32,28 +31,28 @@ export default async function RepsPage() {
         <Section
           id="aes"
           title={`Start with ${first[0]}, ${first[1]} and ${first[2]}; ${dist.atOrAbove} of ${dist.measured} AEs ${dist.atOrAbove === 1 ? "is" : "are"} at quota for the year`}
-          subtitle={`Overstated forecasts first, then the AEs furthest from Q4 quota. FY2026 to date, new logo; activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
+          subtitle={`Overstated forecasts first, then the AEs furthest from Q4 quota, which sets the order. FY2026 to date, new logo; activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
           takeaway={`Do: ${rows.slice(0, 3).map((r) => `${r.repName.split(" ")[0]}, ${r.coach.text.charAt(0).toLowerCase() + r.coach.text.slice(1)}`).join("; ")}, in this week's 1:1s. Owner: ${[...new Set(rows.slice(0, 3).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}.`}
         >
           <SimpleTable
-            leftCols={[2]}
-            phoneHide={[2]}
-            head={["AE", { label: "FY26 attainment", metric: "attainmentFy" }, "Work on", { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers", "Won"]}
+            leftCols={[3]}
+            phoneHide={[3]}
+            head={["AE", { label: "Q4 % of quota", metric: "projectedAttainment" }, { label: "FY26 attainment", metric: "attainmentFy" }, "Work on", { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers"]}
             rows={rows.map((r) => [
               <span key="n">
-                <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: 1:1 view` })}>{r.repName}</Link>{" "}
+                <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
                 <span className="block text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
               </span>,
-              <CellBar key="a" value={r.attainment ?? 0} max={1.2} target={1} tone={low3.has(r.repId) ? "bad" : "neutral"} text={pct(r.attainment)} />,
-              r.coach.tone === "bad" ? <Pill key="c" tone="bad">{r.coach.text}</Pill> : <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
+              <span key="q">{pct(r.score?.projectedAttainment ?? null)}{r.score?.flags.includes("Loose qualification") && <span className="block text-xs text-ink-2">overstated</span>}</span>,
+              <CellBar key="a" value={r.attainment ?? 0} max={1.2} target={1} tone={(r.attainment ?? 0) < 0.5 ? "bad" : "neutral"} text={pct(r.attainment)} />,
+              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act ? r.act.meetings.toFixed(1) : "–",
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
-              usd(r.won),
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. Red = the three furthest from quota for the year. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Review recent losses&quot; = win rate under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. Red = under 50% of quota for the year. &quot;Turn on activity sync&quot; = activity under 70% of peers with normal pipeline, so the CRM is missing it. &quot;Review recent losses&quot; = win rate under three-quarters of the team&apos;s {pct(team)}.</SourceNote>
         </Section>
 
         <Section
@@ -77,14 +76,14 @@ export default async function RepsPage() {
         <Section
           id="sdrs"
           title={(low.heldRate ?? 1) < 0.7 ? `One SDR's meetings are held only ${pct(low.heldRate)} of the time, against ${pct(othersRate)} for the rest` : `SDR meetings are held ${pct(othersRate)} of the time`}
-          subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks.`}
+          subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks. The line marks the 75% goal; red is under 65%.`}
           takeaway={`Do: pay SDRs on meetings held, not booked, and confirm each meeting the day before. Owner: ${MANAGERS.SDR} (SDR manager), from next month's plan.`}
         >
           <SimpleTable
             head={["SDR", "Held rate", "Booked", "Held"]}
             rows={sdrs.map((s) => [
               <span key="n">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
-              (s.heldRate ?? 0) >= 0.75 ? pct(s.heldRate) : <Pill key="h" tone={(s.heldRate ?? 0) >= 0.65 ? "warn" : "bad"}>{pct(s.heldRate)}</Pill>,
+              <CellBar key="h" value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
               s.booked,
               s.held,
             ])}

@@ -7,7 +7,7 @@ import { atRiskDeals, dataQualitySummary, dealQuality } from "./dataQuality";
 import { consistencyFlags } from "./dqReview";
 import { pct, shortDate, usd } from "./format";
 import { creationPace, slippedDeals, winRateForecast } from "./history";
-import { dealsHref } from "./links";
+import { dealsHref, oneOnOne } from "./links";
 import { MANAGERS, managerOf } from "./team";
 import {
   conversion,
@@ -67,9 +67,10 @@ export function computeRisks(ds: Dataset): Risk[] {
     const late = ds.opportunities.filter(
       (o) => o.type === "New Logo" && o.segment === s.segment && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER && (o.stage.startsWith("3") || o.stage.startsWith("4")),
     );
+    const lead = [...late].sort((a, b) => b.amount - a.amount).slice(0, 3).map((o) => o.accountName);
     risks.push({
       id: `coverage-${s.segment}`,
-      action: `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
+      action: lead.length > 2 ? `Close plan and an executive sponsor on the ${late.length} late-stage ${s.segment} deals, starting with ${lead[0]}, ${lead[1]} and ${lead[2]}` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
@@ -110,7 +111,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       recommendation: `Re-review ${r.repName.split(" ")[0]}'s ${r.dealsOpen} open SQOs against MEDDPICC exit criteria in this week's 1:1; route ${topSdr[0]}'s meetings round-robin instead of to one AE.`,
       owner: managerOf(r.segment),
       timing: "This week",
-      evidenceHref: dealsHref({ owner: r.repId, type: "New Logo", status: "open", quarter: "current", title: `${r.repName}: open Q4 new-logo SQOs` }),
+      evidenceHref: oneOnOne(r.repId, r.repName),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
     });
   }
@@ -248,7 +249,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const flags: DealFlag[] = [];
   if (o.stageEnteredDate && p75[o.stage] !== undefined) {
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
-    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)}; the stale limit is ${p75[o.stage]}.` });
+    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4).split("/")[0]}; 75% of open deals there are at ${p75[o.stage]} or fewer.` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
   if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: quarterOf(o.prev.closeDate) !== quarterOf(o.closeDate) ? "Slipped a quarter" : "Pushed this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
@@ -257,7 +258,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   }
   const q = dealQuality(o);
   if (q.junk + q.missing > 0) {
-    flags.push({ code: "meddpicc", label: `MEDDPICC ${q.ok}/${q.required.length}`, reason: `${[q.junk ? `${q.junk} say${q.junk === 1 ? "s" : ""} TBD or similar` : "", q.missing ? `${q.missing} blank` : ""].filter(Boolean).join(", ")}: ask for ${q.junk + q.missing === 1 ? "it" : "them"}.` });
+    flags.push({ code: "meddpicc", label: `MEDDPICC ${q.ok}/${q.required.length}`, reason: `${[q.junk ? `${q.junk} placeholder${q.junk === 1 ? "" : "s"}` : "", q.missing ? `${q.missing} blank` : ""].filter(Boolean).join(", ")}.` });
   }
   // Same consistency checks as the data-quality second opinion: filled fields that contradict the deal.
   const misfit = consistencyFlags([o]);

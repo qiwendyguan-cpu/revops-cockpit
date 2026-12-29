@@ -36,3 +36,6 @@ export function dealsHref(f: DealFilters): string {
   const q = p.toString();
   return q ? `/deals?${q}` : "/deals";
 }
+
+/** An AE's name opens the same page everywhere: this quarter's new-logo deals with their 1:1 card. */
+export const oneOnOne = (repId: string, repName: string) => dealsHref({ owner: repId, type: "New Logo", quarter: "current", title: `${repName}: 1:1 view` });

@@ -84,6 +84,14 @@ section table:not([data-pad]) :is(th, td):last-child {
   }
 }
 
+/* A heading that names a table keeps a little air above it. */
+section h3:has(+ .overflow-x-auto) {
+  margin-bottom: 8px;
+}
+.overflow-x-auto strong {
+  font-weight: 600;
+}
+
 /* The name that opens a row reads the same in every table. */
 td:first-child a {
   font-weight: 500;
@@ -91,10 +99,9 @@ td:first-child a {
 
 /* On phones, a soft edge shows while more columns remain. */
 @media (max-width: 639px) {
-  section .overflow-x-auto,
-  .edge-fade {
+  [data-scrolls] {
     background:
-      linear-gradient(to left, #fff 60%, transparent) right -2px top 0 / 24px 100% no-repeat local,
+      linear-gradient(to left, #fff 60%, transparent) right top / 24px 100% no-repeat local,
       linear-gradient(to left, rgba(16, 24, 40, 0.12), transparent) right / 8px 100% no-repeat scroll;
     background-color: #fff;
   }

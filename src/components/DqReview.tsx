@@ -42,9 +42,9 @@ export function DqReview() {
   };
 
   return (
-    <div className="rounded-md border border-[#e4e6ea] bg-[#f6f7f9] p-4">
+    <div>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded bg-black/[.08] px-1.5 py-0.5 text-xs font-medium text-ink">Proposed, not applied</span>
+        <span className="order-last rounded-full bg-black/[.06] px-2 py-0.5 text-xs font-medium text-ink">Proposed, not applied</span>
         <button type="button" onClick={run} disabled={loading} className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
           {loading ? "Reviewing…" : result ? "Run again" : "Review late-stage deals"}
         </button>
@@ -92,7 +92,7 @@ export function DqReview() {
         </ul>
       )}
       <p className="mt-3 text-xs text-ink-2">
-        Scope: open deals at stage 3–4 whose fields all pass the placeholder rule. The model sees only those fields, segment, stage, amount and close date. Accepting a flag records your decision in this browser; it does not edit the CRM.
+        Scope: open deals at stage 3–4 whose fields all pass the placeholder rule. Decisions stay in this browser; nothing edits the CRM.
       </p>
     </div>
   );

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { FunnelArrows, type FunnelGroup } from "@/components/FunnelArrows";
 import { CellBar, PageHeader, Pill, Section, SimpleTable } from "@/components/ui";
 import { StackedBars } from "@/components/charts";
-import { SEGMENT } from "@/lib/palette";
 import { dealSizeAndCycle, fullFunnel, lossReasons, pipelineCreatedByWeek, stageAge, velocity } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
 import { pct, usd } from "@/lib/format";
@@ -52,6 +52,8 @@ export default async function FunnelPage() {
 
   const toGroup = (r: (typeof bySource)[number], by?: "source" | "segment"): FunnelGroup => ({
     ...r,
+    by,
+    listHref: dealsHref({ ...(by ? { [by]: r.key } : {}), type: "New Logo", title: `${r.key} new-logo deals` }),
     key: r.key === "Total" ? "All" : r.key,
     href: dealsHref({ ...(by ? { [by]: r.key } : {}), type: "New Logo", status: "won", title: `${r.key === "Total" ? "All" : r.key} new-logo deals won` }),
   });
@@ -60,22 +62,6 @@ export default async function FunnelPage() {
     ...bySource.slice(0, -1).map((r) => toGroup(r, "source")),
     ...bySegment.slice(0, -1).map((r) => toGroup(r, "segment")),
   ];
-  const funnelRows = (rows: typeof bySource, by: "source" | "segment") =>
-    rows.map((r) => [
-      r.key === "Total" ? <strong key="t">Total</strong> : (
-        <Link key={r.key} className="text-link hover:underline" href={dealsHref({ [by]: r.key, type: "New Logo", title: `${r.key} new-logo deals` })}>
-          {r.key}
-        </Link>
-      ),
-      <CellBar key="w" value={r.leadToWon ?? 0} max={0.12} tone={r.key === best.key ? "good" : "neutral"} text={pct(r.leadToWon, 1)} />,
-      r.leads.toLocaleString("en-US"),
-      pct(r.leadToSql),
-      pct(r.sqlToSqo),
-      pct(r.winRate),
-      usd(r.wonAmount),
-    ]);
-  const head = ["", { label: "Lead → won", metric: "leadToWon" as const }, "Leads", { label: "Lead → SQL", metric: "leadToSql" as const }, { label: "SQL → SQO", metric: "sqlToSqo" as const }, { label: "Win rate", metric: "winRate" as const }, "Won ARR"];
-
   return (
     <>
       <PageHeader title="Funnel & velocity" lead="Where deals are won, lost and stuck. New logo, FY2026 to date." />
@@ -86,22 +72,22 @@ export default async function FunnelPage() {
           subtitle="From lead to won deal. Pick a source or segment; arrow size is not to scale."
           takeaway={`Do: set a ${best.key.toLowerCase()}-sourced target in the FY27 plan; it is ${pct(src.find((r) => r.key === best.key)!.leads / bySource.at(-1)!.leads)} of leads but converts best at every step. Owner: ${MANAGERS.Partnerships}, with Q1 planning.`}
         >
-          <FunnelArrows groups={groups} />
-          <h3 className="mt-6 text-sm font-medium">Conversion by source and by segment</h3>
-          <SimpleTable head={head} rows={[[<span key="s" className="text-xs font-medium text-ink-2">By source</span>], ...funnelRows([...bySource.slice(0, -1)].sort((a, b) => (b.leadToWon ?? 0) - (a.leadToWon ?? 0)), "source"), [<span key="g" className="text-xs font-medium text-ink-2">By segment</span>], ...funnelRows(bySegment, "segment")]} />
+          <Suspense fallback={<p className="text-sm text-ink-2">Loading funnel…</p>}>
+            <FunnelArrows groups={groups} best={best.key} />
+          </Suspense>
         </Section>
 
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`Stage-to-stage conversion of ${all.deals} closed new-logo SQOs. The last step is the move to Closed Won. Shaded = lowest in its segment.`}
-          takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, starting with the top reason (${reasons[0]?.reason ?? "none recorded"}). Owner: ${managers}, from the next deal review.`}
+          subtitle={`Stage-to-stage conversion of ${all.deals} closed new-logo SQOs. The last step is the move to Closed Won. The line marks the average; shaded = lowest in its segment.`}
+          takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
             head={["Stage", "Move on (all)", ...SEGMENTS.map((s) => `${s}`), "Lost here", "Stuck now"]}
             rows={all.steps.map((st, k) => [
               stageShort(st.stage),
-              <CellBar key="b" value={st.rate ?? 0} max={1} tone={st === worst ? "bad" : "neutral"} text={pct(st.rate)} />,
+              <CellBar key="b" value={st.rate ?? 0} max={1} strong={st === worst} target={avg(all.steps.map((x) => x.rate ?? 0))} text={pct(st.rate)} />,
               ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-[#fff4d6] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
               st.lostHere,
               stuckLink(st.stage),
@@ -129,8 +115,8 @@ export default async function FunnelPage() {
             <div>
               <h3 className="text-sm font-medium">Days per step and deal size (won deals)</h3>
               <SimpleTable
-                head={["Segment", "Lead → close", "Lead → SQL", "SQL → SQO", { label: "SQO → close", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }]}
-                rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql ?? "–", v.sqlToSqo ?? "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null)])}
+                head={["Segment", "Lead → close", "Lead → SQO", { label: "SQO → close", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }]}
+                rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql !== null && v.sqlToSqo !== null ? v.leadToSql + v.sqlToSqo : "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null)])}
               />
             </div>
           </div>
@@ -160,7 +146,7 @@ export default async function FunnelPage() {
                     { from: String(weeks[9].label), to: String(weeks[12].label), y: c.now, name: "Last 4 weeks", shade: true },
                   ]}
                   data={weeks}
-                  keys={[{ key: c.s, name: c.s, color: SEGMENT[c.s] }]}
+                  keys={[{ key: c.s, name: c.s, color: "#6f7f96" }]}
                 />
               </div>
             ))}

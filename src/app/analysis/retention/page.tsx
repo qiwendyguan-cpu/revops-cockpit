@@ -33,6 +33,7 @@ export default async function RetentionPage() {
   const done = eff.filter((e) => !e.partial);
   const avgMagic = done.reduce((a, e) => a + (e.magicNumber ?? 0), 0) / done.length;
   const avgPayback = done.reduce((a, e) => a + (e.cacPaybackMonths ?? 0), 0) / done.length;
+  const low = done.reduce((a, e) => ((e.magicNumber ?? 9) < (a.magicNumber ?? 9) ? e : a));
   const planNrr = Number(ASSUMPTIONS.nrr?.value ?? 1.15);
 
   return (
@@ -43,7 +44,7 @@ export default async function RetentionPage() {
           id="churn-risk"
           title={`${risk.accounts.length} low-health customers renew in the next 180 days: ${usd(riskTotal)} of ARR, mostly ${[...risk.bySegment].sort((a, c) => c.arrAtRisk - a.arrAtRisk)[0].segment}`}
           subtitle="Active customers who renew in the next 180 days with a health score under 50."
-          takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first. Owner: the AM on each, first call within two weeks.`}
+          takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first and ${worstGrr.segment} above all, since it keeps the least ARR. Owner: the AM on each, first call within two weeks.`}
         >
           <SimpleTable
             leftCols={[4]}
@@ -52,7 +53,7 @@ export default async function RetentionPage() {
               .map((r) => {
                 const ids = ds.opportunities.filter((o) => o.accountId === r.accountId).map((o) => o.oppId);
                 return [
-                  <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span></span>,
+                  <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">Health {r.healthScore} of 100</span></span>,
                   shortDate(r.renewalDate!).split(",")[0],
                   usd(r.arrNow),
                   r.healthScore,
@@ -67,7 +68,6 @@ export default async function RetentionPage() {
           id="bridge"
           title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months: ${usd(b.newLogo)} new logo, ${usd(b.expansion)} expansion, ${usd(b.contraction + b.churn)} lost`}
           subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since.`}
-          takeaway={`Do: call every ${worstGrr.segment} customer with a health score under 50 before its renewal month; ${worstGrr.segment} keeps the least ARR. Owner: ${exp.ams.find((a) => a.segment.includes(worstGrr.segment))?.repName ?? "the AM"} (AM), starting this month.`}
         >
           <WaterfallChart
             label="ARR bridge over the trailing 12 months"
@@ -85,7 +85,7 @@ export default async function RetentionPage() {
             head={["Segment", { label: "Gross", metric: "grr" }, { label: "Net", metric: "nrr" }, { label: "Customers kept", metric: "logoRetention" }, "Customers lost", "ARR a year ago", "ARR lost"]}
             rows={[...segs, all].map((r) => [
               r.segment === "All" ? <strong key="a">All</strong> : r.segment,
-              <Pill key="g" tone={(r.grr ?? 0) >= 0.9 ? "good" : (r.grr ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.grr)}</Pill>,
+              (r.grr ?? 0) >= 0.9 ? pct(r.grr) : <Pill key="g" tone={(r.grr ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.grr)}</Pill>,
               pct(r.nrr),
               pct(r.logoRetention),
               r.churnedCustomers,
@@ -93,7 +93,7 @@ export default async function RetentionPage() {
               usd(r.contraction + r.churn),
             ])}
           />
-          <SourceNote>Gross retention: green is 90% or more, red under 85%. The plan keeps {pct(planNrr)} NRR because this year&apos;s expansion came on a small starting book.</SourceNote>
+          <SourceNote>Gross retention: amber is under 90%, red under 85%. The plan keeps {pct(planNrr)} NRR because this year&apos;s expansion came on a small starting book.</SourceNote>
         </Section>
 
         <Section
@@ -102,11 +102,12 @@ export default async function RetentionPage() {
           subtitle={<>Open pipeline: {exp.bySegment.map((s, k) => <span key={s.segment}>{k ? ", " : ""}<Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, type: "Expansion", status: "open", title: `${s.segment} open expansion pipeline` })}>{s.segment} {usd(s.amount)}</Link></span>)}. Cross-sell = each customer&apos;s next likely product at list price.</>}
           takeaway={`Do: run a Governance play for regulated customers. ${gov.want} of ${gov.customers} fintech, healthtech and government customers in MM and ENT want it and ${gov.own} own it: ${usd(gov.value)} of ARR. Owner: the AMs, launched with Q1 planning.`}
         >
-          <div>
-            <div>
+          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-5">
+            <div className="lg:col-span-2">
               <h3 className="text-sm font-medium">Account managers, FY2026 to date</h3>
               <SimpleTable
-                head={["AM", "Attainment", "Won", "Quota to date"]}
+                wrap
+                head={["AM", "Attainment", "Won", "Quota"]}
                 rows={exp.ams.map((a) => [
                   <span key="n">{a.repName} <span className="text-xs text-ink-2">{a.segment}</span></span>,
                   <Attainment key="t" value={a.attainment} text={pct(a.attainment)} />,
@@ -115,19 +116,22 @@ export default async function RetentionPage() {
                 ])}
               />
             </div>
-          </div>
-          <h3 className="mt-5 text-sm font-medium">Cross-sell opportunity: {usd(ws.total)} by product and segment</h3>
+            <div className="lg:col-span-3">
+          <h3 className="text-sm font-medium">Cross-sell opportunity: {usd(ws.total)} by product and segment</h3>
           <StackedBars
             label="Cross-sell opportunity by product and segment"
             data={[...ws.byProduct].sort((x, y) => Number(y.SMB) + Number(y.MM) + Number(y.ENT) - (Number(x.SMB) + Number(x.MM) + Number(x.ENT)))}
             totals
             sideways
+            values
             keys={[
               { key: "SMB", name: "SMB", color: SEGMENT.SMB },
               { key: "MM", name: "MM", color: SEGMENT.MM },
               { key: "ENT", name: "ENT", color: SEGMENT.ENT },
             ]}
           />
+            </div>
+          </div>
         </Section>
 
 
@@ -135,14 +139,14 @@ export default async function RetentionPage() {
           id="spend"
           title={`Each $1 of sales and marketing spend bought $${avgMagic.toFixed(2)} of net new ARR on average in Q1–Q3; CAC pays back in ${Math.round(avgPayback)} months`}
           subtitle={`Complete quarters only. Magic number = net new ARR ÷ prior-quarter spend; above 0.75 is healthy. Payback = that spend ÷ gross new ARR at ${pct(GROSS_MARGIN)} margin; under 18 months is healthy.`}
-          takeaway="Do: hold spend per quarter steady until the FY27 hires are approved, then re-check payback each quarter. Owner: the CFO with RevOps."
+          takeaway={`Do: hold spend per quarter steady until the FY27 hires are approved: ${low.quarter.slice(0, 2)} returned only ${low.magicNumber?.toFixed(2)}, ${(low.magicNumber ?? 0) < 0.75 ? "under" : "close to"} the 0.75 line. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable
             head={["Quarter", { label: "Magic number", metric: "magicNumber" }, { label: "CAC payback (mo.)", metric: "cacPayback" }, { label: "Net new ARR", metric: "netNewArr" }, "Gross new ARR", "Prior-quarter spend"]}
             rows={done.map((e) => [
               e.quarter,
-              <Pill key="m" tone={(e.magicNumber ?? 0) >= 0.75 ? "good" : (e.magicNumber ?? 0) >= 0.5 ? "warn" : "bad"}>{e.magicNumber?.toFixed(2)}</Pill>,
-              <Pill key="c" tone={(e.cacPaybackMonths ?? 99) <= 18 ? "good" : (e.cacPaybackMonths ?? 99) <= 24 ? "warn" : "bad"}>{Math.round(e.cacPaybackMonths ?? 0)}</Pill>,
+              (e.magicNumber ?? 0) >= 0.75 ? e.magicNumber?.toFixed(2) : <Pill key="m" tone={(e.magicNumber ?? 0) >= 0.5 ? "warn" : "bad"}>{e.magicNumber?.toFixed(2)}</Pill>,
+              (e.cacPaybackMonths ?? 99) <= 18 ? Math.round(e.cacPaybackMonths ?? 0) : <Pill key="c" tone={(e.cacPaybackMonths ?? 99) <= 24 ? "warn" : "bad"}>{Math.round(e.cacPaybackMonths ?? 0)}</Pill>,
               usd(e.net),
               usd(e.newLogo + e.expansion),
               usd(e.priorSpend),

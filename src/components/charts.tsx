@@ -63,6 +63,10 @@ const tooltipStyle = {
   cursor: { fill: "rgba(0,0,0,.04)" },
   /** Far enough from the pointer to leave the bar and its label readable. */
   offset: 36,
+  /** Above the plot, so it never covers the next bar. */
+  position: { y: -44 },
+  allowEscapeViewBox: { x: false, y: true },
+  wrapperStyle: { zIndex: 20 },
 } as const;
 
 function Frame({ height = 260, label, children }: { height?: number; label: string; children: React.ReactElement }) {
@@ -213,7 +217,7 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
           }}
           formatter={(v, n) => [money(Number(v)), String(n).startsWith("Quota needed") ? "Quota needed" : String(n)]}
         />
-        <Legend wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
+        <Legend itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
         <Bar dataKey="existing" legendType="square" name="Today's AEs (after attrition)" stackId="c" fill={C.muted} isAnimationActive={false} />
         <Bar dataKey="hires" legendType="square" name="Planned hires" stackId="c" fill={C.strong} isAnimationActive={false} radius={[2, 2, 0, 0]}
           label={(props: unknown) => {
@@ -269,6 +273,7 @@ export function StackedBars({
   sideways = false,
   max,
   legend = true,
+  values = false,
 }: {
   data: Record<string, string | number>[];
   keys: { key: string; name: string; color: string }[];
@@ -283,6 +288,8 @@ export function StackedBars({
   /** Same axis top across a row of small charts. */
   max?: number;
   legend?: boolean;
+  /** Print each part's value inside it where it fits. */
+  values?: boolean;
 }) {
   const small = usePhone();
   const phone = small && sideways;
@@ -294,22 +301,29 @@ export function StackedBars({
     <Frame label={label} height={height}>
       <BarChart data={data} layout={phone ? "vertical" : "horizontal"} margin={phone ? { top: 0, right: 52, left: 0, bottom: 0 } : { top: 20, right: 8, left: 8, bottom: 0 }}>
         <CartesianGrid vertical={phone} horizontal={!phone} stroke={C.grid} />
-        {phone ? <XAxis type="number" {...axisProps} tickFormatter={money} {...scale} /> : <XAxis dataKey="label" {...axisProps} interval={data.length <= 5 ? 0 : "preserveStartEnd"} />}
+        {phone ? <XAxis type="number" {...axisProps} tickFormatter={money} {...scale} /> : <XAxis dataKey="label" {...axisProps} interval={data.length <= 5 ? 0 : "equidistantPreserveStart"} />}
         {phone ? <YAxis type="category" dataKey="label" {...axisProps} width={92} interval={0} /> : <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} {...scale} />}
-        <Tooltip {...tooltipStyle} labelFormatter={(l, p) => (p?.[0] ? `${l} · total ${money(sum(p[0].payload as Record<string, string | number>))}` : String(l))} formatter={(v, n) => [money(Number(v)), String(n)]} />
+        <Tooltip {...tooltipStyle} labelFormatter={(l, p) => (p?.[0] && keys.length === 1 ? `Week of ${l}` : p?.[0] ? `${l} · total ${money(sum(p[0].payload as Record<string, string | number>))}` : String(l))} formatter={(v, n) => [money(Number(v)), String(n)]} />
         {legend && <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />}
         {keys.map((k, i) => (
           <Bar key={k.key} dataKey={k.key} name={k.name} stackId="s" fill={k.color} stroke="#fff" strokeWidth={1} isAnimationActive={false} radius={i === keys.length - 1 ? [2, 2, 0, 0] : 0}
-            label={totals && i === keys.length - 1 ? (props: unknown) => {
+            label={totals || values ? (props: unknown) => {
               const { x, y, width, height: h, index } = props as { x: number; y: number; width: number; height: number; index: number };
-              return phone
-                ? <text x={x + width + 4} y={y + h / 2 + 4} fontSize={12} fill={C.ink}>{label2(sum(data[index]))}</text>
-                : <text x={x + width / 2} y={y - 5} fontSize={12} fill={C.ink} textAnchor="middle">{label2(sum(data[index]))}</text>;
+              const v = Number(data[index]?.[k.key] ?? 0);
+              const fits = values && v > 0 && width > 40 && h > 16;
+              return (
+                <g>
+                  {fits && <text x={x + width / 2} y={y + h / 2 + 4} fontSize={12} fill={k.color === keys[keys.length - 1].color ? "#fff" : C.ink} textAnchor="middle">{money(v)}</text>}
+                  {totals && i === keys.length - 1 && (phone
+                    ? <text x={x + width + 4} y={y + h / 2 + 4} fontSize={12} fill={C.ink}>{label2(sum(data[index]))}</text>
+                    : <text x={x + width / 2} y={y - 5} fontSize={12} fill={C.ink} textAnchor="middle">{label2(sum(data[index]))}</text>)}
+                </g>
+              );
             } : undefined}
           />
         ))}
         {averages.map((r) => (
-          <ReferenceArea key={`a-${r.from}`} x1={r.from} x2={r.to} fill={C.strong} fillOpacity={r.shade ? 0.07 : 0} label={{ value: small || max ? `${money(r.y)} avg` : `${r.name}: ${money(r.y)} avg`, position: "insideTop", fontSize: 12, fill: C.ink }} />
+          <ReferenceArea ifOverflow="visible" key={`a-${r.from}`} x1={r.from} x2={r.to} fill={C.strong} fillOpacity={r.shade ? 0.07 : 0} label={{ value: small || max ? `${money(r.y)} avg` : `${r.name}: ${money(r.y)} avg`, position: "insideTop", fontSize: 12, fill: C.ink }} />
         ))}
         {averages.map((r) => (
           <ReferenceLine key={r.from} segment={[{ x: r.from, y: r.y }, { x: r.to, y: r.y }]} stroke={C.ink} strokeWidth={1.5} strokeDasharray="5 3" />

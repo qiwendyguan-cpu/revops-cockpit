@@ -1,9 +1,10 @@
 "use client";
+import { ScrollArea } from "./ScrollArea";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { segment as segmentButton } from "@/lib/controls";
 import { pct } from "@/lib/format";
-import { dealsHref } from "@/lib/links";
+import { oneOnOne } from "@/lib/links";
 import { managerOf } from "@/lib/team";
 import { useLiveParams } from "@/lib/useLiveParams";
 import { bookBalance, DEFAULT_WEIGHTS, scoreAccount, suggestRebalance, winRateByTier, type ScoredInput, type Seg, type Weights } from "@/lib/territory";
@@ -57,6 +58,8 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
   const richest = balance.rows.filter((r) => r.segment === segment).sort((x, y) => y.deviation - x.deviation)[0];
   const moves = rebalance.moves.filter((m) => m.segment === segment);
 
+  const moveTo = new Map(moves.map((m) => [m.accountId, m.to]));
+
   return (
     <div className="space-y-4">
       <Section
@@ -73,7 +76,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           </div>
         }
       >
-        <div className="grid gap-6">
+        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
           <div>
             <h3 className="text-sm font-medium">Books today</h3>
             <SimpleTable
@@ -83,12 +86,13 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 .filter((r) => r.segment === segment)
                 .sort((x, y) => y.deviation - x.deviation)
                 .map((r) => [
-                  <Link key={r.ownerId} className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, title: `${name(r.ownerId)}: all deals` })}>{name(r.ownerId)}</Link>,
+                  <Link key={r.ownerId} className="text-link hover:underline" href={oneOnOne(r.ownerId, name(r.ownerId))}>{name(r.ownerId)}</Link>,
                   <Diverge key="d" value={r.deviation} />,
                   r.accounts,
                   `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
                 ])}
             />
+            <SourceNote>Amber = more than 15% from the average.</SourceNote>
           </div>
           <div>
             <h3 className="text-sm font-medium">Suggested moves</h3>
@@ -106,9 +110,9 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         </div>
       </Section>
 
-      <Section title={`Top 8 ${segment} prospects with no open deal, by fit score`} subtitle="Ties go to the larger company. Click an account to see its score." takeaway={`Do: each owner opens these accounts this week. Owner: ${managerOf(segment)}, checked in the next 1:1s.`}>
+      <Section title={`Top 8 ${segment} prospects with no open deal, by fit score`} subtitle="Ties go to the larger company. Click an account to see its score." takeaway={moves.length ? `Do: each owner opens these accounts this week; where a move is suggested, the new owner opens it once approved. Owner: ${managerOf(segment)}, checked in the next 1:1s.` : `Do: each owner opens these accounts this week. Owner: ${managerOf(segment)}, checked in the next 1:1s.`}>
         <div className="grid gap-6 lg:grid-cols-3">
-        <div className="overflow-x-auto lg:col-span-2">
+        <ScrollArea label="Prospects" className="lg:col-span-2">
           <table data-pad className="tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>
@@ -121,18 +125,18 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
               {prospects.slice(0, 8).map(({ a, s }) => (
                 <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
                   <td className="h-9 px-2 py-1 sm:px-3">
-                    <button type="button" onClick={() => setSelected(a.accountId)} className="whitespace-nowrap text-left font-medium text-link hover:underline">{a.accountName}</button>
+                    <button type="button" aria-pressed={sel?.a.accountId === a.accountId} onClick={() => setSelected(a.accountId)} className="hit w-full justify-between gap-2 whitespace-nowrap text-left font-medium text-ink">{a.accountName}<span aria-hidden className="text-ink-2">›</span></button>
                   </td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{s.total.toFixed(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3">{s.tier}</td>
-                  <td className="whitespace-nowrap h-9 px-2 py-1 sm:px-3">{a.ownerId ? name(a.ownerId) : "–"}</td>
+                  <td className="whitespace-nowrap h-9 px-2 py-1 sm:px-3">{moveTo.has(a.accountId) ? <>{name(a.ownerId!).split(" ")[0]} → {name(moveTo.get(a.accountId)!).split(" ")[0]}</> : a.ownerId ? name(a.ownerId) : "–"}</td>
                   <td className="h-9 whitespace-nowrap px-2 py-1 sm:px-3">{a.industry}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{a.employees.toLocaleString("en-US")}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         <div>
           <h3 className="text-sm font-medium">Why {sel?.a.accountName ?? "this account"} scores {sel?.s.total.toFixed(0) ?? "–"}</h3>
           {sel && (

@@ -2,7 +2,7 @@
 import { attainmentDistribution, winRates } from "./analysis";
 import type { Dataset } from "./dataset";
 import { aeActivity } from "./growth";
-import { repScorecard } from "./metrics";
+import { CURRENT_QUARTER, quarterOf, repScorecard } from "./metrics";
 
 export const SMALL_SAMPLE = 15;
 export type CoachTone = "good" | "warn" | "bad";
@@ -11,7 +11,7 @@ export function repCoaching(ds: Dataset) {
   const wr = winRates(ds);
   const activity = aeActivity(ds);
   const scores = repScorecard(ds);
-  const order = (c: { text: string; tone: CoachTone }) => (c.text === "Qualify harder" ? 0 : { bad: 1, warn: 2, good: 3 }[c.tone]);
+  const order = (c: { text: string }) => (c.text === "Qualify harder" ? 0 : 1);
   const rows = attainmentDistribution(ds).rows.map((r) => {
     const win = wr.rep.find((x) => x.key === r.repName);
     const act = activity.find((x) => x.repId === r.repId);
@@ -35,9 +35,13 @@ export function repCoaching(ds: Dataset) {
                   ? { text: "Build pipeline", ask: "Block prospecting time and agree a weekly SQO goal.", tone: "warn" }
                   : (score?.projectedAttainment ?? 1) < 1 && ((r.attainment ?? 0) < 0.75 || (score?.projectedAttainment ?? 1) < 0.75)
                     ? { text: "Close late-stage deals", ask: "Pick the three deals that can still close and set dated next steps.", tone: "warn" }
-                    : { text: "On track", ask: "Keep going; confirm close dates.", tone: "good" };
-    return { ...r, win, act, small, coach, score };
+                    : { text: "On track for Q4", ask: (r.attainment ?? 1) < 0.75 ? "On track for Q4 but behind for the year. Re-date the deals below, and build Q1 pipeline now." : "Confirm the close date on each open deal.", tone: "good" };
+    // The deal nearest to signing, named beside "Close late-stage deals".
+    const next = coach.text !== "Close late-stage deals" ? undefined : ds.opportunities
+      .filter((o) => o.ownerId === r.repId && !o.isClosed && o.isSqo && quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage))
+      .sort((a, b) => a.closeDate.localeCompare(b.closeDate) || b.amount - a.amount)[0];
+    return { ...r, win, act, small, coach, score, next };
   });
-  // One order for every page: an overstated forecast first, then at risk, then lowest Q4 attainment.
+  // One order for every page: an overstated forecast first, then lowest Q4 attainment.
   return rows.sort((a, b) => order(a.coach) - order(b.coach) || (a.score?.projectedAttainment ?? 0) - (b.score?.projectedAttainment ?? 0));
 }

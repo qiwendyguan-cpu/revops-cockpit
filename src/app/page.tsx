@@ -17,11 +17,10 @@ export default async function Home() {
     <>
       <PageHeader
         title="Weekly business review"
-        lead={`${w.quarter}, week ${w.week} of 13 (${w.weeksLeft} weeks left). New-logo bookings only; expansion is tracked against the account managers' quota.`}
+        lead={`${w.quarter}, week ${w.week} of 13. New-logo bookings only.`}
       />
 
       {/* 1. Answer first */}
-      <GroupLabel>Q4 forecast</GroupLabel>
       <section aria-labelledby="verdict" className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={tone}>Q4 {w.status}</Pill>
@@ -36,15 +35,18 @@ export default async function Home() {
           return (
             <div className="mt-4">
               <div role="img" aria-label={`Won ${usd(w.won.now)}, forecast ${usd(w.forecast.value)}, quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
+                {w.shortfall > 0 && <span className="absolute inset-y-0 rounded-sm bg-[#f6d5d5]" style={{ left: at(w.forecast.value), width: at(w.shortfall) }} />}
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#4c5b73]" style={{ width: at(w.won.now) }} />
                 <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(w.quota) }} />
               </div>
-              <p aria-hidden className="mt-2 flex flex-wrap gap-x-4 text-xs text-ink-2">
-                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#4c5b73]" />Won {usd(w.won.now)}</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#c3ccd9]" />Still to close to reach the forecast</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-ink" />Quota</span>
-              </p>
+              {/* Each mark is named where it ends; the headline already gives the amounts */}
+              <div aria-hidden className="relative mt-2 h-4 text-xs text-ink-2">
+                <span className="absolute left-0 whitespace-nowrap">Won {usd(w.won.now)}</span>
+                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast</span>
+                {w.shortfall > 0 && <span className="absolute hidden -translate-x-1/2 text-[#a32020] sm:block" style={{ left: at((w.forecast.value + w.quota) / 2) }}>Gap</span>}
+                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota</span>
+              </div>
             </div>
           );
         })()}
@@ -62,9 +64,10 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
-              <Pill tone="bad" title={`${r.impactLabel}. ${r.evidence}. Why it fired: ${r.rule}`}>{/overstated/.test(r.impactLabel) ? "Overstated" : r.impactLabel.split(" (")[0]}</Pill>
+              <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Overstated" : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
+            <p className="mt-0.5 text-xs text-ink-2">{r.evidence}</p>
             <p className="mt-2 text-sm">
               <span className="font-medium">Do: </span>
               {r.action}

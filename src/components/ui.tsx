@@ -1,4 +1,5 @@
 /** Shared presentational components (server-safe: no hooks). */
+import { ScrollArea } from "./ScrollArea";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { METRICS, type MetricKey } from "@/lib/definitions";
@@ -65,16 +66,16 @@ export function Attainment({ value, text }: { value: number | null | undefined; 
 }
 
 /** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
-export function CellBar({ value, max, target, tone = "neutral", text }: { value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
+export function CellBar({ value, max, target, tone = "neutral", text, strong }: { /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
   const fill = { good: "#0aac23", warn: "#d99400", bad: "#dc3c3d", neutral: "#8b9bb0" }[tone];
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-24">
-        <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: fill }} />
+        <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : fill }} />
         {target != null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(target) }} />}
       </span>
-      <span className={`inline-block min-w-12 text-right ${tone === "bad" && value === 0 ? "font-medium text-[#a32020]" : ""}`}>{text}</span>
+      <span className={`inline-block min-w-12 text-right ${tone === "bad" && value === 0 ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{text}</span>
     </span>
   );
 }
@@ -192,11 +193,11 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [] }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
+export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [], highlight }: { /** Row to tint, e.g. the one a filter picked. */ highlight?: number; head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
   const right = (k: number) => k >= rightFrom && !leftCols.includes(k);
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
-    <div className={`overflow-x-auto`}>
+    <ScrollArea label={typeof head[0] === "string" && head[0] ? `${head[0]} table` : "Table"}>
       <table className={`tabular w-full text-sm ${wrap ? "" : "min-w-max"}`}>
         <thead className="border-b border-black/10">
           <tr>
@@ -214,7 +215,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className="border-b border-black/5 last:border-0 hover:bg-[#f6f7f9]">
+            <tr key={i} aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "bg-[#257de0]/10" : "hover:bg-[#f6f7f9]"}`}>
               {r.map((c, k) => (
                 <td key={k} className={`h-9 px-2 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
                   {c}
@@ -224,7 +225,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   );
 }
 

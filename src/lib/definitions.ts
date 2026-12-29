@@ -37,8 +37,13 @@ export const METRICS = {
   },
   requiredCoverage: {
     label: "Required coverage",
-    definition: "1 ÷ historical SQO win rate for the segment. The coverage that, at past win rates, closes the gap.",
+    definition: "1 ÷ historical SQO win rate for the segment. The coverage that, at past win rates, closes the gap. Never set under 3x.",
     source: "metrics.ts segmentCoverage()",
+  },
+  inYearAccelerator: {
+    label: "In-year accelerator",
+    definition: "Under a rolling quota, the multiple of the base rate paid on bookings above the cumulative quota for the year so far.",
+    source: "comp.ts rollingVsQuarterly()",
   },
   commit: {
     label: "Commit",

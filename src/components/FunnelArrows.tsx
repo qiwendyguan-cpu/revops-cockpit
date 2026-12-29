@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
 import { segment } from "@/lib/controls";
 import { pct, usd } from "@/lib/format";
+import { useLiveParams } from "@/lib/useLiveParams";
+import { CellBar, SimpleTable } from "./ui";
 
 export interface FunnelGroup {
   key: string;
@@ -16,6 +17,9 @@ export interface FunnelGroup {
   winRate: number | null;
   leadToWon: number | null;
   href: string;
+  by?: "source" | "segment";
+  /** All deals of this group, for the table. */
+  listHref: string;
 }
 
 // Darkening slates: each meets 5:1 or better against white text.
@@ -25,9 +29,13 @@ const FILL = ["#5d6b82", "#4c5b73", "#3f4d63", "#2e394b"];
  * Lead → SQL → SQO → Won as a row of arrows (a column of down-arrows on phones). Each arrow shows the
  * count at that stage; the badge between two arrows is the conversion rate from one to the next.
  */
-export function FunnelArrows({ groups }: { groups: FunnelGroup[] }) {
-  const [sel, setSel] = useState(groups[0].key);
+export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: string }) {
+  // In the URL, so a reload or a shared link keeps the choice.
+  const { sp, edit } = useLiveParams();
+  const sel = groups.find((x) => x.key === sp.get("show"))?.key ?? groups[0].key;
   const g = groups.find((x) => x.key === sel) ?? groups[0];
+  const by = (b?: string) => groups.filter((x) => x.by === b);
+  const rows: (FunnelGroup | string)[] = ["By source", ...by("source").sort((x, y) => (y.leadToWon ?? 0) - (x.leadToWon ?? 0)), "By segment", ...by("segment"), ...by()];
   const stages = [
     { label: "Leads", value: g.leads.toLocaleString("en-US"), sub: "raised a hand or replied" },
     { label: "SQLs", value: g.sqls.toLocaleString("en-US"), sub: "commercial conversation" },
@@ -49,7 +57,7 @@ export function FunnelArrows({ groups }: { groups: FunnelGroup[] }) {
             type="button"
             role="tab"
             aria-selected={x.key === sel}
-            onClick={() => setSel(x.key)}
+            onClick={() => edit({ show: x.key === groups[0].key ? null : x.key })}
             className={segment(x.key === sel)}
           >
             {x.key}
@@ -74,7 +82,7 @@ export function FunnelArrows({ groups }: { groups: FunnelGroup[] }) {
             {/* Conversion badge between this arrow and the next */}
             {k < rates.length && (
               <div className="z-10 -my-3 flex justify-center md:-mx-5 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
-                <span className={`rounded-full border border-black/10 ${rates[k].value === Math.min(...rates.map((r) => r.value ?? 1)) ? "bg-[#fff4d6]" : "bg-white"} px-3.5 py-1 text-center text-xs shadow-sm`}>
+                <span className={`rounded-full border border-black/10 bg-white px-3.5 py-1 text-center text-xs shadow-sm`}>
                   <span className="tabular block text-sm font-semibold text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
                 </span>
@@ -85,11 +93,30 @@ export function FunnelArrows({ groups }: { groups: FunnelGroup[] }) {
       </ol>
 
       <p className="mt-4 text-sm" aria-live="polite">
-        <span className="font-medium">{pct(g.leadToWon, 1)}</span> of {g.key === "All" ? "all" : g.key} leads become a win.{" "}
+        Showing {g.key === "All" ? "all leads" : g.key}: {g.leads.toLocaleString("en-US")} leads, {g.won} won. <span className="font-medium">{pct(g.leadToWon, 1)}</span> of {g.key === "All" ? "all" : g.key} leads become a win.{" "}
         <Link href={g.href} className="hit font-medium text-link hover:underline">
           See the deals →
         </Link>
       </p>
+
+      <h3 className="mt-6 text-sm font-medium">Conversion by source and by segment</h3>
+      <SimpleTable
+        highlight={rows.findIndex((r) => typeof r !== "string" && r.key === sel)}
+        head={["", { label: "Lead → won", metric: "leadToWon" }, "Leads", { label: "Lead → SQL", metric: "leadToSql" }, { label: "SQL → SQO", metric: "sqlToSqo" }, { label: "Win rate", metric: "winRate" }, "Won ARR"]}
+        rows={rows.map((r) =>
+          typeof r === "string"
+            ? [<span key="h" className="text-xs font-medium text-ink-2">{r}</span>]
+            : [
+                r.by ? <Link key="n" className="text-link hover:underline" href={r.listHref}>{r.key}</Link> : <strong key="n">Total</strong>,
+                <CellBar key="w" value={r.leadToWon ?? 0} max={0.12} strong={r.key === best} text={pct(r.leadToWon, 1)} />,
+                r.leads.toLocaleString("en-US"),
+                pct(r.leadToSql),
+                pct(r.sqlToSqo),
+                pct(r.winRate),
+                usd(r.wonAmount),
+              ],
+        )}
+      />
     </div>
   );
 }

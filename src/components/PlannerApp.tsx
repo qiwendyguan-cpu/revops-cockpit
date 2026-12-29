@@ -1,4 +1,5 @@
 "use client";
+import { ScrollArea } from "./ScrollArea";
 import { useMemo } from "react";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import {
@@ -44,7 +45,7 @@ const totalOte = (p: { seHires: number; csmHires: number; hireCostOte: number })
 /** The recommended plan first, so it stays visible on a phone. */
 const COLS: ScenarioName[] = ["Base", "Conservative", "Stretch"];
 
-export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26NewLogo, winRate }: { defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace; fy26NewLogo: number; winRate: number }) {
+export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26NewLogo, winRate: pastWinRate, createdPerWeek }: { defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace; fy26NewLogo: number; winRate: number; /** SQO pipeline created a week, last four weeks. */ createdPerWeek: number }) {
   const { sp, edit } = useLiveParams();
   const scenario = (SCENARIOS as string[]).includes(sp.get("s") ?? "") ? (sp.get("s") as ScenarioName) : "Base";
 
@@ -61,7 +62,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
   const inputs = scenarioInputs(base, scenario);
   const plan = plans[scenario];
   const triggers = evaluateTriggers(actuals);
-  const changed = KNOBS.some((k) => sp.get(k.key) !== null);
+  const changed = KNOBS.some((k) => sp.get(k.key) !== null) || sp.get("wr") !== null;
 
   const set = (key: string, value: string | null) => edit({ [key]: value });
 
@@ -69,6 +70,14 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
   const q1Need = plan.quotaToAllocate / 4;
   const q1Short = Math.max(0, q1Need - sum((s) => s.capacityByQuarter[0]));
   const q1Late = Math.max(0, q1Need - q1WithDelay(plan, inputs, 1));
+
+  const late = plan.hireBy.length > 0 && daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) < 0;
+  // Reqs the Conservative plan needs too are safe to open first; the rest can wait for the signals.
+  const safe = (seg: string) => Math.min(plans.Conservative.segments.find((x) => x.segment === seg)?.hires ?? 0, plan.segments.find((x) => x.segment === seg)?.hires ?? 0);
+  const firm = scenario === "Conservative" ? [] : plan.segments.filter((x) => safe(x.segment) > 0).map((x) => `${safe(x.segment)} ${x.segment}`);
+  const gated = scenario === "Conservative" ? [] : plan.segments.filter((x) => x.hires > safe(x.segment)).map((x) => `${x.hires - safe(x.segment)} ${x.segment}`);
+  const winRate = Math.min(0.5, Math.max(0.15, Number(sp.get("wr") ?? pastWinRate) || pastWinRate));
+  const weeklyNeed = plan.newLogoNeeded / winRate / 52;
 
   const capData = [0, 1, 2, 3].map((q) => {
     const existingCap = plan.segments.reduce((a, s) => a + s.existingByQuarter[q], 0);
@@ -84,10 +93,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       <Section
         title={plan.totalHires === 0 ? "Today's AEs cover the target; no AE hires needed" : `${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
         subtitle={`Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier. The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
-        takeaway={`Do: ${(() => {
-          const days = plan.hireBy.length ? daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) : null;
-          return days === null ? "" : days < 0 ? "plan on a February start, as the first offer date has passed, and " : days <= 14 ? `open the reqs this week, as the first offers are due in ${days} day${days === 1 ? "" : "s"}, and ` : "";
-        })()}ask the CFO for ${usd(totalOte(plan))} of new OTE: ${plan.totalHires ? `${usd(plan.hireCostOte)} for AEs and ` : ""}${usd(supportOte(plan))} for SEs and CSMs${plan.hireBy.length ? `. Owner: the CRO, approved before the first offers go out on ${shortDate(plan.hireBy[0].offerBy)}` : ""}.`}
+        takeaway={`Do: ${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${usd(totalOte(plan))} of new OTE${plan.hireBy.length && !late ? ` by ${shortDate(plan.hireBy[0].offerBy)}` : ""}.${firm.length && gated.length ? ` Open the reqs both plans need now (${firm.join(", ")}); release the rest (${gated.join(", ")}) if no Conservative signal fires at month-end.` : ""} Owner: the CRO, with the CFO.`}
         actions={
           <div role="tablist" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -127,6 +133,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                 <dd>The Q1 shortfall grows from {usd(q1Short)} to {usd(q1Late)}.</dd>
               </>
             )}
+            <dt className="font-medium">Pipeline it needs</dt>
+            <dd>{usd(plan.newLogoNeeded / winRate)} of SQOs at a {pct(winRate)} win rate: {usd(weeklyNeed)} a week, against {usd(createdPerWeek)} now.{weeklyNeed > createdPerWeek ? " SDRs and partners source the difference." : ""}</dd>
             <dt className="font-medium">What the OTE buys</dt>
             <dd>{usd(sum((s) => s.capacity - s.existingCapacity))} of quota capacity in FY27, {ratioX(sum((s) => s.capacity - s.existingCapacity) / plan.hireCostOte, 1)} the new AE OTE in a ramp year; {ratioX(inputs.quotaMultiple, 1)} once ramped.</dd>
             {scenario === "Base" && (
@@ -160,8 +168,16 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                 </div>
               );
             })}
+            <div>
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="knob-wr" className="font-medium">Win rate<InfoTip metric="winRate" /></label>
+                <span className="tabular">{pct(winRate)}</span>
+              </div>
+              <input id="knob-wr" type="range" min={0.15} max={0.5} step={0.01} value={winRate} aria-valuetext={pct(winRate)} onChange={(e) => set("wr", e.target.value)} className="mt-1 w-full accent-[#257de0]" />
+              <p className="text-xs text-ink-2">Changes the pipeline needed, not the hires.</p>
+            </div>
             {changed && (
-              <button type="button" onClick={() => edit(Object.fromEntries(KNOBS.map((k) => [k.key, null])))} className="text-xs font-medium text-link hover:underline">
+              <button type="button" onClick={() => edit({ ...Object.fromEntries(KNOBS.map((k) => [k.key, null])), wr: null })} className="text-xs font-medium text-link hover:underline">
                 Reset drivers to data defaults
               </button>
             )}
@@ -185,7 +201,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       <div>
         <div>
           <Section title="Base, Conservative and Stretch, and when to switch">
-            <div className="overflow-x-auto">
+            <ScrollArea label="Scenarios">
               <table data-pad className="tabular w-full text-[13px] sm:text-sm">
                 <thead className="border-b border-black/10">
                   <tr>
@@ -225,8 +241,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                   ))}
                 </tbody>
               </table>
-            </div>
-            <p className="mt-2 text-xs text-ink-2">SQO pipeline needed = new-logo ARR ÷ the past win rate of {pct(winRate)}.</p>
+            </ScrollArea>
+            <p className="mt-2 text-xs text-ink-2">SQO pipeline needed = new-logo ARR ÷ the win rate of {pct(winRate)}.</p>
             <h3 className="mt-6 text-sm font-medium">
               {(() => {
                 const met = triggers.filter((t) => t.status === "met");
@@ -235,7 +251,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
               })()}
             </h3>
             <p className="mt-0.5 text-xs text-ink-2">Triggers fired or within 10%. Owner: RevOps with the CFO, checked at each month-end.</p>
-            <div className="mt-2 overflow-x-auto">
+            <ScrollArea label="Switch signals" className="mt-2">
               <table className="tabular w-full text-sm">
                 <thead className="border-b border-black/10">
                   <tr>
@@ -259,7 +275,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
           </Section>
         </div>
       </div>

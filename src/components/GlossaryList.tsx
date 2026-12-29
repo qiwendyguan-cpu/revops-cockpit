@@ -22,12 +22,12 @@ export function GlossaryList({ terms }: { terms: { term: string; definition: str
         className="block h-10 w-full rounded-lg border border-black/15 pl-9 pr-3 text-base sm:text-sm"
       />
       </div>
-      <nav aria-label="Jump to a letter" className="mt-3 flex flex-wrap gap-1 text-sm">
+      <nav aria-label="Jump to a letter" className="-ml-[9px] mt-3 flex flex-wrap gap-1 text-sm">
         {letters.map((l) => (
           <a key={l} href={`#letter-${l}`} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-link hover:bg-black/5">{l}</a>
         ))}
       </nav>
-      <p role="status" className="mt-2 text-xs text-ink-2">{shown.length} of {terms.length} terms</p>
+      <p role="status" className="mt-2 text-xs text-ink-2">{needle ? `${shown.length} of ${terms.length} terms` : ""}</p>
       {letters.map((l) => (
         <div key={l}>
           <h3 id={`letter-${l}`} className="mt-8 scroll-mt-20 text-[16px] font-semibold text-ink">{l}</h3>

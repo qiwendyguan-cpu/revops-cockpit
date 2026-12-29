@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { pct, usd } from "@/lib/format";
-import { dealsHref } from "@/lib/links";
+import { dealsHref, oneOnOne } from "@/lib/links";
 import { handoffByAe, handoffImpact, onboardingBySegment, openOnboardings } from "@/lib/growth";
 
 export const metadata: Metadata = { title: "Onboarding & activation" };
@@ -31,7 +31,7 @@ export default async function OnboardingPage() {
           id="open"
           title={`${open.length} customers aren't live yet; ${stalled.length} are stalled with ${usd(stalledArr)} of ARR`}
           subtitle="Days since close ÷ the segment target; the line marks the target. Stalled = more than 1.5x."
-          takeaway={`Do: the AE and AM call each stalled customer this week and agree a go-live date. Owner: the AM on each account, reported at the next weekly review.`}
+          takeaway={`Do: the AE and AM call each stalled customer this week and agree a go-live date. Owner: ${[...new Set(stalled.map((o) => repName(o.amId)))].join(" and ")} (AM), reported at the next weekly review.`}
         >
           <SimpleTable
             head={["Account", "Time vs target", "Status", "Blocker", "AE → AM", "ARR"]}
@@ -54,7 +54,7 @@ export default async function OnboardingPage() {
           subtitle="Median days to go-live as a multiple of the segment target (SMB 14, MM 30, ENT 60 days). Handoff complete = the AE filled the handoff note at Closed Won."
           takeaway={`Do: make the handoff note a required step for Closed Won, accepted by the AM within two days. Owner: RevOps, live by December 1. ${withNotes.stalled === 0 ? `All ${without.stalled} stalled onboardings` : `${without.stalled} of ${without.stalled + withNotes.stalled} stalled onboardings`} had an incomplete handoff.`}
         >
-          <div className="grid gap-x-10 gap-y-6">
+          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
           <div>
           <h3 className="text-sm font-medium">Go-live by handoff</h3>
           <SimpleTable
@@ -71,14 +71,15 @@ export default async function OnboardingPage() {
           <div>
           <h3 className="text-sm font-medium">Handoff completion by AE</h3>
           <SimpleTable
-            head={["AE", "Complete handoffs", "Deals"]}
+            head={["AE", "Complete handoffs", "Missing notes", "Deals"]}
             rows={byAe.map((a) => [
-              <Link key="n" className="text-link hover:underline" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.repName}</Link>,
-              <CellBar key="r" value={a.rate ?? 0} max={1} target={0.85} tone={a === byAe.reduce((x, y) => ((y.rate ?? 1) < (x.rate ?? 1) ? y : x)) ? "bad" : "neutral"} text={pct(a.rate)} />,
-              `${a.complete} of ${a.deals}`,
+              <Link key="n" className="text-link hover:underline" href={oneOnOne(ds.reps.find((r) => r.repName === a.repName)!.repId, a.repName)}>{a.repName}</Link>,
+              <CellBar key="r" value={a.rate ?? 0} max={1} target={0.85} tone={(a.rate ?? 0) < 0.5 ? "bad" : "neutral"} text={pct(a.rate)} />,
+              a.missing.length ? <Link key="m" className="text-link hover:underline" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.missing.length}</Link> : 0,
+              a.deals,
             ])}
           />
-          <SourceNote>The line marks the 85% goal. Red = the lowest.</SourceNote>
+          <SourceNote>The line marks the 85% goal. Red = under 50%.</SourceNote>
           </div>
           </div>
         </Section>
@@ -91,7 +92,7 @@ export default async function OnboardingPage() {
         >
           <SimpleTable
             head={["Segment", "On time", "Median days to live", "Target (days)", "Deals won", "Live", "Not live yet"]}
-            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} tone={s === worstSeg ? "bad" : "neutral"} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
+            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} strong={s === worstSeg} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
           />
         </Section>
       </div>

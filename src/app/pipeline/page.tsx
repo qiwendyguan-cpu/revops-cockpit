@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ScrollArea";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,7 +11,7 @@ import { getDataset } from "@/lib/data";
 import { atRiskDeals, dataQualitySummary } from "@/lib/dataQuality";
 import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
 import { backtest, creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
-import { dealsHref } from "@/lib/links";
+import { dealsHref, oneOnOne } from "@/lib/links";
 import { quarterOf, repScorecard, SEGMENTS } from "@/lib/metrics";
 import { MANAGERS } from "@/lib/team";
 import { buildWbr } from "@/lib/wbr";
@@ -72,6 +73,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const leftSegs = [...new Set(left.map((d) => d.opp.segment))];
   const names = (xs: string[]) => xs.map((x) => `${MANAGERS[x]} (${x})`).join(", ");
   const coached = repCoaching(ds);
+  const nextDeal = new Map(coached.map((r) => [r.repId, r.next]));
   const coach = new Map(coached.map((r) => [r.repId, r.coach]));
   const rank = new Map(coached.map((r, k) => [r.repId, k]));
   const aes = [...repScorecard(ds)].sort((a, b) => (rank.get(a.repId) ?? 99) - (rank.get(b.repId) ?? 99));
@@ -91,14 +93,14 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        subtitle={`${delta(w.forecast.change)} vs last week. Managers commit ${usd(w.commit.now)}, including closed won.`}
+        subtitle={`${delta(w.forecast.change)} vs last week. Managers commit ${usd(w.commit.now)}: closed won plus only the deals reps have called.`}
         takeaway={(() => {
           const worst = [...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota)[0];
           const g = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0];
           return `Do: start with ${worst.segment}, forecast at ${pct(worst.winRateForecast / worst.quota)} of quota: ${MANAGERS[worst.segment]} runs the close plan this week. ${MANAGERS[g.segment]} says which uncommitted ${g.segment} deals are real.`;
         })()}
       >
-        <div className="overflow-x-auto">
+        <ScrollArea label="Forecast by segment">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
@@ -151,7 +153,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
         <p className="mt-2 text-xs text-ink-2">Forecast = won + each open Q4 deal × its segment&apos;s past win rate. The range applies the best and worst misses below.</p>
         <p className="mt-2 text-sm">
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
@@ -174,7 +176,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         subtitle="Open Q4 pipeline ÷ what's left of quota. Needed = 1 ÷ the segment's past win rate, and never under 3x."
         takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} work the late-stage deals this quarter and bring a Q1 pipeline plan to the next weekly review. Pipeline created now rarely closes in Q4.`}
       >
-        <div className="overflow-x-auto">
+        <ScrollArea label="Coverage by segment">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
@@ -212,7 +214,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </Section>
 
       {/* Reps */}
@@ -226,7 +228,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         subtitle="Overstated forecasts first, then the AEs furthest from quota. Forecast uses the same past-win-rate method as the headline."
         takeaway={`Do: ${[...new Set(aes.filter((r) => attTone(r.projectedAttainment) === "bad" || r.flags.includes("Loose qualification")).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")} take these into this week's 1:1s. Click a name for that AE's deals.`}
       >
-        <div className="overflow-x-auto">
+        <ScrollArea label="AEs">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
@@ -243,7 +245,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               {aes.map((r) => (
                 <tr key={r.repId} className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
                   <td className="px-2 py-1 font-medium sm:px-3">
-                    <L strong href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: 1:1 view` })}>{r.repName}</L>
+                    <L strong href={oneOnOne(r.repId, r.repName)}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
                     <span className="block text-xs font-normal text-ink-2 sm:hidden">{coach.get(r.repId)?.text}</span>
                   </td>
@@ -256,7 +258,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     )}
                   </td>
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
-                    {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">On track</span> : coach.get(r.repId)?.text}
+                    {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">{coach.get(r.repId)?.text}</span> : coach.get(r.repId)?.text}
+                    {nextDeal.get(r.repId) && <span className="text-xs text-ink-2"> ({nextDeal.get(r.repId)!.accountName}, {usd(nextDeal.get(r.repId)!.amount)})</span>}
                     {r.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (wins {pct(r.conv.winRate)})</span>}
                     {r.ramp && r.flags.includes("Behind ramp") && <span className="text-xs text-ink-2"> ({r.ramp.sqos} of {r.ramp.target} SQOs)</span>}
                   </td>
@@ -268,7 +271,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </Section>
 
       <ScrollToHash />
