@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { StackedBars, WaterfallChart } from "@/components/charts";
-import { SEGMENT } from "@/lib/palette";
+import { WaterfallChart } from "@/components/charts";
 import { AttBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { arrBridge, churnRisk, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
 import { ASSUMPTIONS } from "@/lib/assumptions";
@@ -52,6 +51,7 @@ export default async function RetentionPage() {
         >
           <SimpleTable
             leftCols={[4]}
+            phoneHide={[3]}
             head={["Account", "Renews", "ARR", { label: "Health (of 100)", metric: "healthScore" }, "AM"]}
             rows={renewals.slice(0, 8)
               .map((r) => {
@@ -115,7 +115,7 @@ export default async function RetentionPage() {
                 head={["AM", "Attainment (line = quota)", "Won", "Quota"]}
                 rows={exp.ams.map((a) => [
                   <span key="n">{a.repName} <span className="text-xs text-ink-2">{a.segment}</span></span>,
-                  <AttBar key="t" phoneBar={false} value={a.attainment} />,
+                  <AttBar key="t" value={a.attainment} />,
                   usd(a.won),
                   usd(a.quota),
                 ])}
@@ -123,18 +123,21 @@ export default async function RetentionPage() {
             </div>
             <div>
           <h3 className="mt-8 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">{topProduct.product} is the largest cross-sell: {usd(topProduct.total)} of {usd(ws.total)}</h3>
-          <StackedBars
-            label="Cross-sell opportunity by product and segment"
-            data={[...ws.byProduct].sort((x, y) => Number(y.SMB) + Number(y.MM) + Number(y.ENT) - (Number(x.SMB) + Number(x.MM) + Number(x.ENT)))}
-            totals
-            sideways
-            values
-            keys={[
-              { key: "SMB", name: "SMB", color: SEGMENT.SMB },
-              { key: "MM", name: "MM", color: SEGMENT.MM },
-              { key: "ENT", name: "ENT", color: SEGMENT.ENT },
-            ]}
-          />
+          {(() => {
+            const rows = [...ws.byProduct].map((p) => ({ product: String(p.label), SMB: Number(p.SMB), MM: Number(p.MM), ENT: Number(p.ENT), total: Number(p.SMB) + Number(p.MM) + Number(p.ENT) })).sort((x, y) => y.total - x.total);
+            const top = (k: "SMB" | "MM" | "ENT") => Math.max(...rows.map((r) => r[k]));
+            return (
+              <SimpleTable
+                head={["Product", "Total", "SMB", "MM", "ENT"]}
+                rows={rows.map((r, k) => [
+                  r.product,
+                  <CellBar key="t" value={r.total} max={rows[0].total} strong={k === 0} text={usd(r.total)} />,
+                  ...(["SMB", "MM", "ENT"] as const).map((g) => <span key={g} className={r[g] > 0 && r[g] === top(g) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{r[g] > 0 ? usd(r[g]) : "–"}</span>),
+                ])}
+              />
+            );
+          })()}
+          <SourceNote>Shaded = the largest product in that segment.</SourceNote>
             </div>
           </div>
         </Section>
@@ -143,7 +146,7 @@ export default async function RetentionPage() {
         <Section
           id="spend"
           title={`Blended CAC pays back in ${Math.round(avgPayback)} months`}
-          subtitle={`Q1–Q3 average. Healthy: payback under 18 months (the line) and a magic number above 0.75. Gross margin is assumed at ${pct(GROSS_MARGIN)}.`}
+          subtitle={`Q1–Q3 average. Planning benchmark: payback under 18 months (the line) and a magic number above 0.75. Gross margin is assumed at ${pct(GROSS_MARGIN)}.`}
           takeaway={`Do: hold spend per quarter steady until the FY27 hires are approved: ${low.quarter.slice(0, 2)} returned only ${low.magicNumber?.toFixed(2)}, ${(low.magicNumber ?? 0) < 0.75 ? "under" : "close to"} the 0.75 line. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable

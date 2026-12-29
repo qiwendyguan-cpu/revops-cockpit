@@ -92,7 +92,7 @@ export const METRICS = {
   },
   cycle: {
     label: "Sales cycle",
-    definition: "Average days from opportunity creation to Closed Won.",
+    definition: "Average days from opportunity creation to Closed Won. Funnel & velocity shows medians for each step instead.",
     source: "metrics.ts funnelBySource()",
   },
   acv: {

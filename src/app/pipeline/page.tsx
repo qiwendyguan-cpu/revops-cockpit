@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { WaterfallChart } from "@/components/charts";
-import { AttBar, attTone, CellBar, ChartLinks, PageHeader, Section, SimpleTable, Th, ZeroBar } from "@/components/ui";
+import { AttBar, attTone, CellBar, ChartLinks, PageHeader, Section, SimpleTable, SourceNote, Th, ZeroBar } from "@/components/ui";
 import { repCoaching } from "@/lib/coach";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
@@ -23,10 +23,10 @@ const miss = (v: number) => (Math.abs(v) < 0.005 ? "On target" : `${pct(Math.abs
 function L({ href, children, strong }: { href: string; children: React.ReactNode; strong?: boolean }) {
   // Nothing behind a zero, so it isn't a link.
   if (children === "$0") return <>{children}</>;
-  // One blue column per table; the other figures keep a dotted line so they still read as links.
-  const quiet = typeof children === "string" && !strong;
+  // A figure gets the number-link style; names and text links stay blue.
+  const quiet = typeof children === "string" && /^[−-]?\$/.test(children);
   return (
-    <Link className={quiet ? "underline decoration-black/30 decoration-dotted underline-offset-4 hover:text-link hover:decoration-solid" : `text-link hover:underline ${strong ? "font-medium" : ""}`} href={href}>
+    <Link className={quiet ? "num-link" : `text-link hover:underline ${strong ? "font-medium" : ""}`} href={href}>
       {children}
     </Link>
   );
@@ -43,7 +43,7 @@ export default function PipelinePage({ searchParams }: PageProps<"/pipeline">) {
     <>
       <PageHeader
         title="Pipeline & forecast"
-        lead="Where Q4 lands, who is short and what moved this week. Blue and underlined numbers open their deals."
+        lead="Where Q4 lands, who is short and what moved this week. Underlined numbers open their deals."
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading pipeline…</p>}>
         <PipelineBody searchParams={searchParams} />
@@ -81,12 +81,13 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const rank = new Map(coached.map((r, k) => [r.repId, k]));
   const aes = [...repScorecard(ds)].sort((a, b) => (rank.get(a.repId) ?? 99) - (rank.get(b.repId) ?? 99));
   // The full team is on Rep performance; this page lists who needs a conversation.
-  const focus = aes.filter((r) => attTone(r.projectedAttainment) !== "good" || r.flags.length > 0);
+  const focus = aes.filter((r) => (r.projectedAttainment ?? 0) < 0.75 || r.flags.length > 0);
   const pushedOut = wf.steps.find((s) => s.step === "Slipped out");
   const moved = wf.end - wf.start;
   const low = Math.min(...waterfallLevels(wfData));
   const axisFrom = low > 0.6 * wf.start ? Math.floor(low / 5e5) * 5e5 : 0;
 
+  const loose = w.risks.filter((x) => x.id.startsWith("loose-"));
   const shaky = atRiskDeals(ds, dataQualitySummary(ds).byRep.filter((r) => r.junkShare > 0.25).map((r) => r.ownerId));
   const need = (x: { requiredCoverage: number | null }) => Math.max(3, x.requiredCoverage ?? 3);
   const byShortfall = [...w.segments].sort((x, y) => (x.coverage ?? 0) / need(x) - (y.coverage ?? 0) / need(y));
@@ -98,7 +99,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        subtitle={`Won deals, plus open deals at each segment's past win rate. ${delta(w.forecast.change)} vs last week. The range comes from this method's week-7 misses in Q1–Q3.`}
         takeaway={(() => {
           const worst = [...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota)[0];
           const g = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0];
@@ -158,9 +158,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           </table>
         </ScrollArea>
         <p className="mt-2 text-sm">
+          {loose.map((x) => <span key={x.id}>The total includes about {usd(x.impact)} of overstatement from <Link className="text-link hover:underline" href={x.evidenceHref}>{x.title.split("'s ")[0]}</Link>. </span>)}
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
-          <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> from {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} rests on placeholder fields.
+          <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> from {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} have placeholder or blank fields.
         </p>
+        <SourceNote>{`Won deals, plus open deals at each segment's past win rate, whatever their stage. ${delta(w.forecast.change)} vs last week. The range comes from this method's week-7 misses in Q1–Q3.`}</SourceNote>
       </Section>
 
       {/* Coverage */}
@@ -170,7 +172,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           const short = byShortfall.filter((x) => (x.coverage ?? 0) < need(x));
           return short.length ? short.map((x) => `${x.segment} has ${ratioX(x.coverage)} coverage and needs ${ratioX(need(x))}`).join("; ") : "Every segment has the coverage it needs";
         })()}
-        subtitle="Open Q4 pipeline ÷ what's left of quota. Needed = 1 ÷ the segment's past win rate, and never under 3x. Win rates cover every new-logo SQO closed since November 2025."
         takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} work the late-stage deals this quarter and bring a Q1 pipeline plan to the next weekly review. Pipeline created now rarely closes in Q4.`}
       >
         <ScrollArea label="Coverage by segment">
@@ -225,6 +226,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </ScrollArea>
+        <SourceNote>{`Open Q4 pipeline ÷ what's left of quota. Needed = 1 ÷ the segment's past win rate, and never under 3x. Win rates cover SQOs closed since November 2025.`}</SourceNote>
       </Section>
 
       {/* Reps */}
@@ -333,7 +335,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         )}
         {stayed > 0 && <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{stayed} more {stayed === 1 ? "deal" : "deals"} pushed the date but {stayed === 1 ? "stays" : "stay"} in Q4.</p>}
         <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
-        <p className="mb-3 mt-0.5 text-xs text-ink-2">Rebuilt at week 7 of each past quarter. It can&apos;t see deals that slipped, so real misses would likely be larger.</p>
+        <p className="mb-3 mt-0.5 text-xs text-ink-2">All segments; the filter above doesn&apos;t change it. Rebuilt at week 7 of each past quarter. It can&apos;t see deals that slipped, so real misses would likely be larger.</p>
         <SimpleTable
           phoneHide={[2, 3, 4]}
           head={["Quarter", { label: "Our forecast, error", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}

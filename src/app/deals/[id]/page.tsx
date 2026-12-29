@@ -99,7 +99,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
           <dl className="mt-3 divide-y divide-black/5 text-sm sm:mt-1.5">
             {flags.map((f) => (
               <div key={f.code} className="grid gap-x-6 gap-y-0.5 py-2 last:pb-0 sm:grid-cols-2">
-                <dt><Pill tone={f.code === "slipped" ? "bad" : f.code === "stale" || f.code === "pushed" ? "warn" : "neutral"}>{f.label}</Pill> <span className="ml-1 text-ink-2">{f.reason}</span></dt>
+                <dt className="grid gap-x-3 gap-y-1 sm:grid-cols-[150px_1fr]"><span><Pill tone={f.code === "slipped" ? "bad" : f.code === "stale" || f.code === "pushed" ? "warn" : "neutral"}>{f.label}</Pill></span><span className="text-ink-2">{f.reason}</span></dt>
                 <dd><span className="font-medium sm:hidden">Ask: </span>{ask(f.code)}</dd>
               </div>
             ))}

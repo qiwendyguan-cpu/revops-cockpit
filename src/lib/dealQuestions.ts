@@ -3,7 +3,7 @@ import { dealQuality } from "./dataQuality";
 import type { Opportunity } from "./dataset";
 import { consistencyFlags } from "./dqReview";
 import { shortDate } from "./format";
-import { stageShort } from "./metrics";
+import { CURRENT_QUARTER, quarterOf, stageShort } from "./metrics";
 
 /** What a manager would ask out loud to fill each MEDDPICC field. */
 const QUESTION: Record<string, string> = {
@@ -28,8 +28,10 @@ const STUCK: Record<string, string> = {
 export function dealQuestion(o: Opportunity, code: string): string | null {
   if (o.isClosed) return null;
   if (code === "stale") return STUCK[o.stage[0]] ?? `What moves it out of ${stageShort(o.stage)} this week?`;
+  // Still in the quarter: ask about the date, not about winning the quarter back.
+  if (code === "slipped" && quarterOf(o.closeDate) !== CURRENT_QUARTER) return `What moved this to ${new Date(`${o.closeDate}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}, and what would bring it back into Q4?`;
   if (code === "pushed" || code === "slipped")
-    return o.prev && o.closeDate < o.prev.closeDate ? `What changed to bring the close date in from ${shortDate(o.prev.closeDate)}?` : "Why does the date keep moving, and what is the next dated step?";
+    return o.prev && o.closeDate < o.prev.closeDate ? `What changed to bring the close date in from ${shortDate(o.prev.closeDate)}?` : o.closeDatePushes > 1 ? "Why does the date keep moving, and what is the next dated step?" : `What moved the close date to ${shortDate(o.closeDate)}, and what is the next dated step?`;
   if (code === "meddpicc") {
     const gaps = dealQuality(o).fields.filter((f) => f.status !== "ok").map((f) => f.field);
     return gaps.length ? gaps.map((g) => QUESTION[g] ?? `What do we know about ${g.toLowerCase()}?`).slice(0, 3).join(" ") : null;

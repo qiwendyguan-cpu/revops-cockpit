@@ -96,7 +96,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: shortBy,
       impactLabel: `${usd(shortBy)} short (${s.segment}'s part of the Q4 gap, win-rate method)`,
       finding: `${s.segment} coverage is ${s.coverage.toFixed(1)}x on a ${usd(s.gap)} gap, ${usd(pace.shortfall)} of pipeline short of 3x (target 3x; historical win rate implies ${s.requiredCoverage?.toFixed(1)}x). ${s.segment} outbound fell from ${before.toFixed(1)} to ${after.toFixed(1)} new opps a month after mid-July.`,
-      why: s.coverage < 0.5 * (s.requiredCoverage ?? 3) ? "Coverage is under half of what it needs" : "Coverage is below what it needs",
+      why: `${late.length} late-stage deals, ${usd(sum(late.map((o) => o.amount)))}; coverage is ${s.coverage < 0.5 * (s.requiredCoverage ?? 3) ? "under half of" : "below"} what it needs`,
       evidence: `Coverage ${s.coverage.toFixed(1)}x vs ${s.requiredCoverage?.toFixed(1) ?? "3.0"}x needed`,
       rule: `Fires when a segment's coverage < ${RULES.coverage.threshold}x from week ${RULES.coverage.fromWeek} (now week ${week}).`,
       recommendation: `This quarter: run a close plan on the ${late.length} late-stage ${s.segment} deals, with an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so rebuilding ${s.segment} outbound belongs in the Q1 plan.`,

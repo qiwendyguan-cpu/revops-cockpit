@@ -77,7 +77,7 @@ export function AttBar({ value, max = 1.6, strong, tone, phoneBar = true }: { va
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(v), background: strong ? "#3f4d63" : "#8b9bb0" }} />
         <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(1) }} />
       </span>
-      <span className={`inline-block min-w-[58px] text-right ${strong ? "font-semibold" : ""}`}>{t === "good" ? text : <Pill tone={t}>{text}</Pill>}</span>
+      <span className={`inline-block min-w-[58px] text-right ${strong ? "font-semibold" : ""}`}>{t === "good" ? text : t === "warn" && !tone ? <span><span aria-hidden className="font-semibold text-[#7a5300]">! </span><span className="sr-only">Watch: </span>{text}</span> : <Pill tone={t}>{text}</Pill>}</span>
     </span>
   );
 }

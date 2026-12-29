@@ -2,7 +2,7 @@ import { stageShort } from "@/lib/metrics";
 import { ScrollArea } from "@/components/ScrollArea";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CellBar, PageHeader, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
+import { CellBar, PageHeader, Section, SourceNote, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { DqReview } from "@/components/DqReview";
 import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk } from "@/lib/dataQuality";
@@ -38,7 +38,6 @@ export default async function DataQualityPage() {
   }
   const junkValues = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 
-  const avgStage = dq.byStage.reduce((a, s) => a + (s.completeness ?? 0), 0) / Math.max(1, dq.byStage.length);
 
   return (
     <>
@@ -78,8 +77,8 @@ export default async function DataQualityPage() {
                     })()}
                   </td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} reference target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="text-link hover:underline" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{gaps(r.ownerId)}</Link></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="num-link" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="num-link" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{gaps(r.ownerId)}</Link></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
               ))}
@@ -93,22 +92,8 @@ export default async function DataQualityPage() {
             </tbody>
           </table>
         </ScrollArea>
-      </Section>
-
-      {/* 2. Where and when */}
-      <Section
-        id="trend"
-        title={`${stageShort(thinnest.stage)} is the least complete stage, at ${pct(thinnest.completeness)}`}
-        subtitle="Usable required fields ÷ required fields, by stage. The line marks the average."
-        takeaway={`Do: require usable fields before a deal enters ${stageShort(thinnest.stage)}. Owner: RevOps, live by December 1 with the placeholder block.`}
-      >
-        <div>
-        <SimpleTable
-          head={["Stage", { label: "Completeness", metric: "completeness" }, { label: "Deals", metric: "dqDeals" }]}
-          rows={dq.byStage.map((s) => [stageShort(s.stage), <CellBar key="b" value={s.completeness ?? 0} max={1} strong={s === thinnest} reference target={avgStage} text={pct(s.completeness)} />, s.deals])}
-        />
-        </div>
-        <p className="mt-3 text-sm">
+        <p id="trend" className="mt-4 scroll-mt-20 text-sm">
+          {stageShort(thinnest.stage)} is the least complete stage, at {pct(thinnest.completeness)}: require usable fields before a deal enters it.
           The score {avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"} over the year ({pct(avg(firstQ))} → {pct(avg(lastQ))}). No single field is the problem: every one is {pct(Math.min(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))}–{pct(Math.max(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))} usable.
         </p>
         <SourceNote>

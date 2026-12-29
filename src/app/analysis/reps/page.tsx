@@ -54,13 +54,13 @@ export default async function RepsPage() {
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. The line marks 100% of Q4 quota; ✕ is under 75%, ! is under 97% or overstated.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. <span className="hidden sm:inline">The line marks 100% of Q4 quota; </span>✕ is under 75%, ! is under 97% or overstated.</SourceNote>
         </Section>
 
         <Section
           id="attainment"
           title={`A healthy team has 60–70% of AEs at quota; this one has ${pct(dist.atOrAbove / Math.max(1, dist.measured))}`}
-          subtitle="FY2026 bookings ÷ quota to date, using each AE's ramped quota. Then how quickly this year's hires got going."
+          subtitle="60–70% is a planning benchmark. FY2026 bookings ÷ quota to date, using each AE's ramped quota. Then how quickly this year's hires got going."
           takeaway={`Do: raise win rates and pipeline before touching quota; the comp plan modeler shows how few AEs a lower quota helps. Ramped AEs book about ${usd(ramp.avgAnnualized)} a year each, ${ramp.productivity?.toFixed(1)}x their OTE. Owner: ${MANAGERS.RevOps} with the CRO, in the FY27 plan.`}
         >
           <div>

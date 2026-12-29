@@ -5,7 +5,7 @@
  * Every chart is paired with a table view by its caller.
  */
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   Bar,
   BarChart,
@@ -107,6 +107,8 @@ function waterfallRows(data: WaterfallDatum[], from0: number) {
 /** Steps are labelled with their change (signed), totals with their level. On phones the bars run sideways so names fit. */
 export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0, emphasis }: { data: WaterfallDatum[]; label: string; /** The step the title names. */ emphasis?: string; height?: number; /** Start the value axis here; say so in the subtitle. */ axisFrom?: number; hrefs?: Record<string, string> }) {
   const router = useRouter();
+  // The tooltip would cover the deal table that a click opens.
+  const [picked, setPicked] = useState(false);
   const phone = usePhone();
   const rows = waterfallRows(data.filter((d) => d.kind === "total" || d.value !== 0), axisFrom);
   const ticks = niceTicks(Math.max(...rows.map((r) => r.base + r.bar)), axisFrom, phone ? 3 : 5);
@@ -133,11 +135,11 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
   };
   return (
     <Frame label={`${label}. ${rows.map((r) => `${r.name} ${text(r)}`).join(", ")}`} height={phone ? 32 + rows.length * 32 : height}>
-      <BarChart data={rows} layout={phone ? "vertical" : "horizontal"} margin={phone ? { top: 0, right: 56, left: 0, bottom: 0 } : { top: 20, right: 8, left: 8, bottom: 0 }}>
+      <BarChart data={rows} onMouseLeave={() => setPicked(false)} layout={phone ? "vertical" : "horizontal"} margin={phone ? { top: 0, right: 56, left: 0, bottom: 0 } : { top: 20, right: 8, left: 8, bottom: 0 }}>
         <CartesianGrid vertical={phone} horizontal={!phone} stroke={C.grid} />
         {phone ? <XAxis type="number" {...axisProps} tickFormatter={money} {...scale} /> : <XAxis dataKey="name" {...axisProps} interval={0} />}
         {phone ? <YAxis type="category" dataKey="name" {...axisProps} width={86} interval={0} /> : <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} {...scale} />}
-        <Tooltip {...tooltipStyle} {...below(phone ? 32 + rows.length * 32 : height)} formatter={(_v, _n, item) => {
+        <Tooltip {...tooltipStyle} {...(picked ? { active: false } : {})} {...below(phone ? 32 + rows.length * 32 : height)} formatter={(_v, _n, item) => {
             const r = item.payload as (typeof rows)[number];
             const note = data.find((d) => d.name === r.name)?.note;
             const share = r.kind === "total" ? "" : `${Math.round((Math.abs(r.value) / Math.max(1, rows[0].value)) * 100)}% of ${/^[A-Z]{2}/.test(rows[0].name) ? rows[0].name : rows[0].name.toLowerCase()}`;
@@ -152,7 +154,10 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
           cursor={hrefs ? "pointer" : undefined}
           onClick={(d) => {
             const name = (d as unknown as { name?: string; payload?: { name: string } }).payload?.name ?? (d as unknown as { name?: string }).name;
-            if (hrefs && name && hrefs[name]) router.push(hrefs[name]);
+            if (hrefs && name && hrefs[name]) {
+              setPicked(true);
+              router.push(hrefs[name]);
+            }
           }}
           label={barLabel}
         >
@@ -234,7 +239,7 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
             const ty = short > 0 ? (h > 20 || d.hires === 0 ? y + 15 : y + h + 15) : y - 6;
             return (
               <g>
-                <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{label2(total)}</text>
+                <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{label2(total)}{!small && short === 0 && d.hires > 0 && <tspan fontWeight={400}>{`, ${money(d.hires)} from hires`}</tspan>}</text>
                 {short > 1000 && <text x={x + width / 2} y={line - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{small ? `−${money(short)}` : `${money(short)} short`}</text>}
               </g>
             );

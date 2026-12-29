@@ -61,7 +61,7 @@ export default async function Home() {
           );
         })()}
         {w.commit.now < w.forecast.value && (
-          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? `Even the high end, ${usd(w.forecast.high)}, misses quota. ` : ""}<span className="text-ink-2">The CRO decides before Thursday&apos;s forecast call.</span></p>
+          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end misses quota. " : ""}<span className="text-ink-2">The CRO decides before Thursday&apos;s forecast call.</span></p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
@@ -85,10 +85,10 @@ export default async function Home() {
               <span className="font-medium">Do: </span>
               {r.action}
             </p>
-            <p className="mt-1 text-xs text-ink-2">
+            <p className="mt-auto pt-2 text-xs text-ink-2">
               {r.owner} · {r.timing}
             </p>
-            <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit mt-auto self-start pt-2 text-xs font-medium text-link hover:underline">
+            <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit self-start pt-1 text-xs font-medium text-link hover:underline">
               {r.cta} →
             </Link>
           </article>

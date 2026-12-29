@@ -105,7 +105,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     <div className="space-y-4">
       {/* 1. What it costs: the CFO view */}
       <Section
-        title={isDefault && options[2].above <= team.length / 2 ? `Hold quota at 4x OTE: even at 3x, only ${options[2].above} of ${team.length} AEs reach 100%` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
+        title={isDefault && options[2].above <= team.length / 2 ? `Keep quota at 4x OTE: cutting it to 3x adds ${usd(options[2].commission - team.reduce((a, t) => a + t.commission, 0))} of commission, and only ${options[2].above - reached} more AEs reach quota` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
         subtitle={`${reached} of ${team.length} AEs reach quota on this design, and commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR. Based on FY26 bookings scaled to a full year.`}
         takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above <= team.length / 2 ? `keep quota at 4x. A 3x quota costs ${pct(options[2].cos, 1)} of new ARR and most AEs still miss, so fix win rate and pipeline first` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
@@ -123,6 +123,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
           rightFrom={1}
           phoneHide={[3]}
           head={["Quota ÷ OTE", "AEs at quota", "Commission", "Share of new ARR"]}
+          highlight={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).indexOf(c.quotaMultiple)}
           rows={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).map((m) => {
             const t = teamOn({ ...c, quotaMultiple: m });
             const comm = t.reduce((a, x) => a + x.commission, 0);
@@ -130,22 +131,22 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             return m === c.quotaMultiple ? cells.map((x) => <strong key={x}>{x}</strong>) : cells;
           })}
         />
-        <dl className="mt-5 text-sm">
-          {rails.map((g) => (
-            <div key={g.label} className="flex items-baseline justify-between gap-3 border-b border-black/5 py-1.5">
-              <dt className="text-ink-2">{g.label}</dt>
-              <dd className="tabular shrink-0 whitespace-nowrap text-right font-medium">
-                <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
-              </dd>
-            </div>
-          ))}
-        </dl>
         </div>
           <div>
             <h3 className="text-sm font-semibold">By AE on this design</h3>
             <SimpleTable rightFrom={1} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} max={1.2} tone={t.attainment < 0.5 ? "bad" : "good"} />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
+        <dl className="mt-5 grid gap-x-10 gap-y-3 border-t border-[#e4e6ea] pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          {rails.map((g) => (
+            <div key={g.label}>
+              <dt className="text-xs text-ink-2">{g.label}</dt>
+              <dd className="tabular mt-0.5 font-medium">
+                <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
+              </dd>
+            </div>
+          ))}
+        </dl>
         <SourceNote>✕ is under half of quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
       </Section>
 
@@ -176,7 +177,6 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
               </div>
             ))}
           </div>
-          <p aria-live="polite" className="tabular mt-4 rounded-md bg-[#f6f7f9] px-3 py-2 text-sm"><span className="font-medium">Team on this design: </span>{reached} of {team.length} AEs reach quota, {usd(team.reduce((a, t) => a + t.commission, 0))} commission, {pct(costOfSales, 1)} of new ARR.</p>
           </div>
           <div className="order-1 lg:order-2 lg:col-span-2">
             <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />

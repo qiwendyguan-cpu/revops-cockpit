@@ -25,7 +25,7 @@ function Diverge({ value }: { value: number }) {
   const half = Math.min(50, (Math.abs(value) / 0.5) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-7 rounded-sm bg-black/[.06] sm:w-28">
+      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-28">
         <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
@@ -67,7 +67,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
     <div className="space-y-4">
       <Section
         title={moves.length ? `${name(richest.ownerId).split(" ")[0]}'s book is ${pct(richest.deviation)} richer than average; move ${moves.length} account${moves.length === 1 ? "" : "s"} to even it out` : `${segment} books are balanced; no moves needed`}
-        takeaway={moves.length ? `Do: approve these moves before Q1 planning. Accounts with an open deal stay where they are. Owner: ${managerOf(segment)}, by December 1.` : undefined}
+        takeaway={moves.length ? `Do: check the fit weights below, then approve these moves. Accounts with an open deal stay where they are. Owner: ${managerOf(segment)}, by December 1.` : undefined}
         subtitle={`Each AE's prospects, scored for account quality, against the ${segment} average.${moves.length ? ` After the moves, books are ${after.cv < 0.05 ? "nearly even" : "closer to even"}.` : ""}`}
         actions={
           <div role="group" aria-label="Segment" className="flex gap-1 text-xs">
@@ -166,18 +166,12 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           )}
         </div>
         </div>
-      </Section>
-
-      <div>
-        <Section
-          title="What makes an account a good fit"
-          takeaway="Do: review the weights once a quarter against closed SQOs, and lock them before Q1 books are assigned. Owner: RevOps, by December 1."
-          subtitle={(() => {
+        <h3 className="mt-6 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">What makes an account a good fit</h3>
+        <p className="mb-3 mt-0.5 text-xs text-ink-2">{(() => {
             const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
             const spread = `closed SQOs win A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
             return A > B && B > C && A - C >= 0.08 ? `These weights predict outcomes: ${spread}.` : `These weights only partly predict outcomes (${spread}).`;
-          })()}
-        >
+          })()} Move a slider to change what counts.</p>
           <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
             {W.map(({ key, label }) => (
               <div key={key}>
@@ -190,8 +184,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             ))}
           </div>
           <SourceNote>Score = 20 base + industry + CRM + size + funding − layoffs, capped 0–100. Tier A ≥ 70, B ≥ 45, C below.</SourceNote>
-        </Section>
-      </div>
+      </Section>
     </div>
   );
 }

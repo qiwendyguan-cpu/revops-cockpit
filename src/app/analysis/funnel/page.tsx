@@ -67,12 +67,12 @@ export default async function FunnelPage() {
   ];
   return (
     <>
-      <PageHeader title="Funnel & velocity" lead="Where deals are won, lost and stale. New logo, FY2026 to date." />
+      <PageHeader title="Funnel & velocity" lead="Where deals are won, lost and stale. New-logo leads created Nov 2025 – Nov 2026." />
       <div className="space-y-4">
         <Section
           id="funnel"
           title={`${best.key} leads become wins at ${pct(best.leadToWon, 1)}, against ${rest.map((r) => `${pct(r.leadToWon, 1)} ${r.key.toLowerCase()}`).join(" and ")}`}
-          subtitle="From lead to won deal. Pick a source or segment; arrow size is not to scale."
+          subtitle="From lead to won deal. Recent leads may still close. Arrow size is not to scale."
           takeaway={`Do: set a ${best.key.toLowerCase()}-sourced target in the FY27 plan of ${RULES.partner.targetShare * 100}% of new-logo opportunities; today it is ${pct(partnerShare)}. ${best.key} sources bring ${pct(src.find((r) => r.key === best.key)!.leads / bySource.at(-1)!.leads)} of leads but convert best at every step. Owner: ${MANAGERS.Partnerships}, in FY27 planning (December).`}
         >
           <Suspense fallback={<p className="text-sm text-ink-2">Loading funnel…</p>}>
@@ -114,13 +114,19 @@ export default async function FunnelPage() {
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`Stage-to-stage conversion of ${all.deals} closed new-logo SQOs. The last step is the move to Closed Won. The dashed line marks the average (${pct(avg(all.steps.map((x) => x.rate ?? 0)))}); shaded = lowest in its segment.`}
+          subtitle={`${all.deals} closed new-logo SQOs. The dashed line marks the average (${pct(avg(all.steps.map((x) => x.rate ?? 0)))}); shaded = lowest in its segment.`}
           takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
             head={["Stage", "Move on (all)", ...SEGMENTS.map((s) => `${s}`), "Lost here", "Stale now"]}
             rows={all.steps.map((st, k) => [
-              stageShort(st.stage),
+              <span key="n">
+                {stageShort(st.stage)}
+                {(() => {
+                  const low = segFunnels.filter(({ f }) => f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)));
+                  return low.length > 0 && <span className="block text-xs text-ink-2 sm:hidden">Lowest for {low.map(({ s, f }) => `${s} ${pct(f.steps[k].rate)}`).join(", ")}</span>;
+                })()}
+              </span>,
               <CellBar key="b" value={st.rate ?? 0} max={1} strong={st === worst} reference target={avg(all.steps.map((x) => x.rate ?? 0))} text={pct(st.rate)} />,
               ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
               st.lostHere,
@@ -128,15 +134,15 @@ export default async function FunnelPage() {
             ])}
           />
           <h3 className="mt-6 text-sm font-semibold">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <p className="mt-1 text-sm">
-            {reasons[0].deals / reasons.reduce((a, r) => a + r.deals, 0) < 0.33 ? "No single reason dominates: " : "Most common first: "}
-            {reasons.map((r, k) => (
-              <span key={r.reason}>
-                {k > 0 && ", "}
-                <Link className="text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason.toLowerCase()}</Link> {r.deals}
-              </span>
-            ))}.
-          </p>
+          <p className="mb-2 mt-0.5 text-xs text-ink-2">{reasons[0].deals / reasons.reduce((a, r) => a + r.deals, 0) < 0.33 ? "No single reason dominates." : "Most common first."}</p>
+          <ul className="grid gap-x-10 text-sm sm:grid-cols-2">
+            {reasons.map((r) => (
+              <li key={r.reason} className="flex min-h-9 items-center justify-between gap-3 border-b border-black/5">
+                <Link className="text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link>
+                <CellBar value={r.deals} max={reasons[0].deals} text={String(r.deals)} />
+              </li>
+            ))}
+          </ul>
         </Section>
 
         <Section
