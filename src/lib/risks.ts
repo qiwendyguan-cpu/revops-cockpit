@@ -283,7 +283,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const flags: DealFlag[] = [];
   if (o.stageEnteredDate && p75[o.stage] !== undefined) {
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
-    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${stageShort(o.stage)} (3 in 4 are at ${p75[o.stage]} or less).` });
+    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${stageShort(o.stage)}; most deals take ${p75[o.stage]} or less.` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
   if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: quarterOf(o.prev.closeDate) !== quarterOf(o.closeDate) ? "Slipped a quarter" : "Pushed this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });

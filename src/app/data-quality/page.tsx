@@ -24,6 +24,11 @@ export default async function DataQualityPage() {
   const worst = reps.filter((r) => r.junkShare > 0.25);
   const atRisk = worst.reduce((a, r) => a + r.openAtRisk, 0);
   const atRiskIds = atRiskDeals(ds, worst.map((r) => r.ownerId)).map((o) => o.oppId);
+  const total = (k: "ok" | "junk" | "required") => reps.reduce((a, r) => a + r[k], 0);
+  const allJunk = total("junk") / Math.max(1, total("ok") + total("junk"));
+  const allDone = total("ok") / Math.max(1, total("required"));
+  const issues = new Set(dq.dealsWithIssues);
+  const gaps = (owner: string) => ds.opportunities.filter((o) => o.ownerId === owner && issues.has(o.oppId)).length;
   const thinnest = [...dq.byStage].sort((a, b) => (a.completeness ?? 1) - (b.completeness ?? 1))[0];
   // Most common placeholder values, so the rule can be audited.
   const counts = new Map<string, number>();
@@ -45,8 +50,8 @@ export default async function DataQualityPage() {
       <div className="space-y-4">
       {/* 1. Who: placeholder-heavy reps */}
       <Section
-        title={`${usd(atRisk)} of late-stage pipeline rests on placeholders from ${worst.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")}`}
-        subtitle={`Share of filled-in fields that say TBD, N/A or similar; red is over 25%. Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
+        title={`${usd(atRisk)} of late-stage pipeline has placeholder or blank fields, from ${worst.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")}`}
+        subtitle={`${usd(reps.reduce((a, r) => a + r.openAtRisk, 0))} across all owners. Placeholders: the share of filled-in fields that say TBD, N/A or similar; red is over 25% (the dashed line). Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
         takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >
         <ScrollArea label="Data quality by owner">
@@ -56,7 +61,7 @@ export default async function DataQualityPage() {
                 <Th>Owner</Th>
                 <Th right metric="placeholderShare" className="max-sm:[&_button]:hidden">Placeholders</Th>
                 <Th right metric="stageAtRisk"><span className="sm:hidden">At risk</span><span className="hidden sm:inline">Late-stage, placeholder or blank</span></Th>
-                <Th right metric="dqDeals">Deals</Th>
+                <Th right metric="dqDeals">Deals with gaps</Th>
                 <Th right metric="completeness">Completeness</Th>
               </tr>
             </thead>
@@ -72,18 +77,18 @@ export default async function DataQualityPage() {
                       return role && role !== "AE" ? <span className="ml-1 hidden text-xs font-normal text-ink-2 sm:inline">{role}</span> : null;
                     })()}
                   </td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} reference target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="text-link hover:underline" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{r.deals}</Link></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{gaps(r.ownerId)}</Link></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
               ))}
               <tr className="font-medium">
                 <td className="h-9 px-2 py-1 sm:px-3">All owners</td>
-                <td />
+                <td className="h-9 px-2 py-1 text-right sm:px-3">{pct(allJunk)}</td>
                 <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(reps.reduce((a, r) => a + r.openAtRisk, 0))}</td>
-                <td className="h-9 px-2 py-1 text-right sm:px-3">{reps.reduce((a, r) => a + r.deals, 0)}</td>
-                <td />
+                <td className="h-9 px-2 py-1 text-right sm:px-3">{reps.reduce((a, r) => a + gaps(r.ownerId), 0)}</td>
+                <td className="h-9 px-2 py-1 text-right sm:px-3">{pct(allDone)}</td>
               </tr>
             </tbody>
           </table>
@@ -97,10 +102,10 @@ export default async function DataQualityPage() {
         subtitle="Usable required fields ÷ required fields, by stage. The line marks the average."
         takeaway={`Do: require usable fields before a deal enters ${stageShort(thinnest.stage)}. Owner: RevOps, live by December 1 with the placeholder block.`}
       >
-        <div className="max-w-[760px]">
+        <div>
         <SimpleTable
           head={["Stage", { label: "Completeness", metric: "completeness" }, { label: "Deals", metric: "dqDeals" }]}
-          rows={dq.byStage.map((s) => [stageShort(s.stage), <CellBar key="b" wide value={s.completeness ?? 0} max={1} strong={s === thinnest} target={avgStage} text={pct(s.completeness)} />, s.deals])}
+          rows={dq.byStage.map((s) => [stageShort(s.stage), <CellBar key="b" value={s.completeness ?? 0} max={1} strong={s === thinnest} reference target={avgStage} text={pct(s.completeness)} />, s.deals])}
         />
         </div>
         <p className="mt-3 text-sm">

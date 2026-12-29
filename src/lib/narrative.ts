@@ -72,6 +72,7 @@ export function templateNarrative(w: Wbr): NarrativeResult {
     body: {
       headline: `${w.quarter} is ${w.status} against quota.`,
       bullets: [
+        { text: `We forecast ${usd(w.forecast.value)} against ${usd(w.quota)}, ${usd(w.shortfall)} short.`, cites: ["forecast.value", "quota", "shortfall"] },
         { text: `We closed ${usd(wonDelta)} this week, taking won to ${usd(w.won.now)}.`, cites: ["won.now", "won.prev"] },
         { text: `Enterprise created ${usd(w.segments[ent].pace.runRate)} a week of pipeline closing in Q4 over the last four weeks, so the quarter rests on its late-stage deals; outbound is a Q1 fix.`, cites: [`segments[${ent}].pace`] },
       ],

@@ -23,8 +23,10 @@ const miss = (v: number) => (Math.abs(v) < 0.005 ? "On target" : `${pct(Math.abs
 function L({ href, children, strong }: { href: string; children: React.ReactNode; strong?: boolean }) {
   // Nothing behind a zero, so it isn't a link.
   if (children === "$0") return <>{children}</>;
+  // One blue column per table; the other figures keep a dotted line so they still read as links.
+  const quiet = typeof children === "string" && !strong;
   return (
-    <Link className={`text-link hover:underline ${strong ? "font-medium" : ""}`} href={href}>
+    <Link className={quiet ? "underline decoration-black/30 decoration-dotted underline-offset-4 hover:text-link hover:decoration-solid" : `text-link hover:underline ${strong ? "font-medium" : ""}`} href={href}>
       {children}
     </Link>
   );
@@ -41,7 +43,7 @@ export default function PipelinePage({ searchParams }: PageProps<"/pipeline">) {
     <>
       <PageHeader
         title="Pipeline & forecast"
-        lead="Where Q4 lands, who is short and what moved this week. Blue numbers open their deals."
+        lead="Where Q4 lands, who is short and what moved this week. Blue and underlined numbers open their deals."
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading pipeline…</p>}>
         <PipelineBody searchParams={searchParams} />
@@ -96,7 +98,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        subtitle={`Won deals, plus open deals at the rate each segment has closed them. ${delta(w.forecast.change)} vs last week. Managers commit ${usd(w.commit.now)}: closed won plus only the deals reps have called.`}
+        subtitle={`Won deals, plus open deals at each segment's past win rate. ${delta(w.forecast.change)} vs last week. The range comes from this method's week-7 misses in Q1–Q3.`}
         takeaway={(() => {
           const worst = [...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota)[0];
           const g = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0];
@@ -128,12 +130,10 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(s.quota)}</td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
-                      <Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, status: "won", type: "New Logo", quarter: "current", title: `${s.segment} closed won this quarter` })}>
-                        {usd(s.won)}
-                      </Link>
+                      <L href={dealsHref({ segment: s.segment, status: "won", type: "New Logo", quarter: "current", title: `${s.segment} closed won this quarter` })}>{usd(s.won)}</L>
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
-                      <Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, forecast: "commit", type: "New Logo", quarter: "current", title: `${s.segment} Commit (won + open Commit)` })}>{usd(s.commit)}</Link>
+                      <L href={dealsHref({ segment: s.segment, forecast: "commit", type: "New Logo", quarter: "current", title: `${s.segment} Commit (won + open Commit)` })}>{usd(s.commit)}</L>
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       <L href={dealsHref({ segment: s.segment, forecast: "bestcase", type: "New Logo", quarter: "current", title: `${s.segment} Best Case (won + Commit + Best Case)` })}>{usd(s.bestCase)}</L>
@@ -143,12 +143,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               })}
               <tr className="border-t border-black/20 font-semibold">
                 <td className="h-9 px-2 py-1 sm:px-3">Total</td>
-                <td className="h-9 px-2 py-1 sm:px-3 text-right"><L href={openQ4()}>{usd(w.forecast.value)}</L></td>
+                <td className="h-9 px-2 py-1 sm:px-3 text-right"><L strong href={openQ4()}>{usd(w.forecast.value)}</L></td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right"><AttBar value={w.forecast.attainment} /></td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(w.quota)}</td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right"><L href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>{usd(w.won.now)}</L></td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right">
-                  <Link className="text-link hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit (won + open Commit)" })}>{usd(w.commit.now)}</Link>
+                  <L href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit (won + open Commit)" })}>{usd(w.commit.now)}</L>
                 </td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right">
                   <L href={dealsHref({ forecast: "bestcase", type: "New Logo", quarter: "current", title: "Best Case (won + Commit + Best Case)" })}>{usd(w.bestCase.now)}</L>
@@ -161,13 +161,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
           <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> from {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} rests on placeholder fields.
         </p>
-        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM default</h3>
-        <p className="mb-3 mt-0.5 text-xs text-ink-2">Rebuilt at week 7 of each past quarter. It can&apos;t see deals that slipped, so real misses would likely be larger.</p>
-        <SimpleTable
-          phoneHide={[2, 3, 4]}
-          head={["Quarter", { label: "Our forecast, error", metric: "forecastAccuracy" }, { label: "CRM default, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
-          rows={backtest(ds).map((b) => [<span key="q">{b.quarter}<span className="block text-xs text-ink-2 sm:hidden">CRM: {miss(b.error)}</span></span>, <ZeroBar key="f" value={b.winRateError} max={0.6} text={miss(b.winRateError)} />, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
-        />
       </Section>
 
       {/* Coverage */}
@@ -201,7 +194,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 const ratio = (s.coverage ?? 0) / need(s);
                 return (
                   <tr key={s.segment} className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
-                    <td className="px-2 py-1 font-medium sm:px-3">{s.segment}</td>
+                    <td className="px-2 py-1 font-medium sm:px-3">{s.segment}<span className="block text-xs font-normal text-ink-2 sm:hidden">needs {ratioX(need(s))}</span></td>
                     <td className="px-2 py-1 text-right sm:px-3">
                       <CellBar value={s.coverage ?? 0} max={5} target={need(s)} tone={ratio >= 1 ? "neutral" : ratio >= 0.85 ? "warn" : "bad"} text={ratioX(s.coverage)} />
                     </td>
@@ -264,12 +257,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="px-2 py-1 font-medium sm:px-3">
                     <L strong href={oneOnOne(r.repId, r.repName)}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
-                    <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{coach.get(r.repId)?.text}</span>
+                    <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{coach.get(r.repId)?.text}{r.flags.includes("Loose qualification") ? "; overstated" : ""}</span>
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3">
                     {r.flags.includes("Loose qualification") ? (
                       // The forecast applies the segment win rate; this AE wins far less, so the % is overstated.
-                      <span title="Uses the segment win rate; this AE wins far less, so the real figure is lower."><AttBar value={r.projectedAttainment} tone="warn" phoneBar={false} /><span className="block text-xs text-ink-2">overstated</span></span>
+                      <span title="Uses the segment win rate; this AE wins far less, so the real figure is lower."><AttBar value={r.projectedAttainment} tone="warn" phoneBar={false} /></span>
                     ) : (
                       <AttBar value={r.projectedAttainment} phoneBar={false} />
                     )}
@@ -277,7 +270,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
                     {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">{coach.get(r.repId)?.text}</span> : coach.get(r.repId)?.text}
                     {nextDeal.get(r.repId) && <span className="text-xs text-ink-2"> ({nextDeal.get(r.repId)!.accountName}, {usd(nextDeal.get(r.repId)!.amount)})</span>}
-                    {r.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (wins {pct(r.conv.winRate)})</span>}
+                    {r.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (forecast overstated: wins {pct(r.conv.winRate)})</span>}
                     {r.ramp && r.flags.includes("Behind ramp") && <span className="text-xs text-ink-2"> ({r.ramp.sqos} of {r.ramp.target} SQOs)</span>}
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3"><L href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })}>{usd(r.winRateForecast)}</L></td>
@@ -339,6 +332,13 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           </div>
         )}
         {stayed > 0 && <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{stayed} more {stayed === 1 ? "deal" : "deals"} pushed the date but {stayed === 1 ? "stays" : "stay"} in Q4.</p>}
+        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
+        <p className="mb-3 mt-0.5 text-xs text-ink-2">Rebuilt at week 7 of each past quarter. It can&apos;t see deals that slipped, so real misses would likely be larger.</p>
+        <SimpleTable
+          phoneHide={[2, 3, 4]}
+          head={["Quarter", { label: "Our forecast, error", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
+          rows={backtest(ds).map((b) => [<span key="q">{b.quarter}<span className="block text-xs text-ink-2 sm:hidden">CRM: {miss(b.error)}</span></span>, <ZeroBar key="f" value={b.winRateError} max={0.6} text={miss(b.winRateError)} />, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
+        />
       </Section>
     </div>
   );

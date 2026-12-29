@@ -336,7 +336,7 @@ export const METRICS = {
     source: "analysis.ts pipelineCreatedByWeek()",
   },
   stageMethod: {
-    label: "CRM default forecast",
+    label: "CRM stage-probability forecast",
     definition: "What the CRM shows out of the box: closed won + each open deal × a fixed probability for its stage (10% Qualified, 25% Demo, 50% POC, 75% Proposal). Shown to compare with our forecast.",
     source: "history.ts backtest()",
   },

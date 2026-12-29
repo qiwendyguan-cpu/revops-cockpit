@@ -31,7 +31,7 @@ export default async function RepsPage() {
           id="aes"
           title={`Start with ${first[0]}, ${first[1]} and ${first[2]}; ${dist.atOrAbove} of ${dist.measured} AEs ${dist.atOrAbove === 1 ? "is" : "are"} at quota for the year`}
           subtitle={`Furthest from Q4 quota first, after any overstated forecast. Activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
-          takeaway={`Do: ${rows.slice(0, 3).map((r) => `${r.repName.split(" ")[0]}, ${r.coach.text.charAt(0).toLowerCase() + r.coach.text.slice(1)}`).join("; ")}, in this week's 1:1s. Owner: ${[...new Set(rows.slice(0, 3).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}.`}
+          takeaway={`Do: cover these three in this week's 1:1s; the table gives each action. Owner: ${[...new Set(rows.slice(0, 3).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}.`}
         >
           <SimpleTable
             leftCols={[3]}
@@ -41,11 +41,11 @@ export default async function RepsPage() {
               <span key="n">
                 <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
-                <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
+                <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.coach.text}{r.score?.flags.includes("Loose qualification") ? "; overstated" : ""}</span>
               </span>,
               <span key="q">
                 <AttBar phoneBar={false} value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
-                {r.score?.flags.includes("Loose qualification") && <span className="block text-xs text-ink-2">overstated</span>}
+                
               </span>,
               pct(r.attainment),
               <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
@@ -86,7 +86,7 @@ export default async function RepsPage() {
             head={["SDR", "Held rate", "Booked", "Held"]}
             rows={sdrs.map((s) => [
               <span key="n" className="sm:inline-block sm:min-w-[200px]">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
-              <CellBar key="h" wide value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
+              <CellBar key="h" value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
               s.booked,
               s.held,
             ])}

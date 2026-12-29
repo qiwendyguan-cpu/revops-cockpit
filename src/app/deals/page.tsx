@@ -7,7 +7,7 @@ import { BackLink } from "@/components/BackLink";
 import { PageHeader, Pill, Th } from "@/components/ui";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
-import { repeatPushers, winRates } from "@/lib/analysis";
+import { repeatPushers } from "@/lib/analysis";
 import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
 import { repCoaching } from "@/lib/coach";
 import { lossQuestion, openingFacts, openingQuestion } from "@/lib/dealQuestions";
@@ -80,13 +80,14 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const p75 = stageAgeP75(ds);
   const moving = (o: Opportunity) => dealFlags(o, p75).some((x) => x.code === "stale" || x.code === "pushed" || x.code === "slipped");
   const segs = segmentCoverage(ds);
-  const team = winRates(ds).team;
   const winRate = (s: string) => 1 / (segs.find((x) => x.segment === s)?.requiredCoverage ?? 3);
   const needed = (s: string) => Math.max(3, segs.find((x) => x.segment === s)?.requiredCoverage ?? 3);
+  // Flagged Commit deals come first: the forecast call starts with them.
+  const tier = (o: Opportunity) => (!moving(o) ? 2 : o.forecastCategory === "Commit" ? 0 : 1);
   const settled = (o: Opportunity) => (o.isWon ? 1 : o.isClosed ? 2 : 0);
   // The default list opens with the deals that need a look; a drill keeps its largest deals first.
   const bySort = { amount: () => 0, close: (a: Opportunity, b: Opportunity) => a.closeDate.localeCompare(b.closeDate), stage: (a: Opportunity, b: Opportunity) => b.stage.localeCompare(a.stage) };
-  const deals = applyDealFilters(ds, f).sort((a, b) => (f.sort ? bySort[f.sort](a, b) : isBare ? Number(moving(b)) - Number(moving(a)) : f.owner ? settled(a) - settled(b) || Number(moving(b)) - Number(moving(a)) : 0) || b.amount - a.amount);
+  const deals = applyDealFilters(ds, f).sort((a, b) => (f.sort ? bySort[f.sort](a, b) : isBare ? tier(a) - tier(b) : f.owner ? settled(a) - settled(b) || Number(moving(b)) - Number(moving(a)) : 0) || b.amount - a.amount);
   const flagged = deals.filter(moving).length;
   const rep = f.owner ? repCoaching(ds).find((r) => r.repId === f.owner) : undefined;
   // "Close late-stage deals" lists the deals nearest to signing; other points list the flagged ones.
@@ -172,6 +173,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             const k = Object.keys(patch)[0] as keyof DealFilters;
             const on = f[k] === patch[k];
             const next = { ...f, title: f.ids || f.slipped ? f.title : undefined, ...(k === "forecast" ? { status: undefined } : {}), ...(on ? { [k]: undefined } : patch) };
+            // On a preset list, a chip that would leave nothing is not offered.
+            if (!on && f.ids && applyDealFilters(ds, next).length === 0) return null;
             const href = dealsHref(next);
             return (
               <Link key={label} aria-current={on ? "true" : undefined} href={href === "/deals" ? "/deals?all=1" : href} className={segment(on)}>
@@ -227,13 +230,13 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         <section aria-label={`1:1 with ${rep.repName}`} className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <h2 className="lead-title font-semibold">For the 1:1 with {rep.repName.split(" ")[0]}: {rep.coach.text.charAt(0).toLowerCase() + rep.coach.text.slice(1)}</h2>
           <p className="mt-1 text-sm">{askRep} <span className="text-ink-2">({MANAGERS[rep.segment]}, this week)</span></p>
-          <dl className="tabular mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          <dl className="tabular mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:flex sm:flex-wrap sm:gap-x-8 sm:gap-y-2">
             {[
               ["FY26 attainment", pct(rep.attainment), "of quota to date"],
               ["Q4 forecast", usd(rep.score?.winRateForecast ?? 0), `${pct(rep.score?.projectedAttainment ?? null)} of quota${rep.score?.flags.includes("Loose qualification") ? `, overstated by ${usd(computeRisks(ds).find((x) => x.id === `loose-${rep.repId}`)?.impact ?? 0)}` : ""}`],
               ["Q4 won", usd(rep.score?.won ?? 0), `commit ${usd(rep.score?.commit ?? 0)}`],
               ["Coverage", ratioX(rep.score?.coverage ?? null), `needs ${ratioX(needed(rep.segment))}`],
-              ["Win rate", rep.win?.closed ? pct(rep.win.winRate) : "–", `team ${pct(team)}`],
+              ["Win rate", rep.win?.closed ? pct(rep.win.winRate) : "–", `${rep.segment} team ${pct(winRate(rep.segment))}`],
               ...(rep.score?.ramp ? [["Ramp SQOs", `${rep.score.ramp.sqos} of ${rep.score.ramp.target}`, "in the first 180 days"]] : []),
               ["Meetings a week", rep.act ? rep.act.meetings.toFixed(1) : "–", rep.act?.vsPeers ? `activity ${pct(rep.act.vsPeers)} of peers` : ""],
             ].map(([k, v, note]) => (
@@ -247,7 +250,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
           {defend.length > 0 && <AskList title="Commit deals to defend" deals={defend} note={(o) => `Closes ${day(o)}. ${facts(o)}`} question={topQuestion} />}
           {rest.length > 0 && (
             <AskList
-              title={losses ? "The last three losses" : "Deals to ask about first"}
+              title={losses ? "The last three losses" : defend.length ? "Other deals to ask about" : "Deals to ask about first"}
               deals={rest}
               note={(o) => losses ? `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.` : `${closing ? `${stageShort(o.stage)}, closes ${day(o)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? "Slipped to next quarter, so not in the table below. " : ""}${facts(o)}`}
               question={losses ? lossQuestion : topQuestion}
@@ -278,7 +281,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             <tbody>
               {deals.slice(0, PAGE).map((o, i) => {
                 // The opening view lists flagged deals first; a heading marks where they end.
-                const group = isBare && !f.sort && (i === 0 || i === flagged) ? (i < flagged ? `Stale, pushed or slipped (${flagged})` : `The rest (${deals.length - flagged})`) : null;
+                const group = isBare && !f.sort && (i === 0 || tier(o) !== tier(deals[i - 1])) ? `${["In Commit and flagged", "Other flagged deals", "No date or stage flags"][tier(o)]} (${deals.filter((x) => tier(x) === tier(o)).length})` : null;
                 const warn = (x: { code: string; label: string }) => x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" || x.label === "Pushed this week";
                 const flags = dealFlags(o, p75).sort((a, b) => Number(b.code === "slipped") - Number(a.code === "slipped") || Number(warn(a)) - Number(warn(b)));
                 // One colour per kind of flag: a lost quarter is red, a stalled or moving deal amber, tidy-up grey.
@@ -317,7 +320,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                         {flags.length > 1 && <span className="self-center text-xs text-ink-2" title={flags.slice(1).map((x) => x.label).join(", ")}>+{flags.length - 1}</span>}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}
-                      {flags[0] && <div className="mt-0.5 hidden text-xs text-ink-2 sm:block">{flags[0].reason}</div>}
+                      {flags[0] && <div title={flags[0].reason} className="mt-0.5 hidden text-xs text-ink-2 sm:line-clamp-1">{flags[0].reason.replace(/^(\d+) days in (.+); most deals take (\d+).*/, (_, d, stage, p) => `${d} days in ${stage}, ${Number(d) - Number(p)} over the norm.`)}</div>}
                     </td>
                   </tr>
                   </Fragment>

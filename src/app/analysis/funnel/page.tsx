@@ -9,7 +9,8 @@ import { getDataset } from "@/lib/data";
 import { pct, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
 import { applyDealFilters } from "@/lib/dealQuery";
-import { SEGMENTS, stageFunnel, stageShort } from "@/lib/metrics";
+import { funnelBySource, SEGMENTS, stageFunnel, stageShort } from "@/lib/metrics";
+import { RULES } from "@/lib/risks";
 import { MANAGERS, managerOf } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Funnel & velocity" };
@@ -23,6 +24,7 @@ export default async function FunnelPage() {
   const src = bySource.filter((r) => r.key !== "Total");
   const best = [...src].sort((a, b) => (b.leadToWon ?? 0) - (a.leadToWon ?? 0))[0];
   const rest = src.filter((r) => r.key !== best.key);
+  const partnerShare = funnelBySource(ds).find((x) => x.source === best.key)?.shareOfNewLogoOpps ?? 0;
   const all = stageFunnel(ds);
   const segFunnels = SEGMENTS.map((s) => ({ s, f: stageFunnel(ds, (o) => o.segment === s) }));
   const worst = all.steps.reduce((a, b) => ((b.rate ?? 1) < (a.rate ?? 1) ? b : a));
@@ -71,7 +73,7 @@ export default async function FunnelPage() {
           id="funnel"
           title={`${best.key} leads become wins at ${pct(best.leadToWon, 1)}, against ${rest.map((r) => `${pct(r.leadToWon, 1)} ${r.key.toLowerCase()}`).join(" and ")}`}
           subtitle="From lead to won deal. Pick a source or segment; arrow size is not to scale."
-          takeaway={`Do: set a ${best.key.toLowerCase()}-sourced target in the FY27 plan; it is ${pct(src.find((r) => r.key === best.key)!.leads / bySource.at(-1)!.leads)} of leads but converts best at every step. Owner: ${MANAGERS.Partnerships}, with Q1 planning.`}
+          takeaway={`Do: set a ${best.key.toLowerCase()}-sourced target in the FY27 plan of ${RULES.partner.targetShare * 100}% of new-logo opportunities; today it is ${pct(partnerShare)}. ${best.key} sources bring ${pct(src.find((r) => r.key === best.key)!.leads / bySource.at(-1)!.leads)} of leads but convert best at every step. Owner: ${MANAGERS.Partnerships}, in FY27 planning (December).`}
         >
           <Suspense fallback={<p className="text-sm text-ink-2">Loading funnel…</p>}>
             <FunnelArrows groups={groups} best={best.key} />
@@ -81,7 +83,7 @@ export default async function FunnelPage() {
         <Section
           id="created"
           title={`Pipeline creation: ${[...created].sort((a, b) => (a.change ?? 0) - (b.change ?? 0)).map((c) => `${c.s} ${(c.change ?? 0) >= 0 ? "rose" : "fell"} ${pct(Math.abs(c.change ?? 0))}`).join(", ")}`}
-          subtitle={`${usd(recent)} a week in total over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before. Dashed lines are averages; the last 4 weeks are shaded. All three share one scale.`}
+          subtitle={`${usd(recent)} a week in total over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before. Dashed lines are averages; the last 4 weeks are shaded.`}
           takeaway={falling.length ? `Do: rebuild ${falling.map((c) => c.s).join(" and ")} pipeline creation for next quarter. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")}, plan by the next weekly review.` : undefined}
         >
           {/* One chart per segment on a shared axis, so the segment that fell is visible */}
@@ -112,14 +114,14 @@ export default async function FunnelPage() {
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`Stage-to-stage conversion of ${all.deals} closed new-logo SQOs. The last step is the move to Closed Won. The line marks the average (${pct(avg(all.steps.map((x) => x.rate ?? 0)))}); shaded = lowest in its segment.`}
+          subtitle={`Stage-to-stage conversion of ${all.deals} closed new-logo SQOs. The last step is the move to Closed Won. The dashed line marks the average (${pct(avg(all.steps.map((x) => x.rate ?? 0)))}); shaded = lowest in its segment.`}
           takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
             head={["Stage", "Move on (all)", ...SEGMENTS.map((s) => `${s}`), "Lost here", "Stale now"]}
             rows={all.steps.map((st, k) => [
               stageShort(st.stage),
-              <CellBar key="b" value={st.rate ?? 0} max={1} strong={st === worst} target={avg(all.steps.map((x) => x.rate ?? 0))} text={pct(st.rate)} />,
+              <CellBar key="b" value={st.rate ?? 0} max={1} strong={st === worst} reference target={avg(all.steps.map((x) => x.rate ?? 0))} text={pct(st.rate)} />,
               ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
               st.lostHere,
               stuckLink(st.stage),

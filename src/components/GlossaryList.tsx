@@ -23,7 +23,7 @@ export function GlossaryList({ terms }: { terms: { term: string; definition: str
       />
       {q && <button type="button" aria-label="Clear the search" onClick={() => setQ("")} className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-2 hover:bg-black/5"><X aria-hidden size={16} /></button>}
       </div>
-      <nav aria-label="Jump to a letter" className="-ml-[9px] mt-3 flex flex-wrap gap-1 border-b border-black/[.08] bg-white py-2 text-sm lg:sticky lg:top-14 lg:z-10">
+      <nav aria-label="Jump to a letter" className="mt-3 flex flex-wrap gap-1 border-b border-black/[.08] bg-white py-2 text-sm lg:sticky lg:top-14 lg:z-10">
         {letters.map((l) => (
           <a key={l} href={`#letter-${l}`} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-link hover:bg-black/5">{l}</a>
         ))}

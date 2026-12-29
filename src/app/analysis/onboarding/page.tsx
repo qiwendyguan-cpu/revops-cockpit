@@ -76,7 +76,7 @@ export default async function OnboardingPage() {
             head={["AE", "Complete handoffs", "Missing notes", "Deals"]}
             rows={byAe.map((a) => [
               <Link key="n" className="text-link hover:underline" href={oneOnOne(ds.reps.find((r) => r.repName === a.repName)!.repId, a.repName)}>{a.repName}</Link>,
-              <CellBar key="r" wide value={a.rate ?? 0} max={1} target={0.85} tone={(a.rate ?? 0) < 0.5 ? "bad" : (a.rate ?? 0) < 0.8 ? "warn" : "neutral"} text={pct(a.rate)} />,
+              <CellBar key="r" value={a.rate ?? 0} max={1} target={0.85} tone={(a.rate ?? 0) < 0.5 ? "bad" : (a.rate ?? 0) < 0.8 ? "warn" : "neutral"} text={pct(a.rate)} />,
               a.missing.length ? <Link key="m" className="text-link hover:underline" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.missing.length}</Link> : 0,
               a.deals,
             ])}
@@ -89,12 +89,12 @@ export default async function OnboardingPage() {
         <Section
           id="segments"
           title={`${worstSeg.segment} goes live on time least often (${pct(worstSeg.onTime)}); the median ${worstSeg.segment} customer is live in ${Math.round(worstSeg.medianDays ?? 0)} days vs a ${worstSeg.target}-day target`}
-          subtitle="Live customers only. On time = live within the segment target; red is under 30%."
+          subtitle="Live customers only. On time = live within the segment target; red is under 30%. The line marks the target."
           takeaway={`Do: book the ${worstSeg.segment} kickoff before signature, and start the security questionnaire at Proposal. Owner: ${[...new Set(open.filter((o) => o.segment === worstSeg.segment).map((o) => repName(o.amId)))].join(" and ") || "the AM"} (AM) with the AE, from the next close.`}
         >
           <SimpleTable
-            head={["Segment", "On time", "Median days to live", "Target (days)", "Deals won", "Live", "Not live yet"]}
-            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} target={0.3} tone={(s.onTime ?? 0) < 0.3 ? "bad" : "neutral"} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
+            head={["Segment", "Median vs target", "On time", "Median days to live", "Target (days)", "Deals won", "Live", "Not live yet"]}
+            rows={segs.map((s) => [s.segment, <CellBar key="o" value={(s.medianDays ?? 0) / s.target} max={2.5} target={1} text={s.medianDays === null ? "–" : `${(s.medianDays / s.target).toFixed(2)}x`} />, (s.onTime ?? 0) < 0.3 ? <Pill key="p" tone="bad">{pct(s.onTime)}</Pill> : pct(s.onTime), s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
           />
         </Section>
       </div>

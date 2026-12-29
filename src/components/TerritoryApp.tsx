@@ -25,7 +25,7 @@ function Diverge({ value }: { value: number }) {
   const half = Math.min(50, (Math.abs(value) / 0.5) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-7 rounded-sm bg-black/[.06] sm:w-16">
+      <span aria-hidden className="relative inline-block h-2.5 w-7 rounded-sm bg-black/[.06] sm:w-28">
         <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
@@ -95,6 +95,9 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                   `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
                 ])}
             />
+            <div className="mt-2">
+            <SourceNote>Amber = more than 15% from the average. Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
+            </div>
           </div>
           <div>
             <h3 className="text-sm font-semibold">Suggested moves</h3>
@@ -104,12 +107,12 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
               <SimpleTable
                 rightFrom={2}
                 head={["Account", "From → to", { label: "Points", metric: "icpPoints" }]}
-                rows={moves.map((m) => [m.accountName, <span key="m"><span className="sm:hidden">{name(m.from).split(" ")[0]} → {name(m.to).split(" ")[0]}</span><span className="hidden sm:inline">{name(m.from)} → {name(m.to)}</span></span>, m.points.toFixed(0)])}
+                phoneHide={[2]}
+                rows={moves.map((m) => [<span key="a">{m.accountName}<span className="block text-xs text-ink-2 sm:hidden">{m.points.toFixed(0)} points</span></span>, <span key="m"><span className="sm:hidden">{name(m.from).split(" ")[0]} → {name(m.to).split(" ")[0]}</span><span className="hidden sm:inline">{name(m.from)} → {name(m.to)}</span></span>, m.points.toFixed(0)])}
               />
             )}
           </div>
         </div>
-        <SourceNote>Amber = more than 15% from the average. Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
       </Section>
 
       <Section title={`Top 8 ${segment} prospects with no open deal, by fit score`} subtitle="Ties go to the larger company. Click an account to see its score." takeaway={moves.length ? `Do: each owner opens these accounts this week; where a move is suggested, the new owner opens it once approved. Owner: ${managerOf(segment)}, checked in the next 1:1s.` : `Do: each owner opens these accounts this week. Owner: ${managerOf(segment)}, checked in the next 1:1s.`}>

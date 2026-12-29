@@ -67,7 +67,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       </nav>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:gap-8">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">{o.accountName}</h1>
+          <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-tight">{o.accountName}</h1>
           <p className="mt-1 text-sm text-ink-2">
             {o.oppId} · {o.type} · {o.segment} · {o.source} · owner {o.ownerName}
           </p>
@@ -85,7 +85,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
           )}
         </div>
         <div className="shrink-0 sm:text-right">
-          <div className="tabular text-[22px] font-semibold">{usd(o.amount, { exact: true })}</div>
+          <div className="tabular text-[22px] font-semibold sm:text-[24px]">{usd(o.amount, { exact: true })}</div>
           <Pill tone={o.isWon ? "good" : "neutral"}>{status}</Pill>
           <p className="mt-1 text-sm text-ink-2">{o.isClosed ? `Closed ${shortDate(o.closeDate)}` : `${stageName(o.stage)} · ${o.forecastCategory} · closes ${shortDate(o.closeDate).split(",")[0]}`}</p>
         </div>
@@ -94,7 +94,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       {flags.length > 0 && (
         <div className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <h2 className="lead-title font-semibold">{nextStep && doubts.length ? `${shortDate(o.closeDate).split(",")[0]} is at risk: ${doubts.join(", ")}` : nextStep ? `Ask ${first} before Thursday's forecast call` : "Why this deal is flagged"}</h2>
-          {nextStep && <p className="mt-1 text-[13px] text-ink-2">{MANAGERS[o.segment] ?? "The manager"} asks {first} before Thursday&apos;s forecast call.</p>}
+          {nextStep && <p className="mt-1 text-sm text-ink-2">{MANAGERS[o.segment] ?? "The manager"} asks {first} before Thursday&apos;s forecast call.</p>}
           <div aria-hidden className="mt-3 hidden gap-x-6 text-xs font-medium text-ink-2 sm:grid sm:grid-cols-2"><span>What we see</span><span>{nextStep ? `Ask ${first}` : "Question"}</span></div>
           <dl className="mt-3 divide-y divide-black/5 text-sm sm:mt-1.5">
             {flags.map((f) => (
@@ -124,7 +124,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
                 f.status === "ok" && misfit.has(f.field) ? (
                   <Pill key={f.field} tone="warn">Check</Pill>
                 ) : (
-                  <Pill key={f.field} tone={f.status === "ok" ? "good" : f.status === "junk" ? "bad" : "warn"}>{f.status === "ok" ? "OK" : f.status === "junk" ? "Placeholder" : "Blank"}</Pill>
+                  <Pill key={f.field} tone={f.status === "ok" ? "good" : "warn"}>{f.status === "ok" ? "OK" : f.status === "junk" ? "Placeholder" : "Blank"}</Pill>
                 ),
                 <span key="v" className="text-ink-2">{f.value ?? "–"}</span>,
               ])}
@@ -147,7 +147,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <dt className="text-ink-2">
               Days in stage <InfoTip metric="stageAge" />
             </dt>
-            <dd>{age !== null ? `${age} (3 in 4 are at ${p75[o.stage] ?? "–"} or less)` : "–"}</dd>
+            <dd>{age !== null ? `${age} (most take ${p75[o.stage] ?? "–"} or less)` : "–"}</dd>
             <dt className="text-ink-2">Close date pushes</dt>
             <dd>{o.closeDatePushes}</dd>
             <dt className="text-ink-2">Weight in the forecast</dt>

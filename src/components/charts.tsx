@@ -291,7 +291,7 @@ export function StackedBars({
         <Tooltip {...tooltipStyle} {...below(height)} labelFormatter={(l, p) => (p?.[0] && keys.length === 1 ? `Week of ${l}` : p?.[0] ? `${l} · total ${money(sum(p[0].payload as Record<string, string | number>))}` : String(l))} formatter={(v, n) => [money(Number(v)), String(n)]} />
         {legend && <Legend wrapperStyle={{ fontSize: 12 }} iconType="square" formatter={legendText} />}
         {keys.map((k, i) => (
-          <Bar key={k.key} dataKey={k.key} name={k.name} stackId="s" fill={k.color} stroke="#fff" strokeWidth={max ? 0 : 1} minPointSize={max ? 2 : 0} isAnimationActive={false} radius={i === keys.length - 1 ? [2, 2, 0, 0] : 0}
+          <Bar key={k.key} dataKey={k.key} name={k.name} stackId="s" fill={k.color} stroke="#fff" strokeWidth={max ? 0 : 1} minPointSize={(v) => (max && Number(v) > 0 ? 2 : 0)} isAnimationActive={false} radius={i === keys.length - 1 ? [2, 2, 0, 0] : 0}
             label={totals || values ? (props: unknown) => {
               const { x, y, width, height: h, index } = props as { x: number; y: number; width: number; height: number; index: number };
               const v = Number(data[index]?.[k.key] ?? 0);

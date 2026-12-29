@@ -33,6 +33,8 @@ export default async function Home() {
         {(() => {
           const max = Math.max(w.quota, w.forecast.value);
           const at = (v: number) => `${(v / max) * 100}%`;
+          // Commit is named only where its label has room between Won and Forecast.
+          const showCommit = w.commit.now > w.won.now + max * 0.18 && w.commit.now < w.forecast.value - max * 0.18;
           return (
             <div className="mt-4">
               {/* The names sit under the bar, so the gap is named above it */}
@@ -41,15 +43,17 @@ export default async function Home() {
                   <span className="absolute -translate-x-1/2" style={{ left: at((w.forecast.value + w.quota) / 2) }}>Gap</span>
                 </div>
               )}
-              <div role="img" aria-label={`Won ${usd(w.won.now)}, forecast ${usd(w.forecast.value)}, quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
+              <div role="img" aria-label={`Won ${usd(w.won.now)}, commit ${usd(w.commit.now)}, forecast ${usd(w.forecast.value)}, quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
                 {w.shortfall > 0 && <span className="absolute inset-y-0 rounded-sm bg-[#f6d5d5]" style={{ left: at(w.forecast.value), width: at(w.shortfall) }} />}
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#4c5b73]" style={{ width: at(w.won.now) }} />
+                {showCommit && <span className="absolute inset-y-0 w-0.5 bg-white" style={{ left: at(w.commit.now) }} />}
                 <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(w.quota) }} />
               </div>
               {/* Each mark is named where it ends; the headline already gives the amounts */}
               <div aria-hidden className="relative mt-2 h-8 text-xs text-ink-2 sm:h-4">
                 <span className="absolute left-0 whitespace-nowrap">Won<span className="block sm:inline"> {usd(w.won.now)}</span></span>
+                {showCommit && <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.commit.now) }}>Commit<span className="block text-right sm:inline"> {usd(w.commit.now)}</span></span>}
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast<span className="block text-right sm:inline"> {usd(w.forecast.value)}</span></span>
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota<span className="block text-right sm:inline"> {usd(w.quota)}</span></span>
               </div>
@@ -57,7 +61,7 @@ export default async function Home() {
           );
         })()}
         {w.commit.now < w.forecast.value && (
-          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. The range is {usd(w.forecast.low)}–{usd(w.forecast.high)}{w.forecast.high < w.quota ? ", so even the high end misses quota" : ""}. <span className="text-ink-2">The CRO decides before Thursday&apos;s forecast call.</span></p>
+          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? `Even the high end, ${usd(w.forecast.high)}, misses quota. ` : ""}<span className="text-ink-2">The CRO decides before Thursday&apos;s forecast call.</span></p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
@@ -73,7 +77,7 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
-              <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.id === "slipped" ? "Left the quarter" : r.impactLabel.split(" (")[0]}</Pill>
+              <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.id.startsWith("coverage-") ? "Biggest gap" : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
             <p className="mt-0.5 text-xs text-ink-2">{r.why}</p>
@@ -100,7 +104,7 @@ export default async function Home() {
               <p className="text-xs font-semibold text-ink">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
               <p className="mt-1 text-sm font-medium">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
-              <p className="mt-0.5 text-xs text-ink-2">{r.owner} · {r.timing}</p>
+              <p className="mt-0.5 text-xs text-ink-2">{r.owner}{/forecast call/.test(r.timing) ? "" : ` · ${r.timing}`}</p>
               <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit mt-auto pt-1 text-xs font-medium text-link hover:underline">{r.cta} →</Link>
             </li>
           ))}

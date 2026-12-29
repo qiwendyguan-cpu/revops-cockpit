@@ -84,8 +84,8 @@ main .space-y-4 > .grid:first-child > .grid:first-child > section > div:first-ch
   main .lead-title,
   main .space-y-4 > section:first-child > div:first-child h2,
   main .space-y-4 > .grid:first-child > .grid:first-child > section > div:first-child h2 {
-    font-size: 18px;
-    line-height: 26px;
+    font-size: 20px;
+    line-height: 28px;
   }
 }
 
@@ -199,4 +199,13 @@ main .flex > * {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
+}
+
+/* On phones a wide table shows a thin, light scrollbar set apart from its last row. */
+@media (max-width: 639px) {
+  [data-scrolls] {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+    padding-bottom: 10px;
+  }
 }

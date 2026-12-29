@@ -47,7 +47,7 @@ export default async function RetentionPage() {
         <Section
           id="churn-risk"
           title={`${risk.accounts.length} low-health customers renew in the next 180 days: ${usd(riskTotal)} of ARR, mostly ${[...risk.bySegment].sort((a, c) => c.arrAtRisk - a.arrAtRisk)[0].segment}`}
-          subtitle="Active customers who renew in the next 180 days with a health score under 50 (the line)."
+          subtitle="Active customers who renew in the next 180 days with a health score under 50 (the dashed line)."
           takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first. Owner: ${[...new Set(risk.accounts.map((r) => amOf(r.accountId)))].join(" and ")} (AMs), ${renewals[0].accountName} (renews ${shortDate(renewals[0].renewalDate!).split(",")[0]}) by November 17, the rest by November 27.`}
         >
           <SimpleTable
@@ -60,7 +60,7 @@ export default async function RetentionPage() {
                   <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">Health {r.healthScore} of 100</span></span>,
                   shortDate(r.renewalDate!).split(",")[0],
                   usd(r.arrNow),
-                  <CellBar key="h" value={r.healthScore ?? 0} max={100} target={50} strong={r === lowest} text={String(r.healthScore ?? "–")} />,
+                  <CellBar key="h" value={r.healthScore ?? 0} max={100} reference target={50} strong={r === lowest} text={String(r.healthScore ?? "–")} />,
                   amOf(r.accountId),
                 ];
               })}
@@ -90,7 +90,7 @@ export default async function RetentionPage() {
             head={["Segment", { label: "Gross", metric: "grr" }, { label: "Net", metric: "nrr" }, { label: "Customers kept", metric: "logoRetention" }, "Customers lost", "ARR a year ago", "ARR lost"]}
             rows={[...segs, all].map((r) => [
               r.segment === "All" ? <strong key="a">All</strong> : r.segment,
-              Math.round((r.grr ?? 0) * 100) >= 90 ? pct(r.grr) : <Pill key="g" tone={Math.round((r.grr ?? 0) * 100) >= 85 ? "warn" : "bad"}>{pct(r.grr)}</Pill>,
+              <CellBar key="g" value={r.grr ?? 0} max={1} target={0.9} tone={Math.round((r.grr ?? 0) * 100) >= 90 ? "neutral" : Math.round((r.grr ?? 0) * 100) >= 85 ? "warn" : "bad"} text={pct(r.grr)} />,
               pct(r.nrr),
               pct(r.logoRetention),
               r.churnedCustomers,
@@ -98,7 +98,7 @@ export default async function RetentionPage() {
               usd(r.contraction + r.churn),
             ])}
           />
-          <SourceNote>Gross retention: amber is under 90%, red under 85%. The plan keeps {pct(planNrr)} NRR because this year&apos;s expansion came on a small starting book.</SourceNote>
+          <SourceNote>Gross retention: the line marks the 90% goal; amber is under 90%, red under 85%. The plan keeps {pct(planNrr)} NRR because this year&apos;s expansion came on a small starting book.</SourceNote>
         </Section>
 
         <Section

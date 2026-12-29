@@ -22,8 +22,8 @@ export interface FunnelGroup {
   listHref: string;
 }
 
-// One slate for all four: a ramp would read as a value scale. 6:1 against white text.
-const FILL = ["#4c5b73", "#4c5b73", "#4c5b73", "#4c5b73"];
+// One slate for the three steps and a darker one for the outcome; a full ramp would read as a value scale.
+const FILL = ["#566680", "#566680", "#566680", "#2e394b"];
 
 /**
  * Lead → SQL → SQO → Won as a row of arrows (a column of down-arrows on phones). Each arrow shows the
@@ -81,7 +81,7 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
             {/* Conversion badge between this arrow and the next */}
             {k < rates.length && (
               <div className="z-10 -my-3 flex justify-center md:-mx-3 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
-                <span className={`rounded-full border ${rates[k].value === Math.min(...rates.map((x) => x.value ?? 1)) ? "border-black/10 font-semibold" : "border-black/10"} bg-white px-3 py-1 text-center md:min-w-[92px] text-xs shadow-sm`}>
+                <span className={`rounded-full border ${rates[k].value === Math.min(...rates.map((x) => x.value ?? 1)) ? "border-ink/50" : "border-black/10"} bg-white px-3 py-1 text-center md:min-w-[92px] text-xs shadow-sm`}>
                   <span className="tabular block text-sm font-semibold text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
                 </span>

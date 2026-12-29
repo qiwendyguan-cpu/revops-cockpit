@@ -90,6 +90,9 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   });
   const reached = team.filter((t) => t.attainment >= 0.995).length;
   const isDefault = KNOBS.every((k) => c[k.field] === DEFAULT_COMP[k.field]);
+  const baseTeam = teamOn(DEFAULT_COMP);
+  const reachedDelta = reached - baseTeam.filter((t) => t.attainment >= 0.995).length;
+  const delta = team.reduce((a, t) => a + t.commission, 0) - baseTeam.reduce((a, t) => a + t.commission, 0);
   const teamBooked = team.reduce((a, t) => a + t.booked, 0);
   const costOfSales = team.reduce((a, t) => a + t.commission, 0) / Math.max(1, teamBooked);
   const atPlan = reps.reduce((a, r) => {
@@ -108,6 +111,13 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       >
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         <div>
+        {!isDefault && (
+          <p aria-live="polite" className="tabular mb-3 text-sm">
+            <span className="font-medium">Against the current plan: </span>
+            {reachedDelta > 0 ? "+" : reachedDelta < 0 ? "−" : ""}{Math.abs(reachedDelta)} AEs at quota, {delta < 0 ? "−" : "+"}{usd(Math.abs(delta))} of commission.{" "}
+            <button type="button" onClick={() => edit(Object.fromEntries(KNOBS.map((k) => [k.key, null])))} className="font-medium text-link hover:underline">Reset to the current plan</button>
+          </p>
+        )}
         <h3 className="text-sm font-semibold">What a different quota does</h3>
         <SimpleTable
           rightFrom={1}
@@ -133,10 +143,10 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
           <div>
             <h3 className="text-sm font-semibold">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} max={1.2} strong={t.attainment >= 0.995} />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} max={1.2} tone={t.attainment < 0.5 ? "bad" : "good"} />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
-        <SourceNote>If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
+        <SourceNote>✕ is under half of quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
       </Section>
 
       {/* 2. What one AE earns: the design on the left, the pay on the right */}
