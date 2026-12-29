@@ -1,4 +1,4 @@
-import { ArrowUpDown, X } from "lucide-react";
+import { ArrowUpDown, Check, X } from "lucide-react";
 import { ScrollArea } from "@/components/ScrollArea";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { PageHeader, Pill, Th, type Tone } from "@/components/ui";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
 import { repeatPushers } from "@/lib/analysis";
-import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
+import { applyDealFilters, many, parseDealFilters } from "@/lib/dealQuery";
 import { dealQuality } from "@/lib/dataQuality";
 import { repCoaching } from "@/lib/coach";
 import { lossQuestion, openingFacts, openingQuestion, signerQuestion } from "@/lib/dealQuestions";
@@ -24,7 +24,7 @@ import { MANAGERS } from "@/lib/team";
 export async function generateMetadata({ searchParams }: PageProps<"/deals">): Promise<Metadata> {
   const { owner, ids } = await searchParams;
   const rep = owner && !ids ? (await getDataset()).reps.find((r) => r.repId === owner) : undefined;
-  return { title: rep ? `${rep.repName}: 1:1` : "Deal inspection" };
+  return { title: rep ? `${rep.repName}: 1:1` : "Deals" };
 }
 const PAGE = 150;
 
@@ -82,6 +82,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   // Sorting keeps the opening view, its title and its order of flags as the fallback.
   const isBare = Object.keys(sp).every((k) => k === "sort");
   const f = isBare ? { status: "open", quarter: "current", type: "New Logo", sort: parseDealFilters(sp).sort } as ReturnType<typeof parseDealFilters> : parseDealFilters(sp);
+  const segments = many(f.segment);
+  const flags = many(f.flag);
   const ds = await getDataset();
   const p75 = stageAgeP75(ds);
   const moving = (o: Opportunity) => dealFlags(o, p75).some((x) => x.code === "stale" || x.code === "pushed" || x.code === "slipped");
@@ -94,7 +96,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const flaggedDeal = (o: Opportunity) => moving(o) || weak(o);
   const tier = (o: Opportunity) => (o.forecastCategory === "Commit" ? 0 : flaggedDeal(o) ? 1 : 2);
   // A list opened for one reason shows that reason first on every row.
-  const leadFlag = f.flag ?? (f.dq || /placeholder|MEDDPICC/i.test(f.title ?? "") ? "meddpicc" : undefined);
+  const leadFlag = flags[0] ?? (f.dq || /placeholder|MEDDPICC/i.test(f.title ?? "") ? "meddpicc" : undefined);
   const settled = (o: Opportunity) => (o.isWon ? 1 : o.isClosed ? 2 : 0);
   // The default list opens with the deals that need a look; a drill keeps its largest deals first.
   const bySort = { amount: () => 0, close: (a: Opportunity, b: Opportunity) => a.closeDate.localeCompare(b.closeDate), stage: (a: Opportunity, b: Opportunity) => b.stage.localeCompare(a.stage) };
@@ -127,8 +129,10 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const lossWhy = [...new Set(top.map((o) => (o.lossReason ?? "no reason logged").toLowerCase()))];
   const askRep = !rep ? "" : losses && top.length > 1 ? `The last ${top.length} losses had ${lossWhy.length === 1 ? "one reason" : `${lossWhy.length} reasons`}: ${lossWhy.join(", ")}. Agree one change to discovery.${record}` : rep.coach.text === "Qualify harder" && top[0] ? `Re-qualify the ${q4Open.length} open Q4 deals (${usd(q4Sum)}) against the exit criteria, starting with ${(defend[0] ?? top[0]).accountName}${defend[0] ? ", the largest in Commit" : ""}.${record}` : short ? `Work the late-stage deals for Q4, and agree a weekly SQO goal to build Q1 pipeline.` : closing && top.length ? `Set a dated next step on ${top.map((o) => o.accountName).join(", ")}.` : rep.coach.ask;
   // Opened from a forecast number: show how the listed deals turn into it.
-  const onlyForecast = !isBare && f.status === "open" && f.type === "New Logo" && f.quarter === "current" && !f.ids && !f.flag && !f.dq && !f.source && !f.stage;
-  const segRow = f.segment ? segs.find((s) => s.segment === f.segment) : undefined;
+  const onlyForecast = !isBare && f.status === "open" && f.type === "New Logo" && f.quarter === "current" && !f.ids && !f.flag && !f.dq && !f.forecast && !f.source && !f.stage;
+  const segRow = segments.length === 1 ? segs.find((s) => s.segment === segments[0]) : undefined;
+  const shownSegs = segments.length ? segs.filter((s) => segments.includes(s.segment)) : segs;
+  const segName = segments.join(" and ").replace(" and ", segments.length > 2 ? ", " : " and ");
   const wonHref = dealsHref({ segment: f.segment, owner: f.owner, status: "won", type: "New Logo", quarter: "current", title: `${rep?.repName ?? f.segment ?? "All"}: closed won this quarter` });
   const bridge = !onlyForecast ? null : rep?.score ? { won: rep.score.won, open: rep.score.openPipeline, rate: winRate(rep.segment), out: rep.score.winRateForecast } : segRow ? { won: segRow.won, open: segRow.openPipeline, rate: winRate(segRow.segment), out: winRateForecast(ds, segRow.segment) } : null;
   const total = deals.reduce((a, o) => a + o.amount, 0);
@@ -137,21 +141,21 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
   const active = (Object.keys(LABELS) as (keyof DealFilters)[]).filter((k) => f[k] !== undefined);
   // A filter with its own button below is switched there, so it gets no chip.
-  const chips = active.filter((k) => !((k === "segment" && !f.owner) || (k === "status" && f.status === "open") || (k === "quarter" && f.quarter === "current") || (k === "forecast" && f.forecast === "commit") || (k === "type" && f.type === "New Logo") || k === "flag" || k === "dq"));
+  const chips = active.filter((k) => !((k === "segment" && !f.owner) || (k === "status" && f.status === "open") || (k === "quarter" && f.quarter === "current") || (k === "forecast" && f.forecast === "commit") || (k === "type" && f.type === "New Logo") || k === "flag"));
   const without = (k: keyof DealFilters) => {
     const href = dealsHref({ ...f, [k]: undefined, title: (f.ids && k !== "ids") || (f.slipped && k !== "slipped") ? f.title : undefined });
     return href === "/deals" ? "/deals?all=1" : href;
   };
   // A quick filter inside a drill narrows it: the title counts what is left and names the filter.
-  const quick = f.ids || f.slipped ? [f.segment, f.status === "open" ? "open" : undefined, f.quarter && !/quarter|Q4/.test(f.title ?? "") ? "closing Q4" : undefined, f.forecast, f.flag === "stale" ? "stale" : f.flag === "pushed" ? "pushed 2+ times" : undefined, f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
+  const quick = f.ids || f.slipped ? [segName, f.status === "open" ? "open" : undefined, f.quarter && !/quarter|Q4/.test(f.title ?? "") ? "closing Q4" : undefined, f.forecast, flags.map((x) => (x === "pushed" ? "pushed 2+ times" : x)).join(" or "), f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
   // The count in a preset title is only true until it is narrowed.
   const drill = f.title && quick.length ? `${f.title.replace(/^The \d+ /, "The ").replace(/^\d+ (\w)/, (_, c: string) => c.toUpperCase())}: ${quick.join(", ")}` : f.title;
   const valueLabel = (k: keyof DealFilters) =>
-    k === "owner" ? repName(f.owner!) : k === "quarter" ? "Q4 FY2026" : k === "ids" ? `${f.ids!.length} selected` : k === "slipped" || k === "sqo" ? "yes" : String(f[k]);
+    k === "owner" ? repName(f.owner!) : k === "quarter" ? "Q4 FY2026" : k === "dq" ? "MEDDPICC gaps" : k === "ids" ? `${f.ids!.length} selected` : k === "slipped" || k === "sqo" ? "yes" : String(f[k]);
 
   // Simple filters read as a sentence: "9 open ENT deals closing in Q4".
   const simple = active.every((k) => ["segment", "status", "quarter", "type"].includes(k));
-  const count = `${deals.length} ${[f.status, f.segment, f.type === "New Logo" ? "new-logo" : f.type === "Expansion" ? "expansion" : undefined].filter(Boolean).join(" ")}`.trim();
+  const count = `${deals.length} ${[f.status, segName, f.type === "New Logo" ? "new-logo" : f.type === "Expansion" ? "expansion" : undefined].filter(Boolean).join(" ")}`.trim();
   const plainTitle = simple ? `${count} deal${deals.length === 1 ? "" : "s"}${f.quarter ? " closing in Q4" : ""}` : `${deals.length} deal${deals.length === 1 ? " matches" : "s match"} these filters`;
 
   const sortLink = (key: NonNullable<DealFilters["sort"]>, label: string, arrow: string) => (
@@ -203,35 +207,41 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             </Link>
           )}
         </div>}
-        <div className="flex items-center gap-1.5 flex-wrap whitespace-nowrap text-xs">
-          <span className="font-medium text-ink-2">Show:</span>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 whitespace-nowrap text-xs">
           {(
             [
-              ...(f.owner ? [] : SEGMENTS.map((s) => [s, { segment: s }] as [string, DealFilters])),
-              ["New logo", { type: "New Logo" }],
-              ["Open", { status: "open" }],
-              ["Closing Q4", { quarter: "current" }],
-              ["Commit", { forecast: "commit" }],
-              ["Stale", { flag: "stale" }],
-              ["Pushed 2+ times", { flag: "pushed" }],
-              ["MEDDPICC gaps", { dq: "issues" }],
-            ] as [string, DealFilters][]
-          ).map(([label, patch]) => {
-            const k = Object.keys(patch)[0] as keyof DealFilters;
-            const on = f[k] === patch[k];
-            const next = { ...f, title: f.ids || f.slipped ? f.title : undefined, ...(on ? { [k]: undefined } : patch) };
-            // On a preset list, a chip that would leave nothing is not offered.
-            if (!on && f.ids && applyDealFilters(ds, next).length === 0) return null;
-            const href = dealsHref(next);
-            return (
-              <Link replace key={label} aria-current={on ? "true" : undefined} href={href === "/deals" ? "/deals?all=1" : href} className={segment(on)}>
-                {label}
-              </Link>
-            );
-          })}
-          <Link className={segment(false)} href="/deals?all=1">All deals</Link>
+              ...(f.owner ? [] : [["Segment", SEGMENTS.map((s) => [s, "segment", s])]]),
+              ["Only", [["New logo", "type", "New Logo"], ["Open", "status", "open"], ["Closing Q4", "quarter", "current"], ["Commit", "forecast", "commit"]]],
+              ["Flagged", [["Stale", "flag", "stale"], ["Pushed 2+ times", "flag", "pushed"]]],
+            ] as [string, [string, keyof DealFilters, string][]][]
+          ).map(([name, options]) => (
+            <div key={name} role="group" aria-label={name} className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium text-ink-2">{name}:</span>
+              {options.map(([label, k, value]) => {
+                // Segments and flags add up (any of them matches); the others each narrow the list.
+                const several = k === "segment" ? segments : k === "flag" ? flags : undefined;
+                const on = several ? several.includes(value) : f[k] === value;
+                const rest = several && options.map((o) => o[2]).filter((v) => (v === value ? !on : several.includes(v))).join(",");
+                const next = { ...f, title: f.ids || f.slipped ? f.title : undefined, [k]: (several ? rest : on ? undefined : value) || undefined };
+                // On a preset list, a button that would leave nothing is not offered.
+                if (!on && f.ids && applyDealFilters(ds, next).length === 0) return null;
+                const href = dealsHref(next);
+                return (
+                  <Link replace scroll={false} key={label} aria-current={on ? "true" : undefined} href={href === "/deals" ? "/deals?all=1" : href} className={segment(on)}>
+                    {on && <Check aria-hidden size={12} className="mr-1" />}
+                    {label}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+          {active.length > 0 && chips.length === 0 && (
+            <Link href="/deals?all=1" className="hit text-link hover:underline">
+              Clear all
+            </Link>
+          )}
         </div>
-        {f.flag === "pushed" && !f.owner && deals.length > 1 && (
+        {flags.includes("pushed") && !f.owner && deals.length > 1 && (
           <div id="repeat-pushers" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <span className="font-medium text-ink-2">By owner:</span>
             {repeatPushers({ ...ds, opportunities: deals }).slice(0, 8).map((p) => (
@@ -257,11 +267,11 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
         lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? `. Commit deals come first, then the flagged ones by manager` : flagged ? `; ${flagged} stale, pushed or weakly qualified` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
       />
 
-      {onlyForecast && !f.owner && !f.segment && (
+      {onlyForecast && !f.owner && !segRow && (
         <div className="tabular -mt-3 mb-4 text-sm">
-          <p className="font-medium">How this makes the {usd(segs.reduce((a, x) => a + winRateForecast(ds, x.segment), 0))} forecast</p>
+          <p className="font-medium">How this makes the {usd(shownSegs.reduce((a, x) => a + winRateForecast(ds, x.segment), 0))} forecast</p>
           <ul>
-            {segs.map((x) => (
+            {shownSegs.map((x) => (
               <li key={x.segment}>{x.segment}: {usd(x.won)} won + {usd(x.openPipeline)} open × {pct(winRate(x.segment))} past win rate = <span className="font-medium">{usd(winRateForecast(ds, x.segment))}</span></li>
             ))}
           </ul>
