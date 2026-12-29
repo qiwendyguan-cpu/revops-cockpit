@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const STEPS = [
-  { href: "/", title: "The verdict", look: "Read the headline and the three risks. Every number links to the deals behind it." },
+  { href: "/", title: "The verdict", look: "Read the headline and the three risks." },
   { href: "/pipeline", title: "Why", look: "See commit vs the model, the coverage gap by segment and what moved this week." },
   { href: "/planner", title: "What next year needs", look: "See how many AEs to hire and when. Move a slider and watch the plan update." },
 ];

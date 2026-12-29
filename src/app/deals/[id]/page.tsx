@@ -47,7 +47,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
     misfit.size > 0 && `confirm the ${[...misfit].join(" and ").toLowerCase()}`,
     flags.some((f) => f.code === "default-amount") && "confirm the amount with the buyer",
   ].filter(Boolean) as string[];
-  const nextStep = !o.isClosed && asks.length ? `Ask ${first}: ${asks.join("; ")}.` : null;
+  const nextStep = !o.isClosed && asks.length > 0;
   const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "font-semibold" : ""}>{now}</span>];
 
   return (
@@ -58,7 +58,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       </nav>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{o.accountName}</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight">{o.accountName}</h1>
           <p className="mt-1 text-sm text-ink-2">
             {o.oppId} · {o.type} · {o.segment} · {o.source} ({o.sourceDetail}) · {o.useCase} · owner {o.ownerName}
           </p>
@@ -80,19 +80,24 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             </p>
           )}
         </div>
-        <div className="text-right">
-          <div className="tabular text-2xl font-semibold">{usd(o.amount, { exact: true })}</div>
-          <Pill tone={o.isWon ? "good" : o.isClosed ? "neutral" : "warn"}>{status}</Pill>
+        <div className="sm:text-right">
+          <div className="tabular text-[22px] font-semibold">{usd(o.amount, { exact: true })}</div>
+          <Pill tone={o.isWon ? "good" : "neutral"}>{status}</Pill>
         </div>
       </header>
 
       {flags.length > 0 && (
         <div className="mb-4 rounded-lg border border-[#f18a59]/50 bg-[#fff6f1] p-4">
           {nextStep && (
-            <p className="mb-3 text-sm">
+            <>
+            <p className="text-sm">
               <span className="font-semibold">Next step for the deal review: </span>
-              {nextStep} <span className="text-ink-2">({MANAGERS[o.segment] ?? "Manager"}, before Thursday&apos;s forecast call)</span>
+              ask {first} <span className="text-ink-2">({MANAGERS[o.segment] ?? "Manager"}, before Thursday&apos;s forecast call)</span>
             </p>
+            <ul className="mb-3 mt-1 list-disc pl-5 text-sm">
+              {asks.map((x) => <li key={x}>{x.charAt(0).toUpperCase() + x.slice(1)}</li>)}
+            </ul>
+            </>
           )}
           <h2 className="text-sm font-semibold">Why this deal is flagged</h2>
           <ul className="mt-1 list-disc pl-5 text-sm">
@@ -114,7 +119,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             rows={
               o.prev
                 ? [
-                    row("Stage", o.prev.stage, o.isClosed ? status : o.stage),
+                    row("Stage", o.prev.stage.slice(4), o.isClosed ? status : o.stage.slice(4)),
                     row("Amount", usd(o.prev.amount, { exact: true }), usd(o.amount, { exact: true })),
                     row("Close date", shortDate(o.prev.closeDate), shortDate(o.closeDate)),
                     row("Forecast category", o.prev.forecastCategory, o.forecastCategory),
@@ -155,11 +160,12 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
           ) : (
             <SimpleTable
               rightFrom={9}
+              wrap
               head={["Field", "Status", "Value"]}
-              rows={q.fields.map((f) => [
+              rows={[...q.fields].sort((x, y) => Number(x.status === "ok" && !misfit.has(x.field)) - Number(y.status === "ok" && !misfit.has(y.field))).map((f) => [
                 f.field,
                 f.status === "ok" && misfit.has(f.field) ? (
-                  <Pill key={f.field} tone="warn">Doesn&apos;t fit</Pill>
+                  <Pill key={f.field} tone="warn">Check</Pill>
                 ) : (
                   <Pill key={f.field} tone={f.status === "ok" ? "good" : f.status === "junk" ? "bad" : "warn"}>{f.status === "ok" ? "OK" : f.status === "junk" ? "Placeholder" : "Blank"}</Pill>
                 ),

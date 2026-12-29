@@ -13,7 +13,7 @@ export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: st
 /** Column header with a definition tooltip. */
 export function Th({ children, metric, className = "", right }: { children: ReactNode; metric?: MetricKey; className?: string; right?: boolean }) {
   return (
-    <th scope="col" className={`whitespace-nowrap px-3 py-2 text-xs font-medium text-ink-2 ${right ? "text-right" : "text-left"} ${className}`}>
+    <th scope="col" className={`whitespace-nowrap px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right ? "text-right" : "text-left"} ${className}`}>
       {children}
       {metric && <InfoTip metric={metric} />}
     </th>
@@ -36,6 +36,30 @@ export function Pill({ tone, children, title }: { tone: Tone; children: ReactNod
       <span aria-hidden>{t.icon}</span>
       {t.sr && <span className="sr-only">{t.sr}: </span>}
       {children}
+    </span>
+  );
+}
+
+/** One attainment scale for every page: green from 97%, amber from 75%, red below. */
+export const attTone = (v: number | null | undefined): Tone => ((v ?? 0) >= 0.965 ? "good" : (v ?? 0) >= 0.75 ? "warn" : "bad");
+
+/** An attainment figure: plain when fine, a pill only when it needs a look. */
+export function Attainment({ value, text }: { value: number | null | undefined; text: string }) {
+  const tone = attTone(value);
+  return tone === "good" ? <>{text}</> : <Pill tone={tone}>{text}</Pill>;
+}
+
+/** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
+export function CellBar({ value, max, target, tone = "neutral", text }: { value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
+  const fill = { good: "#0aac23", warn: "#d99400", bad: "#dc3c3d", neutral: "#8b9bb0" }[tone];
+  const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
+  return (
+    <span className="inline-flex items-center justify-end gap-2">
+      <span aria-hidden className="relative hidden h-2.5 w-24 rounded-sm bg-black/[.06] sm:inline-block">
+        <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: fill }} />
+        {target != null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(target) }} />}
+      </span>
+      <span className="min-w-10">{text}</span>
     </span>
   );
 }
@@ -109,7 +133,7 @@ export function Section({
     <section id={id} className="scroll-mt-20 rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[16px] font-normal leading-snug text-ink">{title}</h2>
+          <h2 className="text-[16px] font-semibold leading-snug text-ink">{title}</h2>
           {subtitle && <p className="mt-1 text-[12.5px] text-ink-2">{subtitle}</p>}
         </div>
         {actions}
@@ -147,7 +171,8 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; empty?: string; wrap?: boolean }) {
+export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean }) {
+  const right = (k: number) => k >= rightFrom && !leftCols.includes(k);
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
     <div className="overflow-x-auto">
@@ -157,7 +182,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: 
             {head.map((h, k) => {
               const label = typeof h === "string" ? h : h.label;
               return (
-                <th key={`${label}-${k}`} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= rightFrom ? "text-right" : "text-left"}`}>
+                <th key={`${label}-${k}`} scope="col" className={`px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right(k) ? "text-right" : "text-left"}`}>
                   {label}
                   {typeof h !== "string" && <InfoTip metric={h.metric} />}
                 </th>
@@ -167,9 +192,9 @@ export function SimpleTable({ head, rows, rightFrom = 1, empty, wrap }: { head: 
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className="border-b border-black/5 last:border-0">
+            <tr key={i} className="border-b border-black/5 last:border-0 hover:bg-[#f6f7f9]">
               {r.map((c, k) => (
-                <td key={k} className={`px-3 py-1.5 ${k >= rightFrom ? "text-right" : "text-left"}`}>
+                <td key={k} className={`h-9 px-2 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"}`}>
                   {c}
                 </td>
               ))}

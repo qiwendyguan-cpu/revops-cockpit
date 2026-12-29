@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { pct } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
+import { managerOf } from "@/lib/team";
 import { bookBalance, DEFAULT_WEIGHTS, scoreAccount, suggestRebalance, winRateByTier, type ScoredInput, type Seg, type Weights } from "@/lib/territory";
 import { Pill, Section, SimpleTable, SourceNote } from "./ui";
 
@@ -14,6 +15,20 @@ const W: { key: keyof Weights; label: string }[] = [
   { key: "funding", label: "Recent funding" },
   { key: "layoffs", label: "Recent layoffs (penalty)" },
 ];
+
+/** Bar left or right of the segment average. Red = more than 15% off. */
+function Diverge({ value }: { value: number }) {
+  const half = Math.min(50, (Math.abs(value) / 0.5) * 50);
+  return (
+    <span className="inline-flex items-center justify-end gap-2">
+      <span aria-hidden className="relative hidden h-2.5 w-28 rounded-sm bg-black/[.06] sm:inline-block">
+        <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: Math.abs(value) > 0.15 ? "#dc3c3d" : "#8b9bb0" }} />
+        <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
+      </span>
+      <span className="min-w-11">{value >= 0 ? "+" : "−"}{pct(Math.abs(value))}</span>
+    </span>
+  );
+}
 
 export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: { repId: string; repName: string; segment: Seg }[] }) {
   const sp = useSearchParams();
@@ -50,8 +65,9 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
   return (
     <div className="space-y-4">
       <Section
-        title={`${segment} books are ${pct(segCv.cv)} uneven today; ${moves.length} suggested move${moves.length === 1 ? "" : "s"} bring${moves.length === 1 ? "s" : ""} that to ${pct(after.cv)}`}
-        subtitle="How far each AE's book of prospects (total ICP points) sits from the segment average. Lower is fairer."
+        title={moves.length ? `Move ${moves.length} ${segment} account${moves.length === 1 ? "" : "s"} to even out the books: the spread drops from ${pct(segCv.cv)} to ${pct(after.cv)}` : `${segment} books are already even (${pct(segCv.cv)} spread)`}
+        takeaway={moves.length ? `Do: approve these moves before Q1 planning, so no open deal changes hands mid-quarter. Owner: ${managerOf(segment)}.` : undefined}
+        subtitle="Each AE's book of prospects, in fit points, against the segment average."
         actions={
           <div role="tablist" aria-label="Segment" className="flex gap-1 text-xs">
             {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
@@ -64,23 +80,23 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
       >
         <div className="grid gap-6 lg:grid-cols-2">
           <div>
-            <h3 className="text-sm font-semibold">Books today</h3>
+            <h3 className="text-sm font-medium">Books today</h3>
             <SimpleTable
               rightFrom={1}
-              head={["AE", { label: "Prospects", metric: "prospects" }, { label: "ICP points", metric: "icpPoints" }, { label: "vs avg", metric: "vsAvg" }, { label: "A / B / C", metric: "icpTier" }]}
+              head={["AE", { label: "vs average", metric: "vsAvg" }, { label: "Prospects", metric: "prospects" }, { label: "A / B / C", metric: "icpTier" }]}
               rows={balance.rows
                 .filter((r) => r.segment === segment)
+                .sort((x, y) => y.deviation - x.deviation)
                 .map((r) => [
                   <Link key={r.ownerId} className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, title: `${name(r.ownerId)}: all deals` })}>{name(r.ownerId)}</Link>,
+                  <Diverge key="d" value={r.deviation} />,
                   r.accounts,
-                  r.points.toFixed(0),
-                  <span key="d" className={Math.abs(r.deviation) > 0.15 ? "font-medium text-[#a32020]" : ""}>{r.deviation >= 0 ? "+" : ""}{pct(r.deviation)}</span>,
                   `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
                 ])}
             />
           </div>
           <div>
-            <h3 className="text-sm font-semibold">Suggested moves</h3>
+            <h3 className="text-sm font-medium">Suggested moves</h3>
             {moves.length === 0 ? (
               <p className="mt-2 text-sm text-ink-2">Books are already within 20 points of each other.</p>
             ) : (
@@ -97,7 +113,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
 
       <div>
         <Section
-          title="ICP weights"
+          title="What makes an account a good fit"
           subtitle={(() => {
             const [A, B, C] = tiers.map((t) => t.winRate ?? 0);
             const spread = `closed SQOs win A ${pct(A)} · B ${pct(B)} · C ${pct(C)}`;
@@ -119,29 +135,29 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         </Section>
       </div>
 
-      <Section title={`Top 15 ${segment} prospects by ICP score`} subtitle="Click an account to see why it scores what it does.">
+      <Section title={`Top 8 ${segment} prospects by fit score`} subtitle="Click an account to see why it scores what it does.">
         <div className="grid gap-6 lg:grid-cols-3">
-        <div className="max-h-96 overflow-auto lg:col-span-2">
+        <div className="overflow-x-auto lg:col-span-2">
           <table className="tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>
-                {["Account", "Industry", "Employees", "CRM", "Owner", "Score", "Tier"].map((h, k) => (
-                  <th key={h} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k >= 5 || k === 2 ? "text-right" : "text-left"}`}>{h}</th>
+                {["Account", "Score", "Tier", "Owner", "Industry", "Employees", "CRM"].map((h, k) => (
+                  <th key={h} scope="col" className={`px-3 py-2 text-xs font-medium text-ink-2 ${k === 1 || k === 5 ? "text-right" : "text-left"}`}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {prospects.slice(0, 15).map(({ a, s }) => (
+              {prospects.slice(0, 8).map(({ a, s }) => (
                 <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
                   <td className="px-3 py-1.5">
                     <button type="button" onClick={() => setSelected(a.accountId)} className="text-left font-medium text-link hover:underline">{a.accountName}</button>
                   </td>
+                  <td className="px-3 py-1.5 text-right">{s.total.toFixed(0)}</td>
+                  <td className="px-3 py-1.5">{s.tier}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5">{a.ownerId ? name(a.ownerId) : "–"}</td>
                   <td className="px-3 py-1.5">{a.industry}</td>
                   <td className="px-3 py-1.5 text-right">{a.employees.toLocaleString("en-US")}</td>
                   <td className="px-3 py-1.5">{a.crm}</td>
-                  <td className="px-3 py-1.5">{a.ownerId ? name(a.ownerId) : "–"}</td>
-                  <td className="px-3 py-1.5 text-right">{s.total.toFixed(0)}</td>
-                  <td className="px-3 py-1.5 text-right">{s.tier}</td>
                 </tr>
               ))}
             </tbody>
@@ -156,11 +172,11 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 head={["Component", "Value", { label: "Points", metric: "icpScore" }]}
                 rows={[
                   ["Base", "", sel.s.base.toFixed(0)],
-                  ["Industry", sel.a.industry, sel.s.industry.toFixed(1)],
-                  ["CRM", sel.a.crm, sel.s.crm.toFixed(1)],
-                  ["Size", `${sel.a.employees.toLocaleString("en-US")} employees`, sel.s.size.toFixed(1)],
-                  ["Funding", sel.a.recentFunding ? "Raised recently" : "No", sel.s.funding.toFixed(1)],
-                  ["Layoffs", sel.a.recentLayoffs ? "Recent layoffs" : "No", sel.s.layoffs.toFixed(1)],
+                  ["Industry", sel.a.industry, sel.s.industry.toFixed(0)],
+                  ["CRM", sel.a.crm, sel.s.crm.toFixed(0)],
+                  ["Size", `${sel.a.employees.toLocaleString("en-US")} employees`, sel.s.size.toFixed(0)],
+                  ["Funding", sel.a.recentFunding ? "Raised recently" : "No", sel.s.funding.toFixed(0)],
+                  ["Layoffs", sel.a.recentLayoffs ? "Recent layoffs" : "No", sel.s.layoffs.toFixed(0)],
                   [<strong key="t">Total</strong>, <Pill key="p" tone={sel.s.tier === "A" ? "good" : sel.s.tier === "B" ? "warn" : "neutral"}>Tier {sel.s.tier}</Pill>, <strong key="v">{sel.s.total.toFixed(0)}</strong>],
                 ]}
               />

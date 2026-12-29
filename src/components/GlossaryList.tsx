@@ -1,0 +1,42 @@
+"use client";
+import { useState } from "react";
+
+/** One A–Z list with a filter box. */
+export function GlossaryList({ terms }: { terms: { term: string; definition: string }[] }) {
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = terms.filter((t) => !needle || t.term.toLowerCase().includes(needle) || t.definition.toLowerCase().includes(needle));
+  const letters = [...new Set(shown.map((t) => t.term[0].toUpperCase()))];
+  return (
+    <>
+      <label htmlFor="glossary-filter" className="text-xs font-medium">Find a term</label>
+      <input
+        id="glossary-filter"
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        className="mt-1 block h-10 w-full max-w-sm rounded-lg border border-black/15 px-3 text-base sm:text-sm"
+      />
+      <nav aria-label="Jump to a letter" className="mt-3 flex flex-wrap gap-1 text-sm">
+        {letters.map((l) => (
+          <a key={l} href={`#letter-${l}`} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-link hover:bg-black/5">{l}</a>
+        ))}
+      </nav>
+      <p role="status" className="mt-2 text-xs text-ink-2">{shown.length} of {terms.length} terms</p>
+      {letters.map((l) => (
+        <div key={l}>
+          <h3 id={`letter-${l}`} className="mt-5 scroll-mt-20 text-xs font-medium text-ink-2">{l}</h3>
+          <dl className="divide-y divide-black/5">
+            {shown.filter((t) => t.term[0].toUpperCase() === l).map((t) => (
+              <div key={t.term} className="grid gap-1 py-2.5 sm:grid-cols-[220px_1fr]">
+                <dt className="text-sm font-medium">{t.term}</dt>
+                <dd className="text-sm">{t.definition}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+      {shown.length === 0 && <p className="mt-4 text-sm text-ink-2">No term matches &quot;{q}&quot;.</p>}
+    </>
+  );
+}

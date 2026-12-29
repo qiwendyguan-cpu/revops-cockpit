@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Narrative } from "@/components/Narrative";
 import { GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { pct, usd } from "@/lib/format";
+import { delta, pct, usd } from "@/lib/format";
+import { templateNarrative } from "@/lib/narrative";
 import { buildWbr } from "@/lib/wbr";
 
 export default async function Home() {
@@ -23,14 +25,15 @@ export default async function Home() {
       <section aria-labelledby="verdict" className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={tone}>Q4 {w.status}</Pill>
-          <span className="text-xs text-ink-2">Win-rate forecast</span>
+          <span className="text-xs text-ink-2">Forecast from past win rates</span>
         </div>
         <h2 id="verdict" className="mt-3 text-xl font-medium leading-snug tracking-tight sm:text-[24px]">
           We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
         </h2>
-        <p className="mt-2 text-sm">
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
+          <span>Managers commit {usd(w.commit.now)}. The forecast moved {delta(w.forecast.change)} this week.</span>
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
-            Range, change vs last week and how the forecast is built →
+            How we get there →
           </Link>
         </p>
       </section>
@@ -59,30 +62,36 @@ export default async function Home() {
         ))}
       </div>
 
-      {/* 4. For leadership, and what to fix next year */}
-      <GroupLabel className="mt-7">What to fix in next year&apos;s plan</GroupLabel>
-      <div className="space-y-4">
-        <Section title="Fix in the plan, not this quarter" subtitle="They won't move Q4.">
-          <ul className="divide-y divide-black/5">
-            {structural.map((r) => (
-              <li key={r.id} className="py-3 first:pt-0">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm font-medium">{r.title}</p>
-                  <Link href={r.evidenceHref} className="hit shrink-0 text-xs font-medium text-link hover:underline">
-                    See the deals →
-                  </Link>
-                </div>
-                <p className="mt-1 text-sm">
-                  <span className="font-medium">Do: </span>
-                  {r.action} <span className="text-xs text-ink-2">({r.owner}, {r.timing})</span>
-                </p>
-                <p className="mt-0.5 text-xs text-ink-2">{r.impactLabel} · {r.evidence}</p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      </div>
+      {/* 3. Not a Q4 fix, but owned and dated */}
+      <div className="mt-7" />
+      <Section title="Also on the list: these won't move Q4">
+        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+          {[
+            { label: "In the next 30 days", items: structural.filter((r) => !/FY27/.test(r.timing)) },
+            { label: "In next year's plan", items: structural.filter((r) => /FY27/.test(r.timing)) },
+          ].map((g) => (
+            <div key={g.label}>
+              <h3 className="text-xs font-medium text-ink-2">{g.label}</h3>
+              <ul className="mt-1 divide-y divide-black/5">
+                {g.items.map((r) => (
+                  <li key={r.id} className="py-2.5">
+                    <p className="text-sm font-medium">{r.title}</p>
+                    <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-ink-2">
+                      <span>{r.owner} · {r.timing}</span>
+                      <Link href={r.evidenceHref} className="hit font-medium text-link hover:underline">See the deals →</Link>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Section>
 
+      <div id="summary" className="mt-4 scroll-mt-20">
+        <Narrative wbr={w} fallback={templateNarrative(w)} />
+      </div>
     </>
   );
 }

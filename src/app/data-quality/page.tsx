@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Narrative } from "@/components/Narrative";
-import { templateNarrative } from "@/lib/narrative";
-import { buildWbr } from "@/lib/wbr";
-import { PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
+import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, Th } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { DqReview } from "@/components/DqReview";
 import { atRiskDeals, dataQualitySummary, dqTrend, hygiene, isJunk } from "@/lib/dataQuality";
@@ -16,7 +13,6 @@ export const metadata: Metadata = { title: "Data quality & AI" };
 export default async function DataQualityPage() {
   const ds = await getDataset();
   const hy = hygiene(ds);
-  const w = buildWbr(ds);
   const trend = dqTrend(ds);
   const firstQ = trend.slice(0, 3);
   const lastQ = trend.slice(-3);
@@ -41,22 +37,23 @@ export default async function DataQualityPage() {
         lead="Who enters placeholder MEDDPICC data, where the gaps are, and how much late-stage pipeline rests on it."
       />
 
+      <div className="space-y-4">
       {/* 1. Who: placeholder-heavy reps */}
       <Section
         title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} enter placeholders in ${worst.map((r) => pct(r.junkShare)).join(" / ")} of fields`}
-        subtitle={`Overall, ${pct(dq.dqScore)} of required fields are usable. Placeholder share = placeholder values ÷ fields filled in. Everyone else stays at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}, so this is habit, not the form.`}
-        takeaway={`${usd(atRisk)} of open stage 3–4 pipeline rests on these reps' fields. Fix it at the source: required fields at stage entry with a picklist where possible, coaching, and rejecting placeholders at save. Until then, inspect those ${atRiskIds.length} deals by hand in forecast calls.`}
+        subtitle={`Share of filled-in fields that say TBD, N/A or similar. Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
+        takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Owner</Th>
+                <Th right metric="placeholderShare">Placeholder share</Th>
+                <Th right metric="stageAtRisk">Late-stage pipeline at risk</Th>
                 <Th right metric="dqDeals">Deals</Th>
                 <Th right metric="completeness">Completeness</Th>
-                <Th right metric="placeholderShare">Placeholder share</Th>
                 <Th right metric="blankRequired">Blank</Th>
-                <Th right metric="stageAtRisk">Open stage 3–4 at risk</Th>
               </tr>
             </thead>
             <tbody>
@@ -71,11 +68,11 @@ export default async function DataQualityPage() {
                       return role && role !== "AE" ? <span className="ml-1 text-xs font-normal text-ink-2">{role === "AM" ? "account manager" : role}</span> : null;
                     })()}
                   </td>
+                  <td className="px-3 py-1.5 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
+                  <td className="px-3 py-1.5 text-right">{usd(r.openAtRisk)}</td>
                   <td className="px-3 py-1.5 text-right">{r.deals}</td>
                   <td className="px-3 py-1.5 text-right">{pct(r.completeness)}</td>
-                  <td className="px-3 py-1.5 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
                   <td className="px-3 py-1.5 text-right">{r.missing}</td>
-                  <td className="px-3 py-1.5 text-right">{usd(r.openAtRisk)}</td>
                 </tr>
               ))}
             </tbody>
@@ -87,21 +84,15 @@ export default async function DataQualityPage() {
       <Section
         id="trend"
         title={`Late stages are the least complete, and the score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} → ${pct(avg(lastQ))} over the year`}
-        subtitle="Score = usable required MEDDPICC fields ÷ required fields. The CRM keeps no field history, so a deal's SQO month stands in for when its data was entered."
+        subtitle="Usable required fields ÷ required fields, by stage."
       >
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <h3 className="text-sm font-medium">By stage</h3>
-            <SimpleTable
-              head={["Stage", { label: "Deals", metric: "dqDeals" }, { label: "Completeness", metric: "completeness" }]}
-              rows={dq.byStage.map((s) => [s.stage, s.deals, pct(s.completeness)])}
-            />
-          </div>
-          <div>
-            <h3 className="text-sm font-medium">By field</h3>
-            <SimpleTable head={["Field", { label: "Usable", metric: "usable" }, { label: "Placeholder", metric: "placeholderShare" }, { label: "Blank", metric: "blankRequired" }]} rows={dq.byField.map((f) => [f.field, pct(f.ok / Math.max(1, f.required)), f.junk, f.missing])} />
-          </div>
-        </div>
+        <SimpleTable
+          head={["Stage", { label: "Completeness", metric: "completeness" }, { label: "Deals", metric: "dqDeals" }]}
+          rows={dq.byStage.map((s) => [s.stage, <CellBar key="b" value={s.completeness ?? 0} max={1} text={pct(s.completeness)} />, s.deals])}
+        />
+        <p className="mt-3 text-sm">
+          No single field is the problem: every one is {pct(Math.min(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))}–{pct(Math.max(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))} usable.
+        </p>
         <SourceNote>
           {`Placeholder rule: two characters or fewer, or a word such as ${junkValues.slice(0, 3).map(([v]) => v).join(", ")}. `}
           {hy.pastDue + hy.junkAmount === 0
@@ -125,9 +116,6 @@ export default async function DataQualityPage() {
         <DqReview />
       </Section>
 
-      {/* 4. The AI-written leadership summary, with its number check */}
-      <div id="summary" className="scroll-mt-20">
-        <Narrative wbr={w} fallback={templateNarrative(w)} />
       </div>
     </>
   );

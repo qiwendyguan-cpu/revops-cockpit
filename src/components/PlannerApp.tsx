@@ -83,7 +83,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
           if (days <= 14) return `${base} At risk: the first offers are due in ${days} day${days === 1 ? "" : "s"}. Open the reqs this week, or the January starts slip to February.`;
           return base;
         })()}
-        takeaway={`The CFO ask: ${usd(plan.hireCostOte)} of new AE OTE for ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}${plan.hireBy.length ? `; first offers out by ${shortDate(plan.hireBy[0].offerBy)}` : ""}.`}
+        takeaway={`Do: ask the CFO for ${usd(plan.hireCostOte)} of new AE OTE (SEs and CSMs are extra) to bring in ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}${plan.hireBy.length ? `. Owner: the CRO, approved before the first offers go out on ${shortDate(plan.hireBy[0].offerBy)}` : ""}.`}
         actions={
           <div role="tablist" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -96,13 +96,14 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       >
         <SimpleTable
           rightFrom={1}
-          head={["Segment", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }, "AE hires", "Start · offer by"]}
+          head={["Segment", "AE hires", "Offer by", "Start", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }]}
           rows={plan.segments.map((s) => [
             s.segment,
+            <strong key="h">{s.hires}</strong>,
+            plan.hireBy.filter((h) => h.segment === s.segment).map((h) => shortDate(h.offerBy)).join(", ") || "–",
+            plan.hireBy.filter((h) => h.segment === s.segment).map((h) => (h.count === s.hires ? h.month : `${h.count} in ${h.month}`)).join(", ") || "–",
             usd(s.quotaNeeded),
             usd(s.existingCapacity),
-            s.hires,
-            plan.hireBy.filter((h) => h.segment === s.segment).map((h) => `${h.count} in ${h.month} · offer by ${shortDate(h.offerBy)}`).join("; ") || "–",
           ])}
         />
         <SourceNote>
@@ -113,7 +114,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       {/* 2. How the plan adds up */}
       <Section
         title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? "capacity covers it once hires ramp" : "hiring can't close the gap at this pace"}`}
-        subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} NRR. Quota is over-allocated ${ratioX(plan.overallocation, 2)} because only ${pct(inputs.attainmentFactor)} of quota is typically attained. Hires ramp at 0% for two months (three in ENT), so a Q3 hire adds little to FY27.`}
+        subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} NRR. We assign ${ratioX(plan.overallocation, 2)} the target because reps typically land at ${pct(inputs.attainmentFactor)}. New hires carry no quota for two months (three in ENT).`}
       >
         <h3 className="text-sm font-medium">Quota capacity by quarter vs quota needed</h3>
         <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />
@@ -121,7 +122,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
 
       {/* 3. Scenarios and drivers */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <Section title="Drivers" subtitle="Changes apply to all three scenarios and stay in the URL.">
+        <Section title="Drivers" subtitle="Changes apply to all three scenarios.">
           <div className="space-y-4">
             {KNOBS.map((k) => {
               const v = base[k.field] as number;

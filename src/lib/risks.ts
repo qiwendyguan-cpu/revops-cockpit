@@ -249,7 +249,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const flags: DealFlag[] = [];
   if (o.stageEnteredDate && p75[o.stage] !== undefined) {
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
-    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)}; 75% of deals move within ${p75[o.stage]} days.` });
+    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)}; most deals move within ${p75[o.stage]}.` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
   if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: "Slipped this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
@@ -258,12 +258,12 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   }
   const q = dealQuality(o);
   if (q.junk + q.missing > 0) {
-    flags.push({ code: "meddpicc", label: `MEDDPICC ${q.ok}/${q.required.length}`, reason: `${q.junk} placeholder and ${q.missing} blank required field(s) for this stage.` });
+    flags.push({ code: "meddpicc", label: `MEDDPICC ${q.ok}/${q.required.length}`, reason: `${[q.junk ? `${q.junk} say${q.junk === 1 ? "s" : ""} TBD or similar` : "", q.missing ? `${q.missing} blank` : ""].filter(Boolean).join(", ")}: ask for ${q.junk + q.missing === 1 ? "it" : "them"}.` });
   }
   // Same consistency checks as the data-quality second opinion: filled fields that contradict the deal.
   const misfit = consistencyFlags([o]);
   if (misfit.length) {
-    flags.push({ code: "fit", label: `${misfit[0].field} doesn't fit`, reason: misfit.length === 1 ? misfit[0].reason : misfit.map((f) => `${f.field}: ${f.reason}`).join(" ") });
+    flags.push({ code: "fit", label: `Check ${misfit[0].field.toLowerCase()}`, reason: misfit.length === 1 ? misfit[0].reason : misfit.map((f) => `${f.field}: ${f.reason}`).join(" ") });
   }
   return flags;
 }

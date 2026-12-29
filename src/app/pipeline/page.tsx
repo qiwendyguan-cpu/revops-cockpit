@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { WaterfallChart } from "@/components/charts";
-import { ChartLinks, PageHeader, Pill, Section, SimpleTable, Th } from "@/components/ui";
+import { Attainment, attTone, CellBar, ChartLinks, PageHeader, Pill, Section, SimpleTable, Th } from "@/components/ui";
+import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
 import { delta, pct, ratioX, shortDate, usd } from "@/lib/format";
 import { backtest, creationPace, slippedDeals, waterfall, WATERFALL_STEPS, type WaterfallStep } from "@/lib/history";
 import { dealsHref } from "@/lib/links";
-import { repScorecard, SEGMENTS } from "@/lib/metrics";
+import { quarterOf, repScorecard, SEGMENTS } from "@/lib/metrics";
+import { MANAGERS } from "@/lib/team";
 import { buildWbr } from "@/lib/wbr";
 
 export const metadata: Metadata = { title: "Pipeline & forecast" };
 const SMALL_SAMPLE = 15;
+const signed = (v: number) => `${v >= 0 ? "+" : "−"}${pct(Math.abs(v))}`;
 
 /** A number that drills to the deals behind it. */
 function L({ href, children, strong }: { href: string; children: React.ReactNode; strong?: boolean }) {
@@ -27,7 +30,7 @@ export default function PipelinePage({ searchParams }: PageProps<"/pipeline">) {
     <>
       <PageHeader
         title="Pipeline & forecast"
-        lead="Where Q4 lands, which segment is short, what moved this week, and which AEs need attention. Every number links to its deals."
+        lead="Where Q4 lands, which segment is short, what moved this week, and which AEs need attention. Blue numbers open their deals."
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading pipeline…</p>}>
         <PipelineBody searchParams={searchParams} />
@@ -55,9 +58,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const byId = new Map(ds.opportunities.map((o) => [o.oppId, o]));
   const slipped = slippedDeals(ds);
   const left = slipped.filter((d) => d.leftQuarter);
-  const reps = repScorecard(ds);
-  const segName = (x: string) => ({ SMB: "SMB", MM: "Mid-Market", ENT: "Enterprise" })[x] ?? x;
+  const coach = new Map(repCoaching(ds).map((r) => [r.repId, r.coach]));
+  const aes = [...repScorecard(ds)].sort((a, b) => (a.projectedAttainment ?? 0) - (b.projectedAttainment ?? 0));
 
+  const need = (x: { requiredCoverage: number | null }) => Math.max(3, x.requiredCoverage ?? 3);
+  const byShortfall = [...w.segments].sort((x, y) => (x.coverage ?? 0) / need(x) - (y.coverage ?? 0) / need(y));
   const openQ4 = (segment?: string) => dealsHref({ segment, status: "open", type: "New Logo", quarter: "current", title: `${segment ?? "All"} open Q4 deals the forecast weights` });
 
   return (
@@ -66,8 +71,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="forecast"
         title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        subtitle={`${delta(w.forecast.change)} vs last week. Forecast = won + open Q4 SQOs × segment win rate; the range applies the best and worst Q1–Q3 misses (average ${pct(w.forecast.backtestMeanAbsErr)}).`}
-        takeaway={`Managers commit ${usd(w.commit.now)} (won included); the model expects ${usd(w.forecast.value)} because it also counts Best Case and Pipeline deals at their win rate. ${(() => { const g = [...w.segments].sort((a, b) => (b.winRateForecast - b.commit) - (a.winRateForecast - a.commit))[0]; return `${g.segment} has the widest gap (${usd(g.winRateForecast - g.commit)}): ask its manager which uncommitted deals are real.`; })()}`}
+        subtitle={`${delta(w.forecast.change)} vs last week. Managers commit ${usd(w.commit.now)}, including closed won.`}
+        takeaway={(() => {
+          const worst = [...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota)[0];
+          const g = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0];
+          return `Do: start with ${worst.segment}, forecast at ${pct(worst.winRateForecast / worst.quota)} of quota: ${MANAGERS[worst.segment]} runs the close plan this week. Then ${MANAGERS[g.segment]} names which uncommitted ${g.segment} deals are real; the forecast counts ${usd(g.winRateForecast - g.commit)} that isn't committed.`;
+        })()}
       >
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">
@@ -90,7 +99,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     <td className="px-3 py-1.5 font-medium">{s.segment}</td>
                     <td className="px-3 py-1.5 text-right"><L strong href={openQ4(s.segment)}>{usd(s.winRateForecast)}</L></td>
                     <td className="px-3 py-1.5 text-right">
-                      <Pill tone={att >= 0.97 ? "good" : att >= 0.85 ? "warn" : "bad"}>{pct(att)}</Pill>
+                      <Attainment value={att} text={pct(att)} />
                     </td>
                     <td className="px-3 py-1.5 text-right">{usd(s.quota)}</td>
                     <td className="px-3 py-1.5 text-right">
@@ -123,10 +132,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </div>
+        <p className="mt-2 text-xs text-ink-2">Forecast = won + each open Q4 deal × its segment&apos;s past win rate. The range applies the best and worst misses below.</p>
         <h3 id="accuracy" className="mt-6 scroll-mt-20 text-sm font-medium">How close this forecast came in past quarters</h3>
         <SimpleTable
           head={["Quarter", { label: "Forecast miss", metric: "forecastAccuracy" }, "Forecast at week 7", "Actual", "CRM stage forecast miss"]}
-          rows={backtest(ds).map((b) => [b.quarter, pct(b.winRateError), usd(b.winRateForecastAtWeek7), usd(b.actual), pct(b.error)])}
+          rows={backtest(ds).map((b) => [b.quarter, signed(b.winRateError), usd(b.winRateForecastAtWeek7), usd(b.actual), signed(b.error)])}
         />
       </Section>
 
@@ -134,50 +144,45 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="coverage"
         title={(() => {
-          const below = w.segments.filter((x) => (x.coverage ?? 0) < 3).map((x) => x.segment);
-          return below.length === 0 ? "Every segment is at or above 3x coverage" : below.length === 1 ? `${segName(below[0])} is the only segment below 3x coverage` : `${below.join(" and ")} are below 3x coverage`;
+          const short = byShortfall.filter((x) => (x.coverage ?? 0) < need(x));
+          return short.length ? short.map((x) => `${x.segment} has ${ratioX(x.coverage)} coverage and needs ${ratioX(need(x))}`).join("; ") : "Every segment has the coverage it needs";
         })()}
-        subtitle="Open Q4 new-logo SQO pipeline ÷ remaining gap to quota. Required = 1 ÷ the segment's historical SQO win rate."
-        takeaway={[
-          ...w.segments
-            .filter((x) => (x.coverage ?? 0) >= 3 && (x.requiredCoverage ?? 0) > (x.coverage ?? 0))
-            .map((x) => `${segName(x.segment)} clears 3x but its win rate says it needs about ${ratioX(x.requiredCoverage)}.`),
-          `Pipeline created now rarely closes this quarter, so a thin segment is fixed by working its late-stage deals now and building pipeline for Q1.`,
-        ].join(" ")}
+        subtitle="Open Q4 pipeline ÷ what's left of quota. Needed = 1 ÷ the segment's past win rate, and never under 3x."
+        takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} work the late-stage deals this quarter and bring a Q1 pipeline plan to the next weekly review. Pipeline created now rarely closes in Q4.`}
       >
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Segment</Th>
-                <Th right metric="coverage">Coverage</Th>
-                <Th right metric="requiredCoverage">Required</Th>
-                <Th right metric="gap">Gap</Th>
-                <Th right metric="openPipeline">Open pipeline</Th>
+                <Th right metric="coverage">Coverage<span className="hidden sm:inline"> (line = needed)</span></Th>
+                <Th right metric="requiredCoverage">Needed</Th>
+                <Th right metric="openPipeline">Open Q4 pipeline</Th>
+                <Th right>Open Q1 FY27 pipeline</Th>
                 <Th right metric="createdPerWeek">Q4 pipeline added / week</Th>
               </tr>
             </thead>
             <tbody>
-              {w.segments.map((s) => {
+              {byShortfall.map((s) => {
                 const pace = creationPace(ds, s.gap, s.openPipeline, 3, s.segment as never);
                 const closed = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === s.segment && o.isSqo && o.isClosed).length;
+                const next = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === s.segment && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === "Q1 FY2027");
+                const ratio = (s.coverage ?? 0) / need(s);
                 return (
-                  <tr key={s.segment} className="border-b border-black/5">
-                    <td className="px-3 py-1.5 font-medium">{s.segment}</td>
-                    <td className="px-3 py-1.5 text-right">
-                      <Pill tone={(s.coverage ?? 0) >= Math.max(3, s.requiredCoverage ?? 3) ? "good" : (s.coverage ?? 0) >= 0.85 * Math.max(3, s.requiredCoverage ?? 3) ? "warn" : "bad"}>{ratioX(s.coverage)}</Pill>
+                  <tr key={s.segment} className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
+                    <td className="px-2 py-1 font-medium sm:px-3">{s.segment}</td>
+                    <td className="px-2 py-1 text-right sm:px-3">
+                      <CellBar value={s.coverage ?? 0} max={5} target={need(s)} tone={ratio >= 1 ? "good" : ratio >= 0.85 ? "warn" : "bad"} text={ratioX(s.coverage)} />
                     </td>
-                    <td className="px-3 py-1.5 text-right">
-                      {ratioX(s.requiredCoverage)}
-                      {closed < SMALL_SAMPLE && <span className="ml-1 text-xs text-ink-2">(n={closed}, small sample)</span>}
+                    <td className="px-2 py-1 text-right sm:px-3">
+                      {ratioX(need(s))}
+                      {closed < SMALL_SAMPLE && <span className="ml-1 text-xs text-ink-2">(n={closed})</span>}
                     </td>
-                    <td className="px-3 py-1.5 text-right">{usd(s.gap)}</td>
-                    <td className="px-3 py-1.5 text-right">
-                      <Link className="text-link hover:underline" href={openQ4(s.segment)}>
-                        {usd(s.openPipeline)}
-                      </Link>
+                    <td className="px-2 py-1 text-right sm:px-3"><L href={openQ4(s.segment)}>{usd(s.openPipeline)}</L></td>
+                    <td className="px-2 py-1 text-right sm:px-3">
+                      {next.length ? <L href={dealsHref({ ids: next.map((o) => o.oppId), title: `${s.segment} open pipeline closing in Q1 FY2027` })}>{usd(next.reduce((x, o) => x + o.amount, 0))}</L> : usd(0)}
                     </td>
-                    <td className="px-3 py-1.5 text-right">{usd(pace.runRate)}</td>
+                    <td className="px-2 py-1 text-right sm:px-3">{usd(pace.runRate)}</td>
                   </tr>
                 );
               })}
@@ -190,7 +195,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="waterfall"
         title={`What moved this week${seg ? ` (${seg})` : ""}: ${usd(wf.start)} → ${usd(wf.end)}`}
-        subtitle={`Q4 new-logo SQO pipeline, ${shortDate("2026-11-06")} → ${shortDate(w.asOf)}. Reconciles to the dollar. Click a bar for its deals.`}
+        subtitle={`Q4 new-logo SQO pipeline, ${shortDate("2026-11-06")} → ${shortDate(w.asOf)}. Click a bar for its deals.`}
         actions={
           <nav aria-label="Segment filter" className="flex gap-1 text-xs">
             {[undefined, ...SEGMENTS].map((s) => (
@@ -230,7 +235,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         )}
         <p id="slipped" className="mt-4 scroll-mt-20 text-sm">
           <span className="font-medium">{left.length} deals worth {usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} (last week&apos;s amounts) slipped out of Q4.</span>{" "}
-          <Link className="text-link hover:underline" href={dealsHref({ ids: left.map((d) => d.opp.oppId), title: "Deals that slipped out of Q4 this week" })}>See them →</Link>{" "}
+          <Link className="text-link hover:underline" href={dealsHref({ ids: left.map((d) => d.opp.oppId), title: `${left.length} deals that slipped out of Q4 (amounts now; ${usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} last week)` })}>See them →</Link>{" "}
           <span className="text-ink-2">{slipped.length - left.length} more pushed their date but stay in Q4.</span>
         </p>
       </Section>
@@ -239,66 +244,50 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       <Section
         id="reps"
         title={(() => {
-          // Same rules as the WBR risk cards, so both pages name the same AEs.
-          const need = reps.filter((r) => r.flags.includes("Loose qualification") || r.flags.includes("Behind ramp"));
-          return need.length ? `${need.map((r) => r.repName).join(" and ")} need attention` : "No AE needs special attention this week";
+          const miss = aes.filter((r) => attTone(r.projectedAttainment) === "bad").length;
+          const over = aes.filter((r) => r.flags.includes("Loose qualification")).map((r) => r.repName.split(" ")[0]);
+          return `${miss} AEs are heading for under 75% of Q4 quota${over.length ? `; ${over.join(" and ")}'s forecast is overstated` : ""}`;
         })()}
-        subtitle="Q4 new-logo, per AE. The forecast uses the same win-rate method as the headline."
-        takeaway="Tyler Brooks qualifies far more SQLs than peers and wins far fewer, so that pipeline overstates what will close. Owen Patel is behind the ramp target for SQOs."
+        subtitle="Lowest first. Forecast uses the same past-win-rate method as the headline."
+        takeaway={`Do: ${[...new Set(aes.filter((r) => attTone(r.projectedAttainment) === "bad" || r.flags.includes("Loose qualification")).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")} take these into this week's 1:1s. Click a name for that AE's deals.`}
       >
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>AE</Th>
-                <Th right metric="quota">Q4 quota</Th>
+                <Th right metric="projectedAttainment">Q4 % of quota</Th>
+                <Th>What to work on</Th>
+                <Th right metric="repForecast">Forecast</Th>
+                <Th right metric="commit">Commit</Th>
                 <Th right metric="won">Won</Th>
                 <Th right metric="coverage">Coverage</Th>
-                <Th right metric="repForecast">Forecast</Th>
-                <Th right metric="projectedAttainment">% of quota</Th>
-                <Th>Flags</Th>
               </tr>
             </thead>
             <tbody>
-              {reps.map((r) => (
-                <tr key={r.repId} className="border-b border-black/5">
-                  <td className="px-3 py-1.5 font-medium">
-                    <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: Q4 new-logo deals` })}>
-                      {r.repName}
-                    </Link>
+              {aes.map((r) => (
+                <tr key={r.repId} className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
+                  <td className="px-2 py-1 font-medium sm:px-3">
+                    <L strong href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: Q4 new-logo deals` })}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
                   </td>
-                  <td className="px-3 py-1.5 text-right">{usd(r.quota)}</td>
-                  <td className="px-3 py-1.5 text-right"><L href={dealsHref({ owner: r.repId, status: "won", type: "New Logo", quarter: "current", title: `${r.repName}: won this quarter` })}>{usd(r.won)}</L></td>
-                  <td className="px-3 py-1.5 text-right">
-                    <Pill tone={(r.coverage ?? 0) >= 3 ? "good" : (r.coverage ?? 0) >= 2 ? "warn" : "bad"}>{ratioX(r.coverage)}</Pill>
-                  </td>
-                  <td className="px-3 py-1.5 text-right"><L strong href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })}>{usd(r.winRateForecast)}</L></td>
-                  <td className="px-3 py-1.5 text-right">
+                  <td className="px-2 py-1 text-right sm:px-3">
                     {r.flags.includes("Loose qualification") ? (
                       // The forecast applies the segment win rate; this AE wins far less, so the % is overstated.
                       <Pill tone="warn" title="Uses the segment win rate; this AE wins far less, so the real figure is lower.">{pct(r.projectedAttainment)} · overstated</Pill>
                     ) : (
-                      <Pill tone={(r.projectedAttainment ?? 0) >= 0.97 ? "good" : (r.projectedAttainment ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.projectedAttainment)}</Pill>
+                      <Attainment value={r.projectedAttainment} text={pct(r.projectedAttainment)} />
                     )}
                   </td>
-                  <td className="px-3 py-1.5">
-                    <div className="flex flex-wrap gap-1">
-                      {r.flags.map((f) => (
-                        <Pill key={f} tone={f === "Loose qualification" || f === "Behind ramp" ? "bad" : "warn"}>{f}</Pill>
-                      ))}
-                    </div>
-                    {r.flags.includes("Loose qualification") && (
-                      <div className="mt-0.5 text-xs text-ink-2">
-                        qualifies {pct(r.conv.sqlToSqo)} of SQLs, wins {pct(r.conv.winRate)}
-                      </div>
-                    )}
-                    {r.ramp && r.flags.includes("Behind ramp") && (
-                      <div className="mt-0.5 text-xs text-ink-2">
-                        {r.ramp.sqos} of {r.ramp.target} ramp SQOs
-                      </div>
-                    )}
+                  <td className="px-2 py-1 sm:px-3">
+                    {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">On plan</span> : coach.get(r.repId)?.text}
+                    {r.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (wins {pct(r.conv.winRate)})</span>}
+                    {r.ramp && r.flags.includes("Behind ramp") && <span className="text-xs text-ink-2"> ({r.ramp.sqos} of {r.ramp.target} SQOs)</span>}
                   </td>
+                  <td className="px-2 py-1 text-right sm:px-3"><L href={dealsHref({ owner: r.repId, status: "open", type: "New Logo", quarter: "current", title: `${r.repName}: open Q4 pipeline` })}>{usd(r.winRateForecast)}</L></td>
+                  <td className="px-2 py-1 text-right sm:px-3"><L href={dealsHref({ owner: r.repId, forecast: "commit", type: "New Logo", quarter: "current", title: `${r.repName}: Commit (won + open Commit)` })}>{usd(r.commit)}</L></td>
+                  <td className="px-2 py-1 text-right sm:px-3">{usd(r.won)}</td>
+                  <td className="px-2 py-1 text-right sm:px-3">{ratioX(r.coverage)}</td>
                 </tr>
               ))}
             </tbody>

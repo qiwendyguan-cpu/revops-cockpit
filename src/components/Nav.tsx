@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import {
   Activity,
@@ -195,16 +195,40 @@ export function MobileNav() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- close the drawer after navigation
     setOpen(false);
   }, [path]);
+  const opener = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLElement>(null);
+  // Keep keyboard focus in the drawer while it is open; Escape closes it and returns to the menu button.
+  useEffect(() => {
+    if (!open) return;
+    const back = opener.current;
+    const items = () => [...(drawer.current?.querySelectorAll<HTMLElement>("a[href], button") ?? [])];
+    items()[0]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setOpen(false);
+      if (e.key !== "Tab") return;
+      const xs = items();
+      const edge = e.shiftKey ? xs[0] : xs[xs.length - 1];
+      if (document.activeElement === edge || !drawer.current?.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? xs[xs.length - 1] : xs[0])?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      back?.focus();
+    };
+  }, [open]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-black/5 lg:hidden">
+      <button ref={opener} type="button" onClick={() => setOpen(true)} aria-label="Open navigation" className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-black/5 lg:hidden">
         <Menu className="h-5 w-5" />
       </button>
       {open &&
         createPortal(
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <button type="button" aria-label="Close navigation" className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
-          <nav aria-label="Modules" className="absolute inset-y-0 left-0 w-[280px] overflow-y-auto bg-[#f6f7f9] shadow-xl">
+          <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
+          <nav ref={drawer} aria-label="Modules" className="absolute inset-y-0 left-0 w-[280px] overflow-y-auto bg-[#f6f7f9] shadow-xl">
             <button type="button" onClick={() => setOpen(false)} aria-label="Close navigation" className="absolute right-2 top-2.5 inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-2 hover:bg-black/5">
               <X className="h-5 w-5" />
             </button>

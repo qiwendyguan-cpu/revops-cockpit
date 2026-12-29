@@ -4,8 +4,8 @@ import { useState } from "react";
 import { DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasics, recoverableDraw, rollingVsQuarterly, type CompInputs, type MathLine } from "@/lib/comp";
 import { pct, usd } from "@/lib/format";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
-import { GroupedBars, PayoutChart } from "./charts";
-import { InfoTip, Pill, Section, SimpleTable, TableView } from "./ui";
+import { GroupedBars, PayoutChart, NEUTRAL } from "./charts";
+import { Attainment, InfoTip, Pill, Section, SimpleTable, TableView } from "./ui";
 
 export interface CompRep {
   repId: string;
@@ -101,7 +101,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-3">
-        <Section title="Plan design" subtitle="Changes are kept in the URL.">
+        <div className="order-2 lg:order-1">
+        <Section title="Plan design">
           <label htmlFor="rep" className="text-xs font-medium">AE (sets OTE and bookings)</label>
           <select id="rep" value={rep.repId} onChange={(e) => set("rep", e.target.value)} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1.5 text-sm">
             {reps.map((r) => (
@@ -134,11 +135,12 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <dd className="text-right">{pct(b.accelRate, 2)}</dd>
           </dl>
         </Section>
+        </div>
 
-        <div className="space-y-4 lg:col-span-2">
+        <div className="order-1 space-y-4 lg:order-2 lg:col-span-2">
           <Section
             title={`At ${pct(att)} of quota, ${rep.repName.split(" ")[0]} earns ${usd(b.base + at.commission)}`}
-            subtitle="Total pay and commission across 0–200% attainment. Drag the slider to see the math at any point."
+            subtitle="Move the attainment slider to see the pay at any point."
           >
             <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />
             <label htmlFor="att" className="mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
@@ -154,11 +156,9 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       {/* 2. What it costs: the CFO view */}
       <Section
         title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; variable cost of sales is ${pct(costOfSales, 1)} of new ARR`}
-        subtitle={`Every AE paid on FY26 bookings annualized to a full year (${pct(yearElapsed)} of the year has passed). AE variable pay only; fully loaded cost of sales also includes base pay, SDRs, SEs and managers.`}
+        subtitle={`Every AE paid on FY26 bookings, scaled to a full year. AE variable pay only.`}
+        takeaway={`Do: ${costOfSales <= 0.15 ? "keep this accelerator and test a lower quota" : "bring cost under 15% of new ARR first"}. A tighter plan (5x quota, 1.5x accelerator) costs ${pct(options[2].cos, 1)} but leaves ${options[2].above} of ${reps.length} AEs at quota. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
-        <p className="mb-3 text-sm">
-          A tighter plan (5x quota, 1.5x accelerator) would cost {pct(options[2].cos, 1)} with {options[2].above} of {reps.length} AEs at quota. The planner&apos;s attainment factor is the team average; most AEs land below 100%, so few reach the accelerator.
-        </p>
         <div className="mb-4 flex flex-wrap gap-2">
           {rails.map((g) => (
             <Pill key={g.label} tone={g.ok ? "good" : "bad"}>
@@ -169,7 +169,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         <div>
           <div>
             <h3 className="text-sm font-medium">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", { label: "FY26 annualized", metric: "bookings" }, { label: "Attainment", metric: "projectedAttainment" }, { label: "Commission", metric: "commission" }]} rows={team.map((t) => [t.r.repName, usd(t.booked), pct(t.attainment), usd(t.commission)])} />
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [t.r.repName, <Attainment key="a" value={t.attainment} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
       </Section>
@@ -181,17 +181,17 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             ? "Rolling and quarterly quota pay the same for these bookings"
             : `Rolling quota pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} than quarterly for the same bookings`
         }
-        subtitle={`Left: ${rep.repName}'s FY26 new-logo bookings by quarter (Q4 to date). Right: the draw for the ramping hire.`}
-        takeaway="A rolling (cumulative) quota stops deal-shifting between quarters: there is no prize for pushing a deal into a quarter that is already over plan."
+                takeaway="Do: use a rolling quota for FY27, so nobody gains by pushing a deal into the next quarter. Owner: RevOps, with the comp plan."
       >
         <div className="grid gap-6 lg:grid-cols-2">
           <div>
+            <h3 className="text-sm font-medium">Commission by quarter for {rep.repName}</h3>
             <GroupedBars
               label="Commission by quarter under quarterly and rolling quota"
-              data={rvq.rows.map((r) => ({ label: r.quarter, quarterly: r.quarterly, rolling: r.rolling }))}
+              data={rvq.rows.map((r) => ({ label: r.quarter.startsWith("Q4") ? "Q4 to date" : r.quarter.slice(0, 2), quarterly: r.quarterly, rolling: r.rolling }))}
               keys={[
-                { key: "quarterly", name: "Quarterly quota", color: "#9ec5f2" },
-                { key: "rolling", name: "Rolling quota", color: "#257de0" },
+                { key: "quarterly", name: "Quarterly quota", color: NEUTRAL.muted },
+                { key: "rolling", name: "Rolling quota", color: NEUTRAL.strong },
               ]}
             />
           </div>
