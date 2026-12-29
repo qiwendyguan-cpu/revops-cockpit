@@ -164,7 +164,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
           label={barLabel}
         >
           {rows.map((r) => (
-            <Cell key={r.name} fill={color(r.kind)} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
+            <Cell key={r.name} fill={color(r.kind)} fillOpacity={emphasis && r.kind === "out" && r.name !== emphasis ? 0.5 : 1} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
           ))}
         </Bar>
       </BarChart>
@@ -186,6 +186,7 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
   const lo = rows.filter((r) => mx !== null && r.x <= mx).at(-1);
   const hi = rows.find((r) => mx !== null && r.x >= mx);
   const pay = lo && hi && mx !== null ? lo.totalPay + (hi.x === lo.x ? 0 : ((hi.totalPay - lo.totalPay) * (mx - lo.x)) / (hi.x - lo.x)) : null;
+  const comm = lo && hi && mx !== null ? lo.commission + (hi.x === lo.x ? 0 : ((hi.commission - lo.commission) * (mx - lo.x)) / (hi.x - lo.x)) : null;
   const payTicks = niceTicks(Math.max(...rows.map((r) => r.totalPay)));
   return (
     <Frame label={label} height={260}>
@@ -197,6 +198,7 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
         <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideBottomRight", fontSize: 12, fill: C.ink }} />
         {mx !== null && <ReferenceLine x={mx} stroke={C.accent} label={{ value: `${mx}%: ${pay === null ? "" : money(pay)}`, position: "top", fontSize: 12, fill: C.ink }} />}
         {mx !== null && pay !== null && <ReferenceDot x={mx} y={pay} r={4} fill={C.ink} stroke="#fff" />}
+        {mx !== null && mx >= 25 && mx <= 175 && comm !== null && <ReferenceDot x={mx} y={comm} r={4} fill={C.slate} stroke="#fff" label={{ value: money(comm), position: "right", fontSize: 12, fill: C.ink }} />}
         <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Total pay", rows.length)} />
         <Line type="linear" dataKey="commission" name="Commission" stroke={C.slate} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Commission", rows.length)} />
       </LineChart>
@@ -224,7 +226,7 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
             const gap = d.existing + d.hires - d.needed;
             return `${l}: ${label2(d.existing + d.hires)} in total, ${money(Math.abs(gap))} ${gap >= 0 ? "over" : "short"}`;
           }}
-          formatter={(v, n) => [money(Number(v)), String(n).startsWith("Quota needed") ? "Quota needed" : String(n)]}
+          formatter={(v, n) => [label2(Number(v)), String(n).startsWith("Quota needed") ? "Quota needed" : String(n)]}
         />
         <Legend itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
         <Bar dataKey="existing" legendType="square" name="Today's AEs (after attrition)" stackId="c" fill={C.muted} isAnimationActive={false} />
@@ -242,7 +244,7 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
             return (
               <g>
                 <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{label2(total)}{!small && short === 0 && d.hires > 0 && <tspan fontWeight={400}>{`, ${label2(d.hires)} from hires`}</tspan>}</text>
-                {short > 1000 && <text x={x + width / 2} y={line - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{`${money(short)} short`}</text>}
+                {short > 1000 && <text x={x + width / 2} y={line - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{small ? `−${money(short)}` : `${money(short)} short`}</text>}
               </g>
             );
           }}

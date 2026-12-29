@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Narrative } from "@/components/Narrative";
 import { GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
@@ -40,13 +41,15 @@ export default async function Home() {
               {/* The names sit under the bar, so the gap is named above it */}
               {w.shortfall > 0 && (
                 <div aria-hidden className="relative h-5 text-xs text-[#a32020]">
-                  <span className="absolute right-0 whitespace-nowrap">Gap{w.forecast.high < w.quota && <span className="text-ink-2"> (line: forecast range)</span>}</span>
+                  {w.forecast.high < w.quota && <span className="absolute right-9 whitespace-nowrap text-ink-2 sm:right-auto sm:left-[var(--low)]" style={{ "--low": at(w.forecast.low) } as CSSProperties}>Forecast range</span>}
+                  <span className="absolute right-0">Gap</span>
                 </div>
               )}
               <div role="img" aria-label={`Won ${usd(w.won.now)}, commit ${usd(w.commit.now)}, forecast ${usd(w.forecast.value)} (range ${usd(w.forecast.low)} to ${usd(w.forecast.high)}), quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
                 {w.shortfall > 0 && <span className="absolute inset-y-0 rounded-sm bg-[#f6d5d5]" style={{ left: at(w.forecast.value), width: at(w.shortfall) }} />}
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
                 <span className="absolute inset-y-0 left-0 rounded-sm bg-[#4c5b73]" style={{ width: at(w.won.now) }} />
+                {showCommit && <span className="absolute inset-y-0 bg-[#8b9bb0]" style={{ left: at(w.won.now), width: at(w.commit.now - w.won.now) }} />}
                 {showCommit && <span className="absolute inset-y-0 w-0.5 bg-white" style={{ left: at(w.commit.now) }} />}
                 {/* The range the forecast could land in, so a high end short of quota shows. */}
                 <span className="absolute top-1/2 h-2 -translate-y-1/2 border-x border-ink" style={{ left: at(w.forecast.low), width: at(w.forecast.high - w.forecast.low) }}><span className="absolute inset-x-0 top-1/2 h-px bg-ink" /></span>
@@ -103,7 +106,7 @@ export default async function Home() {
         <ul className="grid gap-y-5 lg:grid-cols-3 lg:divide-x lg:divide-black/10 lg:[&>li]:px-6 lg:[&>li:first-child]:pl-0 lg:[&>li:last-child]:pr-0">
           {[...structural].sort((a, b) => rank(a.timing) - rank(b.timing)).map((r) => (
             <li key={r.id} className="flex flex-col items-start">
-              <p className="text-xs font-semibold text-ink">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
+              <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
               <p className="mt-1 text-sm font-medium">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
               <p className="mt-0.5 text-xs text-ink-2">{r.owner}{/forecast call/.test(r.timing) ? "" : ` · ${r.timing}`}</p>

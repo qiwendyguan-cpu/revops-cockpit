@@ -115,17 +115,19 @@ export default async function FunnelPage() {
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`${all.deals} closed new-logo SQOs. Bars run above or below the ${pct(avg(all.steps.map((x) => x.rate ?? 0)))} average; shaded = lowest in its segment.`}
+          subtitle={`${all.deals} closed new-logo SQOs. Shaded = lowest in its segment.`}
           takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
-            head={["Stage", "Move on (all)", ...SEGMENTS.map((s) => `${s}`), "Lost here", "Stale now"]}
+            phoneHide={[2, 3, 4, 5, 6]}
+            head={["Stage", `Move on (line = ${pct(avg(all.steps.map((x) => x.rate ?? 0)))} avg)`, ...SEGMENTS.map((s) => `${s}`), "Lost here", "Stale now"]}
             rows={all.steps.map((st, k) => [
               <span key="n">
                 {stageShort(st.stage)}
+                <span className="block text-xs text-ink-2 sm:hidden">{st.lostHere} lost, {stuckLink(st.stage)} stale now</span>
                 {(() => {
                   const low = segFunnels.filter(({ f }) => f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)));
-                  return low.length > 0 && <span className="block text-xs text-ink-2 sm:hidden">Lowest for {low.map(({ s, f }) => `${s} ${pct(f.steps[k].rate)}`).join(", ")}</span>;
+                  return low.length > 0 && <span className="block w-[150px] text-xs text-ink-2 sm:hidden">Lowest for {low.map(({ s, f }) => `${s} ${pct(f.steps[k].rate)}`).join(", ")}</span>;
                 })()}
               </span>,
               <ZeroBar key="b" value={(st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0))} max={0.08} text={pct(st.rate)} strong={st === worst} />,
@@ -140,7 +142,6 @@ export default async function FunnelPage() {
               <li key={r.reason}><Link className="hit gap-1.5 text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason} <span className="tabular text-ink">{r.deals}</span></Link></li>
             ))}
           </ul>
-          {reasons[0].deals / reasons.reduce((a, r) => a + r.deals, 0) < 0.33 && <p className="mt-1 text-xs text-ink-2">No single reason dominates.</p>}
         </Section>
 
         <Section
@@ -153,6 +154,7 @@ export default async function FunnelPage() {
             <div>
               <h3 className="text-sm font-semibold">Days per step and deal size (won deals)</h3>
               <SimpleTable
+                phoneHide={[2, 3, 4]}
                 head={["Segment", "Lead → close, days", "Lead → SQO, days", { label: "SQO → close, days", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }, "Stale now"]}
                 rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql !== null && v.sqlToSqo !== null ? v.leadToSql + v.sqlToSqo : "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null), (() => { const n = applyDealFilters(ds, { flag: "stale", status: "open", segment: v.segment }).length; return n ? <Link key="st" className="num-link" href={dealsHref({ flag: "stale", status: "open", segment: v.segment, title: `Stale ${v.segment} deals` })}>{n}</Link> : 0; })()])}
               />

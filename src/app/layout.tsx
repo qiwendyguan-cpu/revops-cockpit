@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <span className="hidden md:inline">
                   As of {shortDate(SNAPSHOT)} · week {weekOfQuarter()} of {CURRENT_QUARTER}
                 </span>
-                <span className="rounded-full border border-[#f2d98c] bg-[#fff8e1] px-2 py-0.5 font-medium text-[#7a5300]">Synthetic data</span>
+                <span className="rounded-full border border-black/10 bg-black/[.04] px-2 py-0.5 font-medium text-ink-2">Synthetic data</span>
               </div>
             </header>
             <TourBar />

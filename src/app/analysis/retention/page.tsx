@@ -61,7 +61,7 @@ export default async function RetentionPage() {
                   <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">Health {r.healthScore} of 100</span></span>,
                   shortDate(r.renewalDate!).split(",")[0],
                   <span key="h"><span className="sm:hidden">{usd(r.arrNow)}</span><span className="hidden sm:inline"><CellBar value={r.arrNow} max={Math.max(...renewals.slice(0, 8).map((x) => x.arrNow))} text={usd(r.arrNow)} /></span></span>,
-                  r === lowest ? <strong key="s">{r.healthScore ?? "–"}</strong> : String(r.healthScore ?? "–"),
+                  r === lowest ? <span key="s"><span className="text-xs text-ink-2">lowest </span><strong>{r.healthScore ?? "–"}</strong></span> : String(r.healthScore ?? "–"),
                   amOf(r.accountId),
                 ];
               })}
@@ -88,9 +88,10 @@ export default async function RetentionPage() {
           />
           <h3 className="mt-6 text-sm font-semibold">What we kept: net dollar retention {pct(all.nrr)}, gross retention {pct(all.grr)}; {worstGrr.segment} keeps the least</h3>
           <SimpleTable
-            head={["Segment", { label: "Gross", metric: "grr" }, { label: "Net", metric: "nrr" }, { label: "Customers kept", metric: "logoRetention" }, "Customers lost", "ARR lost"]}
+            phoneHide={[3, 4, 5]}
+            head={["Segment", { label: "Gross (line = 90% goal)", metric: "grr" }, { label: "Net", metric: "nrr" }, { label: "Customers kept", metric: "logoRetention" }, "Customers lost", "ARR lost"]}
             rows={[...segs, all].map((r) => [
-              r.segment === "All" ? <strong key="a">All</strong> : r.segment,
+              <span key="a">{r.segment === "All" ? <strong>All</strong> : r.segment}<span className="block text-xs text-ink-2 sm:hidden">lost {usd(r.contraction + r.churn)}</span></span>,
               <ZeroBar key="g" value={(r.grr ?? 0) - 0.9} max={0.1} text={Math.round((r.grr ?? 0) * 100) >= 90 ? pct(r.grr) : Math.round((r.grr ?? 0) * 100) >= 85 ? <Watch>{pct(r.grr)}</Watch> : <Pill tone="bad">{pct(r.grr)}</Pill>} />,
               pct(r.nrr),
               pct(r.logoRetention),
@@ -104,7 +105,7 @@ export default async function RetentionPage() {
               <li key={r.accountId} className="flex justify-between gap-3 border-b border-black/5 py-1.5"><span>{r.accountName.replace(/ \(former\)$/, "")} <span className="text-xs text-ink-2">{r.segment}</span></span>{usd(r.churnedArr)}</li>
             ))}
           </ul>
-          <SourceNote>{lost.length > 6 && `The other ${lost.length - 6} paid ${usd(lost.slice(6).reduce((x, r) => x + r.churnedArr, 0))}. `}Gross retention bars run above or below the 90% goal. The plan assumes {pct(planNrr)} net dollar retention because this year&apos;s expansion came on a small starting book.</SourceNote>
+          <SourceNote>{lost.length > 6 && `The other ${lost.length - 6} paid ${usd(lost.slice(6).reduce((x, r) => x + r.churnedArr, 0))}. `}The plan assumes {pct(planNrr)} net dollar retention because this year&apos;s expansion came on a small starting book.</SourceNote>
         </Section>
 
         <Section
@@ -134,16 +135,17 @@ export default async function RetentionPage() {
             const top = (k: "SMB" | "MM" | "ENT") => Math.max(...rows.map((r) => r[k]));
             return (
               <SimpleTable
+                phoneHide={[2, 3, 4]}
                 head={["Product", "Total", "ENT", "MM", "SMB"]}
                 rows={rows.map((r, k) => [
-                  r.product,
+                  <span key="p">{r.product}<span className="block w-[150px] text-xs text-ink-2 sm:hidden">ENT {usd(r.ENT)}, MM {usd(r.MM)}, SMB {usd(r.SMB)}</span></span>,
                   <CellBar key="t" value={r.total} max={rows[0].total} strong={k === 0} text={usd(r.total)} />,
                   ...(["ENT", "MM", "SMB"] as const).map((g) => <span key={g} className={r[g] > 0 && r[g] === top(g) ? "font-semibold" : ""}>{r[g] > 0 ? usd(r[g]) : "–"}</span>),
                 ])}
               />
             );
           })()}
-          <SourceNote>Bold = the largest product in that segment.</SourceNote>
+          <div className="hidden sm:block"><SourceNote>Bold = the largest product in that segment.</SourceNote></div>
             </div>
           </div>
         </Section>
@@ -152,19 +154,19 @@ export default async function RetentionPage() {
         <Section
           id="spend"
           title={`Blended CAC pays back in ${Math.round(avgPayback)} months`}
-          subtitle={`Q1–Q3 average. Planning benchmark: payback under 18 months (the line) and a magic number above 0.75. Gross margin is assumed at ${pct(GROSS_MARGIN)}.`}
+          subtitle={`Q1–Q3 average. Planning benchmark: payback under 18 months and a magic number above 0.75. Gross margin is assumed at ${pct(GROSS_MARGIN)}.`}
           takeaway={`Do: hold spend per quarter steady until the FY27 hires are approved: ${low.quarter.slice(0, 2)} returned only ${low.magicNumber?.toFixed(2)}, ${(low.magicNumber ?? 0) < 0.75 ? "under" : "close to"} the 0.75 line. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable
-            head={["Quarter", { label: "Payback (mo)", metric: "cacPayback" }, { label: "Magic number", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Gross new ARR", "Prior-quarter spend"]}
+            phoneHide={[2, 3, 4]}
+            head={["Quarter", { label: "Payback, months (line = 18)", metric: "cacPayback" }, { label: "Magic number", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Prior-quarter spend"]}
             rows={done.map((e) => [
-              e.quarter,
+              <span key="q">{e.quarter}<span className="block text-xs text-ink-2 sm:hidden">magic number {e.magicNumber?.toFixed(2)}</span></span>,
               <CellBar key="c" value={e.cacPaybackMonths ?? 0} max={36} target={18} lowerIsBetter tone={(e.cacPaybackMonths ?? 99) <= 18 ? "neutral" : (e.cacPaybackMonths ?? 99) <= 24 ? "warn" : "bad"} text={String(Math.round(e.cacPaybackMonths ?? 0))} />,
               (e.magicNumber ?? 0) >= 0.75 ? e.magicNumber?.toFixed(2) : (e.magicNumber ?? 0) >= 0.5 ? <Watch key="m">{e.magicNumber?.toFixed(2)}</Watch> : <Pill key="m" tone="bad">{e.magicNumber?.toFixed(2)}</Pill>,
               usd(e.net),
-              usd(e.newLogo + e.expansion),
               usd(e.priorSpend),
-            ]).concat([[<strong key="q">Q1–Q3 average</strong>, <CellBar key="c" strong value={avgPayback} max={36} target={18} lowerIsBetter text={String(Math.round(avgPayback))} />, <strong key="m">{avgMagic.toFixed(2)}</strong>, ...[(e: (typeof done)[number]) => e.net, (e: (typeof done)[number]) => e.newLogo + e.expansion, (e: (typeof done)[number]) => e.priorSpend].map((f) => usd(done.reduce((x, e) => x + f(e), 0) / done.length))]])}
+            ]).concat([[<span key="q"><strong>Q1–Q3 average</strong><span className="block text-xs text-ink-2 sm:hidden">magic number {avgMagic.toFixed(2)}</span></span>, <CellBar key="c" value={avgPayback} max={36} target={18} lowerIsBetter text={<strong>{Math.round(avgPayback)}</strong>} />, <strong key="m">{avgMagic.toFixed(2)}</strong>, ...[(e: (typeof done)[number]) => e.net, (e: (typeof done)[number]) => e.priorSpend].map((f) => usd(done.reduce((x, e) => x + f(e), 0) / done.length))]])}
           />
         </Section>
       </div>

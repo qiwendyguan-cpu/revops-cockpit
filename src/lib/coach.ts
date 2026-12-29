@@ -45,11 +45,13 @@ export function repCoaching(ds: Dataset) {
                   : (score?.projectedAttainment ?? 1) < 1 && ((r.attainment ?? 0) < 0.75 || (score?.projectedAttainment ?? 1) < 0.75)
                     ? { text: "Close late-stage deals", ask: "Pick the three deals that can still close and set dated next steps.", tone: "warn" }
                     : { text: "On track for Q4", ask: (r.attainment ?? 1) < 0.75 ? "On track for Q4 but behind for the year. Re-date the deals below, and build Q1 pipeline now." : "Confirm the close date on each open deal.", tone: "good" };
-    // The deal nearest to signing, named beside "Close late-stage deals".
-    const next = coach.text !== "Close late-stage deals" ? undefined : ds.opportunities
+    // The deal nearest to signing, named beside the action.
+    const next = coach.text === "Defend the commit" ? weakCommit[0] : !coach.text.startsWith("Close late-stage deals") ? undefined : ds.opportunities
       .filter((o) => o.ownerId === r.repId && !o.isClosed && o.isSqo && quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage))
       .sort((a, b) => a.closeDate.localeCompare(b.closeDate) || b.amount - a.amount)[0];
-    return { ...r, win, act, small, coach, score, next };
+    // The same action with that deal named: "Close Echomark Health", "Defend Zenithpath Data".
+    const todo = next ? coach.text.replace(/late-stage deals|the commit/, next.accountName) : coach.text;
+    return { ...r, win, act, small, coach, score, next, todo };
   });
   // One order for every page: an overstated forecast first, then lowest Q4 attainment.
   return rows.sort((a, b) => order(a.coach) - order(b.coach) || (a.score?.projectedAttainment ?? 0) - (b.score?.projectedAttainment ?? 0));

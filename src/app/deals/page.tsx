@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
-import { PageHeader, Pill, Th } from "@/components/ui";
+import { PageHeader, Th } from "@/components/ui";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
 import { repeatPushers } from "@/lib/analysis";
@@ -132,7 +132,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   };
   // A quick filter inside a drill narrows it: the title counts what is left and names the filter.
   const quick = f.ids || f.slipped ? [f.segment, f.status === "open" ? "open" : undefined, f.quarter ? "closing Q4" : undefined, f.forecast, f.flag === "stale" ? "stale" : f.flag === "pushed" ? "pushed 2+ times" : undefined, f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
-  const drill = f.title && quick.length ? `${f.title}: ${quick.join(", ")}` : f.title;
+  // The count in a preset title is only true until it is narrowed.
+  const drill = f.title && quick.length ? `${f.title.replace(/^The \d+ /, "The ").replace(/^\d+ (\w)/, (_, c: string) => c.toUpperCase())}: ${quick.join(", ")}` : f.title;
   const valueLabel = (k: keyof DealFilters) =>
     k === "owner" ? repName(f.owner!) : k === "quarter" ? "Q4 FY2026" : k === "ids" ? `${f.ids!.length} selected` : k === "slipped" || k === "sqo" ? "yes" : String(f[k]);
 
@@ -151,13 +152,17 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const day = (o: Opportunity) => shortDate(o.closeDate).split(",")[0];
   const facts = (o: Opportunity) => openingFacts(o, dealFlags(o, p75));
   const topQuestion = (o: Opportunity) => openingQuestion(o, dealFlags(o, p75).map((x) => x.code));
-  // What the AE agrees to before the 1:1 ends, one line per deal discussed.
-  const takeaways = [...defend.slice(0, 2), ...rest.slice(0, defend.length > 1 ? 1 : 2)].map((o) => {
-    if (o.isClosed) return "";
+  // What the AE agrees to before the 1:1 ends, covering every open deal discussed.
+  // Deals that need the same thing share a line.
+  const outcomes = new Map<string, string[]>();
+  for (const o of [...defend, ...rest, ...pushedSome]) {
+    if (o.isClosed) continue;
     const gap = dealQuality(o).fields.find((x) => x.status !== "ok")?.field;
     const out = o.forecastCategory === "Commit" ? " by Thursday, or move it out of Commit" : "";
-    return `${o.accountName}: ${o.closeDatePushes > 1 || !gap ? "a dated next step" : `${gap} confirmed`}${out}`;
-  }).filter(Boolean);
+    const what = `${o.closeDatePushes > 1 || !gap ? "a dated next step" : `${gap} confirmed`}${out}`;
+    outcomes.set(what, [...(outcomes.get(what) ?? []), o.accountName]);
+  }
+  const takeaways = [...outcomes].map(([what, names]) => `${names.join(", ").replace(/, ([^,]*)$/, " and $1")}: ${names.length > 1 ? what.replace("move it", "move them") : what}`);
   // The headline's own action always comes first.
   const promise = !rep ? "" : ({
     "Agree a 30-day ramp plan": "A 30-day ramp plan with a weekly SQO target",
@@ -234,7 +239,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       )}
       <PageHeader
         title={isBare ? `${flagged} of ${deals.length} open Q4 deals are stale or pushed` : (drill ?? (rep && !f.ids ? `${rep.repName}: 1:1 view` : plainTitle))}
-        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first. Managers: get a dated next step on each before Thursday's forecast call" : flagged ? `; ${flagged} stale or pushed` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
+        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? `${f.sort ? "" : "; the flagged ones come first"}. Managers: get a dated next step on each flagged deal before Thursday's forecast call` : flagged ? `; ${flagged} stale or pushed` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
       />
 
       {onlyForecast && !f.owner && !f.segment && (
@@ -355,7 +360,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="hidden h-9 px-2 py-1 sm:table-cell sm:px-3">
                       <div className="flex flex-wrap gap-1">
                         {flags.slice(0, 1).map((x) => (
-                          isBare && tier(o) === 1 && tone(x) === "warn" ? <span key={x.code} title={x.reason} className="text-xs font-medium text-[#7a5300]">{x.label}</span> : tone(x) === "neutral" ? <span key={x.code} title={x.reason} className="text-xs text-ink-2">{x.label}</span> : <Pill key={x.code} tone={tone(x)} title={x.reason}>{x.label}</Pill>
+                          <span key={x.code} title={x.reason} className={`text-xs ${tone(x) === "bad" ? "font-medium text-[#a32020]" : tone(x) === "warn" ? "font-medium text-[#7a5300]" : "text-ink-2"}`}>{tone(x) !== "neutral" && <span aria-hidden>{tone(x) === "bad" ? "✕ " : "! "}</span>}{x.label}</span>
                         ))}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}

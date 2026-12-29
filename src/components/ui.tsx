@@ -12,11 +12,17 @@ export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: st
 }
 
 /** Column header with a definition tooltip. */
+/** "Gross (line = 90% goal)": on phones the note about the line drops to a second line, so the column stays narrow. */
+function headLabel(label: ReactNode) {
+  const m = typeof label === "string" ? label.match(/^(.*) (\(line = .*\))$/) : null;
+  return m ? <>{m[1]} <span className="max-sm:block">{m[2]}</span></> : label;
+}
+
 export function Th({ children, metric, className = "", right, sort }: { children: ReactNode; metric?: MetricKey; className?: string; right?: boolean; sort?: "ascending" | "descending" }) {
   return (
     <th scope="col" aria-sort={sort} className={`whitespace-nowrap px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right ? "text-right" : "text-left"} ${className}`}>
       {right && metric && <span className="mr-1 inline-block"><InfoTip metric={metric} /></span>}
-      {children}
+      {headLabel(children)}
       {!right && metric && <InfoTip metric={metric} />}
     </th>
   );
@@ -42,9 +48,9 @@ export function Pill({ tone, children, title, wrap }: { tone: Tone; children: Re
   );
 }
 
-/** A figure to watch: amber text in every table, so the filled pills are left for what is off. */
+/** A figure to watch: the same pill shape as one that is off, in amber. */
 export function Watch({ children }: { children: ReactNode }) {
-  return <span className="font-medium text-[#7a5300]"><span aria-hidden>! </span><span className="sr-only">Watch: </span>{children}</span>;
+  return <Pill tone="warn">{children}</Pill>;
 }
 
 /** One attainment scale for every page: green from 97%, amber from 75%, red below. */
@@ -55,7 +61,7 @@ export function ZeroBar({ value, max, text, strong }: { value: number; max: numb
   const half = Math.min(50, (Math.abs(value) / max) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-24">
+      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-24">
         <span className="absolute inset-y-0" style={{ background: strong ? "#3f4d63" : "#8b9bb0", width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
@@ -88,12 +94,12 @@ export function AttBar({ value, max = 1.6, strong, tone, phoneBar = true }: { va
 }
 
 /** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
-export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert, reference, lowerIsBetter }: { /** Past the line is bad: that part of the bar turns red. */ lowerIsBetter?: boolean | "amber"; /** The line is an average or alarm level, not a goal: dashed grey. */ reference?: boolean; /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
+export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert, reference, lowerIsBetter }: { /** Past the line is bad: that part of the bar turns red. */ lowerIsBetter?: boolean | "amber"; /** The line is an average or alarm level, not a goal: dashed grey. */ reference?: boolean; /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: ReactNode }) {
   // The bar shows the amount; a pill on the figure carries the status, as on the AE tables.
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className={`relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
+      <span aria-hidden className={`relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : "#8b9bb0" }} />
         {lowerIsBetter && target != null && value > target && <span className="absolute inset-y-0 rounded-r-sm" style={{ background: lowerIsBetter === "amber" ? "#d9a441" : "#cf6a6b", left: w(target), width: `${Math.min(100, (value / max) * 100) - (target / max) * 100}%` }} />}
         {target != null && <span className={reference ? "absolute -inset-y-1 border-l-2 border-dashed border-[#5b6675]" : "absolute -inset-y-1 w-0.5 bg-ink"} style={{ left: w(target) }} />}
@@ -216,7 +222,7 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [], highlight }: { /** Row to tint, e.g. the one a filter picked. */ highlight?: number; head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
+export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [], highlight }: { /** Row in bold, e.g. the one a filter picked. */ highlight?: number; head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
   const right = (k: number) => k >= rightFrom && !leftCols.includes(k);
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
@@ -227,9 +233,9 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
             {head.map((h, k) => {
               const label = typeof h === "string" ? h : h.label;
               return (
-                <th key={`${label}-${k}`} scope="col" className={`px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
+                <th key={`${label}-${k}`} scope="col" className={`px-1 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
                   {right(k) && typeof h !== "string" && <span className="mr-1 inline-block"><InfoTip metric={h.metric} /></span>}
-                  {label}
+                  {headLabel(label)}
                   {!right(k) && typeof h !== "string" && <InfoTip metric={h.metric} />}
                 </th>
               );
@@ -238,9 +244,9 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "bg-[#e9f2fc]" : "hover:bg-[#f6f7f9]"}`}>
+            <tr key={i} aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "font-semibold" : ""} hover:bg-[#f6f7f9]`}>
               {r.map((c, k) => (
-                <td key={k} className={`h-9 px-2 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
+                <td key={k} className={`h-9 px-1 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
                   {c}
                 </td>
               ))}

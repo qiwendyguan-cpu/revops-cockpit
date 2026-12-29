@@ -34,6 +34,8 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
   const { sp, edit } = useLiveParams();
   const sel = groups.find((x) => x.key === sp.get("show"))?.key ?? groups[0].key;
   const g = groups.find((x) => x.key === sel) ?? groups[0];
+  // The overall view is set against the best source; a filtered one against everyone.
+  const ref = g.key === "All" ? (groups.find((x) => x.key === best) ?? g) : groups[0];
   const by = (b?: string) => groups.filter((x) => x.by === b);
   const rows: (FunnelGroup | string)[] = ["By source", ...by("source").sort((x, y) => (y.leadToWon ?? 0) - (x.leadToWon ?? 0)), "By segment", ...by("segment"), ...by()];
   const stages = [
@@ -80,11 +82,11 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
             </div>
             {/* Conversion badge between this arrow and the next */}
             {k < rates.length && (
-              <div className="z-10 -my-3 flex justify-center md:-mx-3 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
-                <span className={`rounded-full border border-black/10 bg-white px-3 py-1 text-center md:min-w-[92px] text-xs shadow-sm`}>
+              <div className="z-10 -my-3 flex justify-center md:-mx-2 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
+                <span className={`rounded-full border border-black/10 bg-white px-2 py-1 text-center md:min-w-[84px] text-xs shadow-sm`}>
                   <span className="tabular block text-[16px] font-semibold leading-tight text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
-                  {g.key !== "All" && <span className="block text-ink-2">all {pct([groups[0].leadToSql, groups[0].sqlToSqo, groups[0].winRate][k])}</span>}
+                  <span className="block text-ink-2">{g.key === "All" ? best : "all"} {pct([ref.leadToSql, ref.sqlToSqo, ref.winRate][k])}</span>
                 </span>
               </div>
             )}
@@ -102,6 +104,7 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
       <h3 className="mt-6 text-sm font-semibold">Conversion by source and by segment</h3>
       <SimpleTable
         highlight={rows.findIndex((r) => typeof r !== "string" && r.key === sel && r.by !== undefined)}
+        phoneHide={[2, 3, 4, 6]}
         head={["", { label: "Lead → won", metric: "leadToWon" }, "Leads", { label: "Lead → SQL", metric: "leadToSql" }, { label: "SQL → SQO", metric: "sqlToSqo" }, { label: "Win rate", metric: "winRate" }, "Won ARR"]}
         rows={rows.map((r) =>
           typeof r === "string"

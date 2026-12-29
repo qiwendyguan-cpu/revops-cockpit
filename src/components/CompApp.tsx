@@ -89,6 +89,10 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     return { r, booked, attainment: booked / q, commission: payoutAt(rc, booked / q).commission };
   });
   const reached = team.filter((t) => t.attainment >= 0.995).length;
+  // Always five rows: a custom ratio takes the place of its nearest neighbour (never 4x, the current plan), so the page doesn't jump under the slider.
+  const standard = [3, 3.5, 4, 5, 6];
+  const nearest = standard.filter((m) => m !== 4).sort((x, y) => Math.abs(x - c.quotaMultiple) - Math.abs(y - c.quotaMultiple))[0];
+  const quotaRows = standard.includes(c.quotaMultiple) ? standard : standard.map((m) => (m === nearest ? c.quotaMultiple : m)).sort((x, y) => x - y);
   const isDefault = KNOBS.every((k) => c[k.field] === DEFAULT_COMP[k.field]);
   const baseTeam = teamOn(DEFAULT_COMP);
   const reachedDelta = reached - baseTeam.filter((t) => t.attainment >= 0.995).length;
@@ -112,20 +116,13 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       >
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         <div>
-        {!isDefault && (
-          <p aria-live="polite" className="tabular mb-3 text-sm">
-            <span className="font-medium">Against the current plan: </span>
-            {reachedDelta > 0 ? "+" : reachedDelta < 0 ? "−" : ""}{Math.abs(reachedDelta)} AEs at quota, {delta < 0 ? "−" : "+"}{usd(Math.abs(delta))} of commission.{" "}
-            <button type="button" onClick={() => edit(Object.fromEntries(KNOBS.map((k) => [k.key, null])))} className="font-medium text-link hover:underline">Reset to the current plan</button>
-          </p>
-        )}
         <h3 className="text-sm font-semibold">What a different quota does</h3>
         <SimpleTable
           rightFrom={1}
           phoneHide={[2, 4]}
           head={["Quota to OTE", "At quota", "Commission", "Change", "% of ARR"]}
-          highlight={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).indexOf(c.quotaMultiple)}
-          rows={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).map((m) => {
+          highlight={quotaRows.indexOf(c.quotaMultiple)}
+          rows={quotaRows.map((m) => {
             const t = teamOn({ ...c, quotaMultiple: m });
             const comm = t.reduce((a, x) => a + x.commission, 0);
             const cells = [`${m}x${m === c.quotaMultiple ? " (this design)" : ""}`, `${t.filter((x) => x.attainment >= 0.995).length} of ${t.length}`, usd(comm), m === c.quotaMultiple ? "–" : `${comm < teamCommission ? "−" : "+"}${usd(Math.abs(comm - teamCommission))}`, pct(comm / Math.max(1, t.reduce((a, x) => a + x.booked, 0)), 1)];
@@ -136,8 +133,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         <dl className="mt-1 divide-y divide-black/5 text-sm">
           {rails.map((g) => (
             <div key={g.label} className="flex items-center justify-between gap-3 py-1.5">
-              <dt>{g.label}</dt>
-              <dd className="tabular whitespace-nowrap font-medium">
+              <dt className="min-w-0 flex-1">{g.label}</dt>
+              <dd className="tabular shrink-0 whitespace-nowrap font-medium">
                 <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
               </dd>
             </div>
@@ -146,7 +143,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
           <div>
             <h3 className="text-sm font-semibold">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment}  />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment}  />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
         <SourceNote>✕ is under 75% of quota, ! is under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
@@ -179,6 +176,13 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
               </div>
             ))}
           </div>
+        {!isDefault && (
+          <p aria-live="polite" className="tabular mt-4 text-sm">
+            <span className="font-medium">Against the current plan: </span>
+            {reachedDelta > 0 ? "+" : reachedDelta < 0 ? "−" : ""}{Math.abs(reachedDelta)} AEs at quota, {delta < 0 ? "−" : "+"}{usd(Math.abs(delta))} of commission.{" "}
+            <button type="button" onClick={() => edit(Object.fromEntries(KNOBS.map((k) => [k.key, null])))} className="font-medium text-link hover:underline">Reset to the current plan</button>
+          </p>
+        )}
           <dl className="tabular mt-5 grid grid-cols-2 gap-x-10 gap-y-1 border-t border-black/10 pt-4 text-sm">
             <dt className="text-ink-2">OTE</dt>
             <dd className="text-right">{usd(c.ote)}</dd>

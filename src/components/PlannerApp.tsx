@@ -71,6 +71,17 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
 
   const sum = (f: (s: (typeof plan.segments)[number]) => number) => plan.segments.reduce((a, s) => a + f(s), 0);
 
+  const fallback: ScenarioName | null = scenario === "Stretch" ? "Base" : scenario === "Base" ? "Conservative" : null;
+  // Which driver changes the hiring plan most: one plausible miss on each, everything else held.
+  const moves = ([
+    ["Attainment 5 pts lower", { attainmentFactor: inputs.attainmentFactor - 0.05 }],
+    ["Net retention 5 pts lower", { nrr: inputs.nrr - 0.05 }],
+    ["Attrition 5 pts higher", { attritionAnnual: inputs.attritionAnnual + 0.05 }],
+    ["Target $1M higher", { targetArr: inputs.targetArr + 1e6 }],
+  ] as [string, Partial<PlannerInputs>][])
+    .map(([label, patch]) => { const p = runPlan({ ...inputs, ...patch }, existing, customers); return { label, hires: p.totalHires - plan.totalHires, ote: totalOte(p) - totalOte(plan) }; })
+    .sort((x, y) => y.ote - x.ote);
+
   const late = plan.hireBy.length > 0 && daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) < 0;
   // Reqs the Conservative plan needs too are safe to open first; the rest can wait for the signals.
   const safe = (seg: string) => Math.min(plans.Conservative.segments.find((x) => x.segment === seg)?.hires ?? 0, plan.segments.find((x) => x.segment === seg)?.hires ?? 0);
@@ -119,30 +130,12 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
             {plan.totalHires === start.totalHires && Math.abs(totalOte(plan) - totalOte(start)) < 1 ? "no change in hires or OTE." : `${signed(plan.totalHires - start.totalHires)} AE${Math.abs(plan.totalHires - start.totalHires) === 1 ? "" : "s"}, ${totalOte(plan) < totalOte(start) ? "−" : "+"}${usd(Math.abs(totalOte(plan) - totalOte(start)))} of OTE.`}
           </p>
         )}
-        {plan.totalHires > 0 && (
-          <dl className="mb-4 grid gap-x-4 text-sm sm:grid-cols-[180px_1fr] sm:gap-y-2 max-sm:[&>dd]:mt-0.5 max-sm:[&>dt:not(:first-child)]:mt-3">
-            <dt className="font-medium">Without these hires</dt>
-            <dd>About {usd(sum((s) => Math.max(0, s.quotaNeeded - s.existingCapacity)) * inputs.attainmentFactor)} of new-logo ARR at risk.</dd>
-            {scenario === "Stretch" && (
-              <>
-                <dt className="font-medium">If the CFO says no</dt>
-                <dd>Fall back to Base: {plans.Base.totalHires} AEs, {usd(totalOte(plans.Base))} of OTE.</dd>
-              </>
-            )}
-            {scenario === "Base" && (
-              <>
-                <dt className="font-medium">If the CFO says no</dt>
-                <dd>Fall back to Conservative: {plans.Conservative.totalHires} AEs, {usd(totalOte(plans.Conservative))} of OTE. With no hires, today&apos;s AEs would have to average {pct(plan.newLogoNeeded / Math.max(1, sum((x) => x.existingCapacity)))} of quota, not {pct(inputs.attainmentFactor)}.</dd>
-              </>
-            )}
-          </dl>
-        )}
         <SimpleTable
           rightFrom={1}
-          phoneHide={[2, 3]}
+          phoneHide={[2, 3, 5]}
           head={["Segment", "Hires", "Quota needed", { label: "Covered today", metric: "capacityToday" }, "Gap", "Start (offers out)"]}
           rows={[...plan.segments.map((s) => [
-            <span key="s">{s.segment}<span className="block text-xs text-ink-2">{usd(inputs.ote[s.segment] * inputs.quotaMultiple)} quota per AE</span></span>,
+            <span key="s">{s.segment}<span className="block text-xs text-ink-2">{usd(inputs.ote[s.segment] * inputs.quotaMultiple)} quota per AE</span>{s.hires > 0 && <span className="block text-xs text-ink-2 sm:hidden">{held ? (safe(s.segment) ? `offers now${safe(s.segment) < s.hires ? `, ${s.hires - safe(s.segment)} after ${held}` : ""}` : `offers after ${held}`) : "offers now"}</span>}</span>,
             <strong key="h">{s.hires}</strong>,
             usd(s.quotaNeeded),
             usd(s.existingCapacity),
@@ -175,19 +168,31 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
           ])]}
         />
         {totalOte(plan) > 0 && (
-          <dl className="mt-4 grid gap-x-4 border-t border-[#e4e6ea] pt-4 text-sm sm:grid-cols-[180px_1fr] sm:gap-y-3 max-sm:[&>dd]:mt-0.5 max-sm:[&>dt:not(:first-child)]:mt-4">
+          <dl className="mt-4 grid gap-x-4 border-t border-[#e4e6ea] pt-4 text-sm sm:grid-cols-[160px_1fr] sm:gap-y-2 max-sm:[&>dd]:mt-0.5 max-sm:[&>dt:not(:first-child)]:mt-3">
             <dt className="font-medium">What it costs</dt>
-            <dd>{usd(totalOte(plan))} of OTE a year, {usd(totalOte(plan) * 1.25)} fully loaded: {plan.totalHires > 0 && <>{usd(plan.hireCostOte)} for AEs{usd(inYear) !== usd(plan.hireCostOte) && ` (${usd(inYear)} of it in FY27)`} and </>}{usd(totalOte(plan) - plan.hireCostOte)} for SEs and CSMs.</dd>
+            <dd>{usd(totalOte(plan))} of OTE a year, {usd(totalOte(plan) * 1.25)} fully loaded.{plan.totalHires > 0 && ` AEs are ${usd(plan.hireCostOte)} of it, ${usd(inYear) === usd(plan.hireCostOte) ? "all" : usd(inYear)} in FY27.`}</dd>
             {newArr > 0 && (
               <>
                 <dt className="font-medium">What it buys</dt>
-                <dd>About {usd(newArr)} of new ARR at {pct(inputs.attainmentFactor)} attainment, which pays the loaded cost back in {Math.ceil((totalOte(plan) * 1.25) / ((newArr * GROSS_MARGIN) / 12))} months at {pct(GROSS_MARGIN)} gross margin.</dd>
+                <dd>About {usd(newArr)} of new ARR, which pays the cost back in {Math.ceil((totalOte(plan) * 1.25) / ((newArr * GROSS_MARGIN) / 12))} months at {pct(GROSS_MARGIN)} gross margin.</dd>
+              </>
+            )}
+            {plan.totalHires > 0 && (
+              <>
+                <dt className="font-medium">Without the hires</dt>
+                <dd>About {usd(sum((s) => Math.max(0, s.quotaNeeded - s.existingCapacity)) * inputs.attainmentFactor)} of new-logo ARR at risk: today&apos;s AEs would have to average {pct(plan.newLogoNeeded / Math.max(1, sum((x) => x.existingCapacity)))} of quota, not {pct(inputs.attainmentFactor)}.</dd>
+              </>
+            )}
+            {plan.totalHires > 0 && fallback && (
+              <>
+                <dt className="font-medium">If the CFO says no</dt>
+                <dd>Fall back to {fallback}: {plans[fallback].totalHires} AEs, {usd(totalOte(plans[fallback]))} of OTE.</dd>
               </>
             )}
           </dl>
         )}
         <p className="mt-4 text-xs text-ink-2">
-          Fixed assumptions: one SE per {inputs.aesPerSe} MM and ENT AEs; one CSM per {SEGS.map((s) => `${inputs.logosPerCsm[s]} ${s}`).join(", ")} customers; new ARR mix {SEGS.map((x) => `${x} ${pct(ASSUMPTIONS.mix.value[x])}`).join(", ")}; full quota from month 4 (ENT month 5); up to {ASSUMPTIONS.maxHiresPerMonth.value} AE starts a month per segment; gross retention {pct(inputs.grr)}; loaded cost 1.25x OTE.
+          Assumes one SE per {inputs.aesPerSe} MM and ENT AEs, one CSM per {SEGS.map((s) => `${inputs.logosPerCsm[s]} ${s}`).join(", ")} customers, and full quota from month 4 (ENT month 5). Loaded cost is 1.25x OTE.
         </p>
       </Section>
       </div>
@@ -225,6 +230,17 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 Reset drivers to data defaults
               </button>
             )}
+            <div className="border-t border-[#e4e6ea] pt-4">
+              <h3 className="text-sm font-semibold">What moves the plan most</h3>
+              <dl className="tabular mt-1 divide-y divide-black/5 text-sm">
+                {moves.map((m) => (
+                  <div key={m.label} className="flex justify-between gap-3 py-1.5">
+                    <dt>{m.label}</dt>
+                    <dd className="whitespace-nowrap text-right">{m.hires === 0 ? "0 AEs" : `${signed(m.hires)} AE${Math.abs(m.hires) === 1 ? "" : "s"}`}<span className="block text-xs text-ink-2">{Math.abs(m.ote) < 1 ? "same OTE" : `${m.ote < 0 ? "−" : "+"}${usd(Math.abs(m.ote))} OTE`}</span></dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </div>
         </Section>
         </div>
@@ -234,7 +250,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       <Section
         title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? plan.totalHires && capData.some((d) => d.existing < d.needed) ? "capacity covers it once hires ramp" : plan.totalHires ? "capacity covers it all year" : "today's capacity covers it" : "hiring can't close the gap at this pace"}`}
         subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} net dollar retention. We assign ${ratioX(plan.overallocation, 2)} the target because we expect reps to land at ${pct(inputs.attainmentFactor)}. The plan needs ${usd(plan.newLogoNeeded / winRate)} of SQOs at a ${pct(winRate)} win rate: ${usd(weeklyNeed)} a week, against ${usd(createdPerWeek)} now.`}
-        takeaway={weeklyNeed > createdPerWeek ? `Do: agree who adds the missing ${usd(weeklyNeed - createdPerWeek)} of SQOs a week, split across AE outbound, SDRs and partners. Owner: Lena Park, Sam Ortiz and Grace Liu, with Ben Carter (SDRs) and Nadia Reyes (partners), by December 1.` : undefined}
+        takeaway={weeklyNeed > createdPerWeek ? `Do: agree who adds the missing ${usd(weeklyNeed - createdPerWeek)} of SQOs a week, split across AE outbound, SDRs and partners.${capData[0].existing + capData[0].hires < capData[0].needed - 1000 ? ` Move ${usd(capData[0].needed - capData[0].existing - capData[0].hires)} of Q1 target into later quarters, as new hires are still ramping.` : ""} Owner: Lena Park, Sam Ortiz and Grace Liu, with Ben Carter (SDRs) and Nadia Reyes (partners), by December 1.` : undefined}
       >
         <h3 className="text-sm font-semibold">Quota capacity by quarter vs quota needed</h3>
         <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />

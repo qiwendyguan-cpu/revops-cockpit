@@ -84,6 +84,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             <h3 className="text-sm font-semibold">Books today</h3>
             <SimpleTable
               rightFrom={1}
+              phoneHide={moves.length ? [3] : []}
               head={["AE", { label: "vs average", metric: "vsAvg" }, ...(moves.length ? ["After moves"] : []), { label: "A / B / C", metric: "icpTier" }]}
               rows={balance.rows
                 .filter((r) => r.segment === segment)
@@ -120,11 +121,11 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         <div className="lg:col-span-2">
         <h3 className="mb-2 text-sm font-semibold">Prospects</h3>
         <ScrollArea label="Prospects">
-          <table className="tabular w-full text-sm">
+          <table data-pad className="phone-2 tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>
-                {["Account", "Score", "Tier", "Owner", "Industry", "Employees"].map((h, k) => (
-                  <th key={h} scope="col" className={`px-2 py-2 sm:px-3 text-xs font-medium text-ink-2 ${k === 1 || k === 5 ? "text-right" : "text-left"}`}>{h}</th>
+                {["Account", "Score", "Owner", "Industry", "Employees"].map((h, k) => (
+                  <th key={h} scope="col" className={`px-2 py-2 sm:px-3 text-xs font-medium text-ink-2 ${k === 1 || k === 4 ? "text-right" : "text-left"}`}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -133,9 +134,9 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#e9f2fc]" : "hover:bg-black/[.02]"}`}>
                   <td className="h-9 px-2 py-1 sm:px-3">
                     <button type="button" aria-pressed={sel?.a.accountId === a.accountId} onClick={() => { setSelected(a.accountId); if (window.matchMedia("(max-width: 1023px)").matches) document.getElementById("why-score")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="hit w-full justify-between gap-2 whitespace-nowrap text-left font-medium text-ink">{a.accountName}<span aria-hidden className="text-ink-2">›</span></button>
+                    <span className="block text-xs text-ink-2 sm:hidden">{a.ownerId ? name(a.ownerId) : "No owner"}</span>
                   </td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{s.total.toFixed(0)}</td>
-                  <td className="h-9 px-2 py-1 sm:px-3">{s.tier}</td>
                   <td className="whitespace-nowrap h-9 px-2 py-1 sm:px-3">{moveTo.has(a.accountId) ? <>{name(a.ownerId!).split(" ")[0]} → {name(moveTo.get(a.accountId)!).split(" ")[0]}</> : a.ownerId ? name(a.ownerId) : "–"}</td>
                   <td className="h-9 whitespace-nowrap px-2 py-1 sm:px-3">{a.industry}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{a.employees.toLocaleString("en-US")}</td>

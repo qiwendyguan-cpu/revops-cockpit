@@ -23,6 +23,8 @@ export default async function DataQualityPage() {
   const dq = dataQualitySummary(ds);
   const reps = [...dq.byRep].sort((a, b) => b.junkShare - a.junkShare);
   const worst = reps.filter((r) => r.junkShare > 0.25);
+  const good = reps.filter((r) => r.junkShare <= 0.25);
+  const goodJunk = good.reduce((a, r) => a + r.junk, 0) / Math.max(1, good.reduce((a, r) => a + r.ok + r.junk, 0));
   const atRisk = worst.reduce((a, r) => a + r.openAtRisk, 0);
   const atRiskIds = atRiskDeals(ds, worst.map((r) => r.ownerId)).map((o) => o.oppId);
   const total = (k: "ok" | "junk" | "required") => reps.reduce((a, r) => a + r[k], 0);
@@ -50,23 +52,23 @@ export default async function DataQualityPage() {
       <div className="space-y-4">
       {/* 1. Who: placeholder-heavy reps */}
       <Section
-        title={`${usd(atRisk)} of late-stage pipeline has placeholder or blank fields, from ${worst.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")}`}
-        subtitle={`${usd(reps.reduce((a, r) => a + r.openAtRisk, 0))} across all owners. Placeholders: the share of filled-in fields that say TBD, N/A or similar; red is over 25% (the line). Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
+        title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")} fill ${pct(Math.min(...worst.map((r) => r.junkShare)))}–${pct(Math.max(...worst.map((r) => r.junkShare)))} of fields with placeholders; ${usd(atRisk)} of late-stage pipeline rests on them`}
+        subtitle={`Placeholders: the share of filled-in fields that say TBD, N/A or similar. Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
         takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >
         <ScrollArea label="Data quality by owner">
-          <table className="tabular w-full min-w-max text-sm">
+          <table className="phone-2 tabular w-full min-w-max text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Owner</Th>
-                <Th right metric="placeholderShare" className="max-sm:[&_button]:hidden">Placeholders</Th>
+                <Th right metric="placeholderShare" className="max-sm:[&_button]:hidden">Placeholders (line = 25% limit)</Th>
                 <Th right metric="stageAtRisk">Late-stage $ with gaps</Th>
                 <Th right metric="dqDeals">Deals with gaps</Th>
                 <Th right metric="completeness">Completeness</Th>
               </tr>
             </thead>
             <tbody>
-              {reps.map((r, i) => (
+              {worst.map((r, i) => (
                 <Fragment key={r.ownerId}>
                 <tr className="border-b border-black/5">
                   <td className="h-9 px-2 py-1 sm:px-3 font-medium">
@@ -85,7 +87,7 @@ export default async function DataQualityPage() {
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
                 {i === worst.length - 1 && worst.length > 1 && (
-                  <tr className="border-b border-black/10 bg-[#f1f3f6] font-medium">
+                  <tr className="border-b border-black/10 font-semibold">
                     <td className="h-9 px-2 py-1 sm:px-3">These {worst.length}<span className="block text-xs font-normal text-ink-2 sm:hidden">{usd(atRisk)} late-stage</span></td>
                     <td className="h-9 px-2 py-1" />
                     <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(atRisk)}</td>
@@ -95,6 +97,15 @@ export default async function DataQualityPage() {
                 )}
                 </Fragment>
               ))}
+              {good.length > 0 && (
+                <tr className="border-b border-black/5">
+                  <td className="h-9 px-2 py-1 sm:px-3"><Link className="text-link hover:underline" href={dealsHref({ ids: good.flatMap((r) => ds.opportunities.filter((o) => o.ownerId === r.ownerId && issues.has(o.oppId)).map((o) => o.oppId)), title: `Deals with MEDDPICC gaps, other ${good.length} owners` })}>Other {good.length} owners</Link><span className="block text-xs text-ink-2 sm:hidden">{usd(good.reduce((a, r) => a + r.openAtRisk, 0))} late-stage</span></td>
+                  <td className="h-9 px-2 py-1 text-right sm:px-3"><CellBar value={goodJunk} max={1} target={0.25} text={pct(goodJunk)} /></td>
+                  <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(good.reduce((a, r) => a + r.openAtRisk, 0))}</td>
+                  <td className="h-9 px-2 py-1 text-right sm:px-3">{good.reduce((a, r) => a + gaps(r.ownerId), 0)}</td>
+                  <td className="h-9 px-2 py-1 text-right sm:px-3">{pct(good.reduce((a, r) => a + r.ok, 0) / Math.max(1, good.reduce((a, r) => a + r.required, 0)))}</td>
+                </tr>
+              )}
               <tr className="font-medium">
                 <td className="h-9 px-2 py-1 sm:px-3">All owners</td>
                 <td className="h-9 px-2 py-1 text-right sm:px-3">{pct(allJunk)}</td>
@@ -105,10 +116,11 @@ export default async function DataQualityPage() {
             </tbody>
           </table>
         </ScrollArea>
-        <p id="trend" className="mt-4 scroll-mt-20 text-sm">
-          {stageShort(thinnest.stage)} is the least complete stage, at {pct(thinnest.completeness)}: require usable fields before a deal enters it.
-          The score {avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"} over the year ({pct(avg(firstQ))} → {pct(avg(lastQ))}). No single field is the problem: every one is {pct(Math.min(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))}–{pct(Math.max(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))} usable.
-        </p>
+        <ul id="trend" className="mt-4 list-disc scroll-mt-20 space-y-1 pl-4 text-sm">
+          <li>{stageShort(thinnest.stage)} is the least complete stage, at {pct(thinnest.completeness)}: require usable fields before a deal enters it.</li>
+          <li>The score {avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"} over the year ({pct(avg(firstQ))} → {pct(avg(lastQ))}).</li>
+          <li>No single field is the problem: every one is {pct(Math.min(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))}–{pct(Math.max(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))} usable.</li>
+        </ul>
         <SourceNote>
           {`Placeholder rule: two characters or fewer, or a word such as ${junkValues.slice(0, 3).map(([v]) => v).join(", ")}. `}
           {hy.pastDue + hy.junkAmount === 0

@@ -35,26 +35,25 @@ export default async function RepsPage() {
         >
           <SimpleTable
             leftCols={[3]}
-            phoneHide={[3]}
-            head={["AE", { label: "Q4 % of quota", metric: "projectedAttainment" }, { label: "FY26 attainment", metric: "attainmentFy" }, { label: "What to work on", metric: "coaching" }, { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers"]}
+            phoneHide={[2, 3, 4, 5]}
+            head={["AE", { label: "Q4 quota (line = 100%)", metric: "projectedAttainment" }, { label: "FY26 attainment", metric: "attainmentFy" }, { label: "What to work on", metric: "coaching" }, { label: "Win rate", metric: "winRate" }, "Activity vs peers"]}
             rows={rows.map((r) => [
               <span key="n">
                 <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
-                <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.coach.text}{r.score?.flags.includes("Loose qualification") ? "; overstated" : ""}</span>
+                <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.todo}{r.score?.flags.includes("Loose qualification") ? "; overstated" : ""}. FY26 {pct(r.attainment)}</span>
               </span>,
               <span key="q">
-                <AttBar phoneBar={false} value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
+                <AttBar value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
                 
               </span>,
               pct(r.attainment),
-              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}{r.score?.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (forecast overstated)</span>}</span>,
+              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.todo}{r.score?.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (forecast overstated)</span>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
-              r.act ? r.act.meetings.toFixed(1) : "–",
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
             ])}
           />
-          <SourceNote>Click a name for that AE&apos;s 1:1 view. <span className="hidden sm:inline">The line marks 100% of Q4 quota; </span>✕ is under 75%, ! is under 97% or overstated.</SourceNote>
+          <SourceNote>Click a name for that AE&apos;s 1:1 view. ✕ is under 75%, ! is under 97% or overstated.</SourceNote>
         </Section>
 
         <Section
@@ -69,23 +68,25 @@ export default async function RepsPage() {
               <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length, names: b.reps }))} highlight="100%+" target={{ value: Math.ceil(dist.measured * 0.6), text: `Healthy: ${Math.ceil(dist.measured * 0.6)}+` }} />
             </div>
             <h3 className="mt-5 text-sm font-semibold">Hired this year</h3>
-            <SimpleTable
-              head={["AE", "Started", "Days to first SQO", "Days to first win"]}
-              rows={ramp.newHires.map((h) => [h.repName, shortDate(h.hireDate).split(",")[0], h.daysToFirstSqo ?? "–", h.daysToFirstWin ?? "No win yet"])}
-            />
+            <ul className="mt-1 space-y-1 text-sm">
+              {ramp.newHires.map((h) => (
+                <li key={h.repName}><span className="font-medium">{h.repName}</span> started {shortDate(h.hireDate).split(",")[0]}: {h.daysToFirstSqo ? `first SQO in ${h.daysToFirstSqo} days` : "no SQO yet"}, {h.daysToFirstWin ? `first win in ${h.daysToFirstWin}` : "no win yet"}.</li>
+              ))}
+            </ul>
           </div>
         </Section>
 
         <Section
           id="sdrs"
           title={(low.heldRate ?? 1) < 0.7 ? `${low.repName}'s meetings are held only ${pct(low.heldRate)} of the time, against ${pct(othersRate)} for the rest` : `SDR meetings are held ${pct(othersRate)} of the time`}
-          subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks. The line marks the 75% goal; red is under 65%.`}
+          subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks. Red is under 65%.`}
           takeaway={`Do: pay SDRs on meetings held, not booked, and confirm each meeting the day before. Owner: ${MANAGERS.SDR} (SDR manager), from next month's plan.`}
         >
           <SimpleTable
-            head={["SDR", "Held rate", "Booked", "Held"]}
+            phoneHide={[2, 3]}
+            head={["SDR", "Held rate (line = 75% goal)", "Booked", "Held"]}
             rows={sdrs.map((s) => [
-              <span key="n" className="sm:inline-block sm:min-w-[200px]">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
+              <span key="n" className="sm:inline-block sm:min-w-[200px]">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span><span className="block text-xs text-ink-2 sm:hidden">{s.held} of {s.booked} held</span></span>,
               <CellBar key="h" value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
               s.booked,
               s.held,
