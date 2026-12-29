@@ -16,7 +16,7 @@ export default async function GlossaryPage() {
     <>
       <PageHeader title="Glossary" lead="One definition per term. The tooltips across the app use the same list." />
       <div className="space-y-4">
-        <Section title={`${terms.length} terms, A to Z`}>
+        <Section title={"All terms, A to Z"}>
           <GlossaryList terms={terms} />
         </Section>
         <Section title="About the data">

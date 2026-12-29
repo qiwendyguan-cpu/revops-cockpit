@@ -108,7 +108,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         takeaway={(() => {
           const worst = [...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota)[0];
           const g = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0];
-          return `Do: start with ${worst.segment}, forecast at ${pct(worst.winRateForecast / worst.quota)} of quota: ${MANAGERS[worst.segment]} runs the close plan this week. ${MANAGERS[g.segment]} says which uncommitted ${g.segment} deals are real.`;
+          return `Do: start with ${worst.segment}, forecast at ${pct(worst.winRateForecast / worst.quota)} of quota: ${MANAGERS[worst.segment]} runs the close plan this week. ${MANAGERS[g.segment]} says on Thursday which of ${ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === g.segment && o.isSqo && !o.isClosed && o.forecastCategory === "Best Case" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((x, y) => y.amount - x.amount).slice(0, 3).map((o) => o.accountName).join(", ").replace(/, ([^,]*)$/, " and $1")} are real.`;
         })()}
       >
         <ScrollArea label="Forecast by segment">
@@ -167,10 +167,9 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => (
             <li key={s.segment}>{s.segment} commit is {usd(s.commit - s.winRateForecast)} above what past win rates support. {MANAGERS[s.segment].split(" ")[0]} defends {commitDeals(s.segment).map((o, k, xs) => <Fragment key={o.oppId}>{k ? (k === xs.length - 1 ? " and " : ", ") : ""}<Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> ({usd(o.amount)})</Fragment>)} on the call.</li>
           ))}
-          {loose.map((x) => <li key={x.id}><Link className="text-link hover:underline" href={x.evidenceHref}>{x.title.split("'s ")[0]}</Link>&apos;s forecast is about {usd(x.impact)} too high. {x.owner.split(" ")[0]}: re-qualify the open deals.</li>)}
-          <li><Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> has placeholder or blank fields. {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}: fill them in before the call.</li>
+          <li><Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link>, of {usd(dataQualitySummary(ds).byRep.reduce((x, r) => x + r.openAtRisk, 0))} with field gaps, belongs to three AEs. {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}: fill them in before the call.</li>
         </ul>
-        <SourceNote>Won deals plus every open deal at its segment&apos;s past win rate, not a stage weight: at week 7 of Q1–Q3, stage weights missed by {span(record.map((b) => b.error))} and this method by {span(record.map((b) => b.winRateError))} (<Link className="text-link hover:underline" href="#accuracy">track record</Link>). The range uses those misses. {delta(w.forecast.change)} vs last week.</SourceNote>
+        <SourceNote>Won deals plus every open deal at its segment&apos;s past win rate. At week 7 of Q1–Q3 that missed by {span(record.map((b) => b.winRateError))}, against {span(record.map((b) => b.error))} for stage weights (<Link className="text-link hover:underline" href="#accuracy">track record</Link>). The range uses those misses. {delta(w.forecast.change)} vs last week.</SourceNote>
       </Section>
 
       {/* Coverage */}
@@ -318,7 +317,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               rightFrom={3}
               phoneHide={[1, 2]}
               head={["Deal", "Owner", { label: "Stage now", metric: "stage" }, { label: "Amount", metric: "amount" }, { label: "Close date (Nov 6 → 13)", metric: "closeDate" }]}
-              rows={stepDeals.map((id) => {
+              rows={[...stepDeals].sort((x, y) => byId.get(y)!.amount - byId.get(x)!.amount).map((id) => {
                 const o = byId.get(id)!;
                 return [
                   <Link key={id} className="text-link hover:underline" href={`/deals/${id}`}>{o.accountName}</Link>,

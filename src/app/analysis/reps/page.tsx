@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CountBars } from "@/components/charts";
 import { AttBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { attainmentDistribution, rampAndProductivity } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
@@ -63,8 +62,25 @@ export default async function RepsPage() {
         >
           <div>
             <div>
-              <h3 className="text-sm font-semibold">AEs by FY2026 attainment</h3>
-              <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length, names: b.reps }))} highlight="100%+" target={{ value: Math.ceil(dist.measured * 0.6), text: `Healthy: ${Math.ceil(dist.measured * 0.6)}+` }} />
+              <h3 className="text-sm font-semibold">AEs by FY2026 attainment, one block each</h3>
+              <div className="mt-3 grid grid-cols-4 gap-x-2 text-center text-xs sm:gap-x-6">
+                {dist.bands.map((b, k) => {
+                  const top = k === dist.bands.length - 1;
+                  const healthy = Math.ceil(dist.measured * 0.6);
+                  return (
+                    <div key={b.label} className="flex flex-col justify-end">
+                      <div className="flex flex-col justify-end gap-1 border-b border-[#c2c2c2] pb-1">
+                        {top && b.reps.length < healthy && <p className="text-ink-2">Healthy: {healthy}+</p>}
+                        {top && Array.from({ length: Math.max(0, healthy - b.reps.length) }, (_, x) => <span key={x} aria-hidden className="h-6 rounded-sm border border-dashed border-[#8b9bb0]" />)}
+                        {b.reps.map((n) => (
+                          <span key={n} className={`h-6 truncate rounded-sm px-1 leading-6 ${top ? "bg-[#3f4d63] font-medium text-white" : "bg-[#dfe4eb]"}`}><span className="sm:hidden">{n.split(" ")[0]}</span><span className="hidden sm:inline">{n}</span></span>
+                        ))}
+                      </div>
+                      <p className="mt-1"><span className="font-semibold">{b.reps.length}</span> <span className="text-ink-2">at {b.label.replace("Under", "under")}</span></p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             <h3 className="mt-5 text-sm font-semibold">Hired this year</h3>
             <ul className="mt-1 space-y-1 text-sm">

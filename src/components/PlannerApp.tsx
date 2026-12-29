@@ -21,7 +21,7 @@ import { useLiveParams } from "@/lib/useLiveParams";
 import { CapacityChart } from "./charts";
 import { ASSUMPTIONS, GROSS_MARGIN } from "@/lib/assumptions";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
-import { InfoTip, Pill, Section, SimpleTable } from "./ui";
+import { InfoTip, Pill, Section, SimpleTable, SourceNote } from "./ui";
 
 interface Pace {
   pace: number;
@@ -161,12 +161,12 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
             <strong key="c">{usd(sum((s) => s.existingCapacity))}</strong>,
             <strong key="g">{usd(sum((s) => Math.max(0, s.quotaNeeded - s.existingCapacity)))}</strong>,
             "",
-          ], ...([["SEs", plan.seHires], ["CSMs", plan.csmHires]] as const).filter(([, n]) => n > 0).map(([name, n]) => [
-            name,
+          ], ...([["SEs", plan.seHires, plan.seNeeded, inputs.currentSes], ["CSMs", plan.csmHires, plan.csmNeeded, inputs.currentCsms]] as const).filter(([, n]) => n > 0).map(([name, n, need, have]) => [
+            <span key="s">{name}<span className="block text-xs text-ink-2 sm:hidden">need {need}, have {have}</span></span>,
             <strong key="h">{n}</strong>,
-            "–",
-            "–",
-            "–",
+            `${need} ${name}`,
+            `${have} ${name}`,
+            `${n} ${name}`,
             held ? <span key="m" className="text-xs text-ink-2">after {held}</span> : "–",
           ])]}
         />
@@ -233,7 +233,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 Reset drivers to data defaults
               </button>
             )}
-            <div className="border-t border-[#e4e6ea] pt-4">
+            <div className="relative z-20 border-t border-[#e4e6ea] bg-white pt-4">
               <h3 className="text-sm font-semibold">What moves the plan most</h3>
               <dl className="tabular mt-1 divide-y divide-black/5 text-sm">
                 {moves.map((m) => (
@@ -258,17 +258,16 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       {/* 2. How the plan adds up */}
       <Section
         title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? plan.totalHires && capData.some((d) => d.existing < d.needed) ? "capacity covers it once hires ramp" : plan.totalHires ? "capacity covers it all year" : "today's capacity covers it" : "hiring can't close the gap at this pace"}`}
-        subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} net dollar retention. We assign ${ratioX(plan.overallocation, 2)} the target because we expect reps to land at ${pct(inputs.attainmentFactor)}. The plan needs ${usd(plan.newLogoNeeded / winRate)} of SQOs at a ${pct(winRate)} win rate: ${usd(weeklyNeed)} a week, against ${usd(createdPerWeek)} now.`}
+        subtitle={`At a ${pct(winRate)} win rate the plan needs ${usd(weeklyNeed)} of SQOs a week, against ${usd(createdPerWeek)} now.`}
         takeaway={weeklyNeed > createdPerWeek ? `Do: agree who adds the missing ${usd(weeklyNeed - createdPerWeek)} of SQOs a week, split across AE outbound, SDRs and partners.${capData[0].existing + capData[0].hires < capData[0].needed - 1000 ? ` Move ${usd(capData[0].needed - capData[0].existing - capData[0].hires)} of Q1 target into later quarters, as new hires are still ramping.` : ""} Owner: Lena Park, Sam Ortiz and Grace Liu, with Ben Carter (SDRs) and Nadia Reyes (partners), by December 1.` : undefined}
       >
         <h3 className="text-sm font-semibold">Quota capacity by quarter vs quota needed</h3>
         <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />
+        <SourceNote>Existing customers grow to {usd(plan.fromExisting)} at {pct(inputs.nrr)} net dollar retention. Quota assigned is {ratioX(plan.overallocation, 2)} the new-logo target, because we expect {pct(inputs.attainmentFactor)} attainment.</SourceNote>
       </Section>
 
       {/* 3. Scenarios and drivers */}
-      <div>
-        <div>
-          <Section title={plans.Stretch.totalHires === 0 ? "No scenario needs new AEs at this target" : `Stretch needs ${plans.Stretch.totalHires} AEs, Base ${plans.Base.totalHires} and Conservative ${plans.Conservative.totalHires}`}>
+          <Section title={plans.Stretch.totalHires === 0 ? "No scenario needs new AEs at this target" : `Stretch needs ${plans.Stretch.totalHires} AEs, Base ${plans.Base.totalHires} and Conservative ${plans.Conservative.totalHires}`} takeaway={held && triggers.some((t) => t.status === "near") ? `Do: check the close switch signals on ${held} before releasing the other offers. Owner: RevOps with the CFO.` : undefined}>
             <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
             <div>
             <ScrollArea label="Scenarios">
@@ -289,7 +288,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                       ["AE hires", (n: ScenarioName) => plans[n].totalHires, (v: number) => String(v)],
                       ["SE hires", (n: ScenarioName) => plans[n].seHires, (v: number) => String(v)],
                       ["CSM hires", (n: ScenarioName) => plans[n].csmHires, (v: number) => String(v)],
-                      ["Total new OTE", (n: ScenarioName) => totalOte(plans[n]), (v: number) => usd(v)],
+                      ["Fully loaded cost a year", (n: ScenarioName) => totalOte(plans[n]) * 1.25, (v: number) => usd(v)],
+                      ["Payback, months", (n: ScenarioName) => { const gain = plans[n].segments.reduce((a, x) => a + x.capacity - x.existingCapacity, 0) * scenarioInputs(base, n).attainmentFactor; return gain > 0 ? Math.ceil((totalOte(plans[n]) * 1.25) / ((gain * GROSS_MARGIN) / 12)) : 0; }, (v: number) => (v ? String(v) : "–")],
                       ["New-logo ARR needed", (n: ScenarioName) => plans[n].newLogoNeeded, (v: number) => usd(v)],
                       ["SQO pipeline needed", (n: ScenarioName) => plans[n].newLogoNeeded / winRate, (v: number) => usd(v)],
                       ["Target ARR", (n: ScenarioName) => scenarioInputs(base, n).targetArr, (v: number) => usd(v)],
@@ -299,7 +299,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                     ] as [string, (n: ScenarioName) => number, (v: number) => string][]
                   ).map(([label, f, fmt], k) => (
                     <Fragment key={label}>
-                      {(k === 0 || k === 6) && (
+                      {(k === 0 || k === 7) && (
                         <tr>
                           <th scope="colgroup" className="pb-1 pt-3 text-left text-xs font-medium text-ink-2">{k === 0 ? "Results" : "Assumptions"}</th>
                           {COLS.map((n) => <td key={n} className={n === scenario ? "bg-[#257de0]/10" : ""} />)}
@@ -328,7 +328,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 return met.length ? `Switch signal fired: ${met.map((t) => t.label).join(", ")}` : near.length ? `Stay on Base for now; ${near.length} switch signal${near.length === 1 ? " is" : "s are"} close` : "Stay on Base: no switch signal is close";
               })()}
             </h3>
-            <p className="mt-0.5 text-xs text-ink-2">Closest first. Owner: RevOps with the CFO, checked at each month-end.</p>
+            <p className="mt-0.5 text-xs text-ink-2">Closest first, checked at each month-end.</p>
             <ScrollArea label="Switch signals" className="mt-2">
               <table className="tabular w-full text-sm">
                 <thead className="border-b border-black/10">
@@ -358,8 +358,6 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
             </div>
             </div>
           </Section>
-        </div>
-      </div>
     </div>
   );
 }

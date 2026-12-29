@@ -55,6 +55,7 @@ const money = (n: number) => {
 const legendText = (v: unknown) => <span style={{ color: C.ink }}>{String(v)}</span>;
 const axisProps = { stroke: C.axis, tick: { fill: C.ink2, fontSize: 12 }, tickLine: false } as const;
 const tooltipStyle = {
+  isAnimationActive: false,
   separator: ": ",
   contentStyle: { borderRadius: 6, border: "1px solid rgba(0,0,0,.1)", fontSize: 12, color: C.ink, whiteSpace: "normal", maxWidth: 230 },
   labelStyle: { color: C.ink, fontWeight: 600 },
@@ -198,7 +199,7 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
         <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideBottomRight", fontSize: 12, fill: C.ink }} />
         {mx !== null && <ReferenceLine x={mx} stroke={C.accent} label={{ value: `${mx}%: ${pay === null ? "" : money(pay)}`, position: "top", fontSize: 12, fill: C.ink }} />}
         {mx !== null && pay !== null && <ReferenceDot x={mx} y={pay} r={4} fill={C.ink} stroke="#fff" />}
-        {mx !== null && mx >= 25 && mx <= 175 && comm !== null && <ReferenceDot x={mx} y={comm} r={4} fill={C.slate} stroke="#fff" label={{ value: money(comm), position: "right", fontSize: 12, fill: C.ink }} />}
+        {mx !== null && mx >= 25 && mx <= 175 && comm !== null && <ReferenceDot x={mx} y={comm} r={4} fill={C.slate} stroke="#fff" label={{ value: money(comm), position: "right", dx: 2, dy: 13, fontSize: 12, fill: C.ink }} />}
         <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Total pay", rows.length)} />
         <Line type="linear" dataKey="commission" name="Commission" stroke={C.slate} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Commission", rows.length)} />
       </LineChart>

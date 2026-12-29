@@ -126,7 +126,7 @@ export default async function FunnelPage() {
             rows={all.steps.map((st, k) => [
               <span key="n">
                 {stageShort(st.stage)}
-                <span className="block text-xs text-ink-2 sm:hidden">{st.lostHere} lost, {stuckLink(st.stage)} stale now</span>
+                <span className="block text-xs text-ink-2 sm:hidden [&_a]:!min-w-0">{st.lostHere} lost, {stuckLink(st.stage)} stale now</span>
                 {(() => {
                   const low = segFunnels.filter(({ f }) => f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)));
                   return low.length > 0 && <span className="block w-[150px] text-xs text-ink-2 sm:hidden">Lowest for {low.map(({ s, f }) => `${s} ${pct(f.steps[k].rate)}`).join(", ")}</span>;

@@ -94,14 +94,13 @@ export function AttBar({ value, max = 1.6, strong, tone, phoneBar = true }: { va
 }
 
 /** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
-export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert, reference, lowerIsBetter }: { /** Past the line is bad: that part of the bar turns red. */ lowerIsBetter?: boolean | "amber"; /** The line is an average or alarm level, not a goal: dashed grey. */ reference?: boolean; /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: ReactNode }) {
+export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert, reference }: { /** The line is an average or alarm level, not a goal: dashed grey. */ reference?: boolean; /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: ReactNode }) {
   // The bar shows the amount; a pill on the figure carries the status, as on the AE tables.
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden data-bar className={`relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : "#8b9bb0" }} />
-        {lowerIsBetter && target != null && value > target && <span className="absolute inset-y-0 rounded-r-sm" style={{ background: lowerIsBetter === "amber" ? "#d9a441" : "#cf6a6b", left: w(target), width: `${Math.min(100, (value / max) * 100) - (target / max) * 100}%` }} />}
         {target != null && <span className={reference ? "absolute -inset-y-1 border-l-2 border-dashed border-[#5b6675]" : "absolute -inset-y-1 w-0.5 bg-ink"} style={{ left: w(target) }} />}
       </span>
       <span className={`inline-block min-w-[58px] text-right ${alert ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{tone === "bad" ? <Pill tone={tone}>{text}</Pill> : tone === "warn" ? <Watch>{text}</Watch> : text}</span>
@@ -182,7 +181,7 @@ export function Section({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[16px] font-semibold leading-snug text-ink">{title}</h2>
-          {subtitle && <p className="mt-1 text-pretty text-sm text-ink-2">{subtitle}</p>}
+          {subtitle && <p className="mt-1 max-w-[115ch] text-pretty text-sm text-ink-2">{subtitle}</p>}
         </div>
         {actions}
       </div>
@@ -264,7 +263,7 @@ export function GroupLabel({ children, className = "" }: { children: ReactNode; 
 }
 
 export function SourceNote({ children }: { children: ReactNode }) {
-  return <p className="mt-2 text-xs text-ink-2">{children}</p>;
+  return <p className="mt-2 max-w-[115ch] text-xs text-ink-2">{children}</p>;
 }
 
 /** Keyboard-reachable drill links for a chart (the bars are clickable too, but not focusable). */

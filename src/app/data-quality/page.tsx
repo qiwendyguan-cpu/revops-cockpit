@@ -81,7 +81,7 @@ export default async function DataQualityPage() {
                     })()}
                     {r.openAtRisk > 0 && <span className="block text-xs font-normal text-ink-2 sm:hidden">{usd(r.openAtRisk)} late-stage</span>}
                   </td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} lowerIsBetter tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="num-link" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="num-link" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{gaps(r.ownerId)}</Link></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>

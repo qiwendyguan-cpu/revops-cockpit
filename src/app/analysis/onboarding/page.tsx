@@ -40,8 +40,8 @@ export default async function OnboardingPage() {
             phoneHide={[2, 3, 4, 5]}
             rows={late.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[o.status, o.blocker, usd(o.arr)].filter(Boolean).join(" · ")}</span></span>,
-              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} lowerIsBetter={o.status === "Stalled" || "amber"} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
-              o.status === "Stalled" ? <Pill key="s" tone="bad">{o.status}</Pill> : o.status,
+              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : o.daysSinceClose > o.targetDays ? "warn" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
+              o.status,
               o.blocker ?? "–",
               `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
               usd(o.arr),
@@ -64,7 +64,7 @@ export default async function OnboardingPage() {
             head={["Handoff", "Median vs target (line = target)", "Live on time", "Stalled now"]}
             rows={[withNotes, without].map((r) => [
               <span key="n">{r.complete ? "Complete" : "Incomplete"}<span className="block text-xs text-ink-2">{r.deals} deals<span className="sm:hidden">, {r.stalled} stalled</span></span></span>,
-              <CellBar key="m" value={r.medianDaysVsTarget ?? 0} max={2.5} target={1} lowerIsBetter text={`${(r.medianDaysVsTarget ?? 0).toFixed(2)}x`} />,
+              <CellBar key="m" value={r.medianDaysVsTarget ?? 0} max={2.5} target={1} tone={(r.medianDaysVsTarget ?? 0) > 1.5 ? "bad" : "neutral"} text={`${(r.medianDaysVsTarget ?? 0).toFixed(2)}x`} />,
               <Pill key="o" tone={(r.onTime ?? 0) >= 0.6 ? "good" : (r.onTime ?? 0) >= 0.3 ? "warn" : "bad"}>{pct(r.onTime)}</Pill>,
               r.stalled,
             ])}
@@ -96,7 +96,7 @@ export default async function OnboardingPage() {
           <SimpleTable
             phoneHide={[2, 3, 4]}
             head={["Segment", "On time", "Median days to live / target", "Median vs target", "Not live yet"]}
-            rows={segs.map((s) => [<span key="s">{s.segment}<span className="block text-xs text-ink-2 sm:hidden">{s.medianDays === null ? "–" : Math.round(s.medianDays)} of {s.target} days, {s.open} not live</span></span>, <CellBar key="o" value={s.onTime ?? 0} max={1} strong={s === worstSeg} tone={(s.onTime ?? 0) < 0.3 ? "bad" : "neutral"} text={pct(s.onTime)} />, `${s.medianDays === null ? "–" : Math.round(s.medianDays)} / ${s.target}`, s.medianDays === null ? "–" : `${(s.medianDays / s.target).toFixed(2)}x`, s.open])}
+            rows={segs.map((s) => [<span key="s">{s.segment}<span className="block text-xs text-ink-2 sm:hidden">{s.medianDays === null ? "–" : Math.round(s.medianDays)} of {s.target} days, {s.open} not live</span></span>, <CellBar key="o" value={s.onTime ?? 0} max={1} tone={(s.onTime ?? 0) < 0.3 ? "bad" : "neutral"} text={pct(s.onTime)} />, `${s.medianDays === null ? "–" : Math.round(s.medianDays)} / ${s.target}`, s.medianDays === null ? "–" : `${(s.medianDays / s.target).toFixed(2)}x`, s.open])}
           />
         </Section>
       </div>

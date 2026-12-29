@@ -154,7 +154,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <dt className="text-ink-2">
               Days in stage <InfoTip metric="stageAge" />
             </dt>
-            <dd>{age !== null ? `${age} (75% of open ${stageShort(o.stage)} deals: ${p75[o.stage] ?? "–"} or less)` : "–"}</dd>
+            <dd>{age !== null ? `${age} (usually ${p75[o.stage] ?? "–"} or less)` : "–"}</dd>
             <dt className="text-ink-2">Close date pushes</dt>
             <dd>{o.closeDatePushes}</dd>
             <dt className="text-ink-2">Weight in the forecast</dt>

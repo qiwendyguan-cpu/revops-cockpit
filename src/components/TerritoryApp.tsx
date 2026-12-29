@@ -21,13 +21,14 @@ const W: { key: keyof Weights; label: string }[] = [
 /** Bar left or right of the segment average. Amber = more than 15% off. */
 const signedPct = (v: number) => (Math.abs(v) < 0.005 ? "0%" : `${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`);
 
-function Diverge({ value }: { value: number }) {
+function Diverge({ value, after }: { value: number; after?: number }) {
   const half = Math.min(50, (Math.abs(value) / 0.5) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-24">
         <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
+        {after !== undefined && <span className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-ink bg-white" style={{ left: `${50 + Math.max(-50, Math.min(50, (after / 0.5) * 50))}%` }} />}
       </span>
       <span className="inline-block min-w-[62px] text-right">{Math.abs(value) > 0.15 ? <Watch>{signedPct(value)}</Watch> : signedPct(value)}</span>
     </span>
@@ -91,13 +92,13 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 .sort((x, y) => y.deviation - x.deviation)
                 .map((r) => [
                   <Link key={r.ownerId} className="text-link hover:underline" href={oneOnOne(r.ownerId, name(r.ownerId))}>{name(r.ownerId)}<span className="block text-xs text-ink-2">{r.accounts} prospects</span></Link>,
-                  <Diverge key="d" value={r.deviation} />,
+                  <Diverge key="d" value={r.deviation} after={moves.length ? rebalance.afterRows.find((x) => x.ownerId === r.ownerId)?.deviation : undefined} />,
                   ...(moves.length ? [signedPct(rebalance.afterRows.find((x) => x.ownerId === r.ownerId)?.deviation ?? 0)] : []),
                   `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
                 ])}
             />
             <div className="mt-2">
-            <SourceNote>Amber = more than 15% from the average; bars run to 50% either side. Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
+            <SourceNote>Amber = more than 15% from the average; bars run to 50% either side.{moves.length > 0 && " ○ = after the moves."} Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
             </div>
           </div>
           <div>

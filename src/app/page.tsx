@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Narrative } from "@/components/Narrative";
 import { GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { usd } from "@/lib/format";
+import { shortDate, usd } from "@/lib/format";
+import { dealQuality } from "@/lib/dataQuality";
 import { CURRENT_QUARTER, quarterOf, segmentCoverage } from "@/lib/metrics";
 import { templateNarrative } from "@/lib/narrative";
 import { buildWbr } from "@/lib/wbr";
@@ -27,6 +28,8 @@ export default async function Home() {
     lift += o.amount * (1 - 1 / (segs.find((s) => s.segment === o.segment)?.requiredCoverage ?? 3));
     closers.push(o);
   }
+
+  const unready = closers.filter((o) => { const q = dealQuality(o); return q.ok / Math.max(1, q.required.length) <= 0.5; });
 
   const rank = (t: string) => (/forecast call/.test(t) ? 0 : /FY27/.test(t) ? 2 : 1);
 
@@ -84,7 +87,7 @@ export default async function Home() {
         )}
         {closers.length > 0 && (
           <p className="mt-1.5 text-sm">
-            <span className="font-medium">To close the gap: </span>also win {closers.map((o, k) => <Fragment key={o.oppId}>{k ? (k === closers.length - 1 ? " and " : ", ") : ""}<Link href={`/deals/${o.oppId}`} className="text-link hover:underline">{o.accountName}</Link></Fragment>)}, the largest open deals outside Commit.
+            <span className="font-medium">To close the gap: </span>also win {closers.map((o, k) => <Fragment key={o.oppId}>{k ? (k === closers.length - 1 ? " and " : ", ") : ""}<Link href={`/deals/${o.oppId}`} className="text-link hover:underline">{o.accountName}</Link> ({o.ownerName.split(" ")[0]}, {shortDate(o.closeDate).split(",")[0]})</Fragment>)}, the largest deals outside Commit.{unready.length > 0 && ` Qualify ${unready.map((o) => o.accountName).join(" and ")} first.`}
           </p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
