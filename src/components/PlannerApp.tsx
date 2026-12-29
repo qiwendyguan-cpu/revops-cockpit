@@ -37,6 +37,7 @@ const KNOBS: Knob[] = [
   { key: "qm", field: "quotaMultiple", label: "Quota-to-OTE ratio", min: 3, max: 6, step: 0.25, fmt: (v) => `${v.toFixed(2)}x`, metric: "quotaMultiple" },
   { key: "attr", field: "attritionAnnual", label: "AE attrition (annual)", min: 0, max: 0.35, step: 0.01, fmt: (v) => pct(v) },
   { key: "lag", field: "backfillLagMonths", label: "Backfill lag (months)", min: 1, max: 6, step: 1, fmt: (v) => `${v} mo` },
+  { key: "start", field: "firstStart", label: "First AE start month", min: 1, max: 6, step: 1, fmt: (v) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][v - 1] },
 ];
 
 const supportOte = (p: { seHires: number; csmHires: number }) => p.seHires * ASSUMPTIONS.seOte.value + p.csmHires * ASSUMPTIONS.csmOte.value;
@@ -131,6 +132,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
           <p aria-live="polite" className="tabular mb-3 text-sm">
             <span className="font-medium">Against the default drivers: </span>
             {plan.totalHires === start.totalHires && Math.abs(totalOte(plan) - totalOte(start)) < 1 ? "no change in hires or OTE." : `${signed(plan.totalHires - start.totalHires)} AE${Math.abs(plan.totalHires - start.totalHires) === 1 ? "" : "s"}, ${totalOte(plan) < totalOte(start) ? "−" : "+"}${usd(Math.abs(totalOte(plan) - totalOte(start)))} of OTE.`}
+            {base.quotaMultiple !== defaults.quotaMultiple && <> <Link className="font-medium text-link hover:underline" href={`/comp?qm=${base.quotaMultiple}`}>See AE pay at {base.quotaMultiple.toFixed(2)}x →</Link></>}
           </p>
         )}
         <SimpleTable
@@ -166,8 +168,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
             <strong key="h">{n}</strong>,
             `${need} ${name}`,
             `${have} ${name}`,
-            `${n} ${name}`,
-            held ? <span key="m" className="text-xs text-ink-2">after {held}</span> : "–",
+            `${n} ${n === 1 ? name.slice(0, -1) : name}`,
+            held ? <span key="m" className="text-xs text-ink-2">after {held}</span> : <span key="m" className="text-xs text-ink-2">with this approval</span>,
           ])]}
         />
         {totalOte(plan) > 0 && (
@@ -200,7 +202,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       </Section>
       </div>
         <div className="grid lg:self-start">
-        <Section title={scenario === "Base" ? "Drivers" : "Base drivers"} subtitle={scenario === "Base" ? "All three scenarios follow these." : `${scenario} shifts these Base values; see its own values in the table below.`}>
+        <Section title="Drivers" subtitle={scenario === "Base" ? "All three scenarios follow these." : `${scenario} shifts these Base values.`}>
           <div className="space-y-4">
             <div className="space-y-4">
             {/* On a phone the plan is a screen away, so its answer follows the sliders. */}
@@ -259,7 +261,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
 
       {/* 2. How the plan adds up */}
       <Section
-        title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? plan.totalHires && capData.some((d) => d.existing < d.needed) ? "capacity covers it once hires ramp" : plan.totalHires ? "capacity covers it all year" : "today's capacity covers it" : "hiring can't close the gap at this pace"}`}
+        title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? plan.totalHires && capData.some((d) => d.existing + d.hires < d.needed - 1000) ? "capacity covers it once hires ramp" : plan.totalHires ? "capacity covers it all year" : "today's capacity covers it" : "hiring can't close the gap at this pace"}`}
         subtitle={`At a ${pct(winRate)} win rate the plan needs ${usd(weeklyNeed)} of SQOs a week, against ${usd(createdPerWeek)} now.`}
         takeaway={weeklyNeed > createdPerWeek ? `Do: agree who adds the missing ${usd(weeklyNeed - createdPerWeek)} of SQOs a week, split across AE outbound, SDRs and partners.${capData[0].existing + capData[0].hires < capData[0].needed - 1000 ? ` Move ${usd(capData[0].needed - capData[0].existing - capData[0].hires)} of Q1 target into later quarters, as new hires are still ramping.` : ""} Owner: Lena Park, Sam Ortiz and Grace Liu, with Ben Carter (SDRs) and Nadia Reyes (partners), by December 1.` : undefined}
       >

@@ -6,7 +6,7 @@ import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
 import { pct, shortDate, usd } from "@/lib/format";
 import { ACTIVITY_WEEKS, sdrMeetings } from "@/lib/growth";
-import { oneOnOne } from "@/lib/links";
+import { dealsHref, oneOnOne } from "@/lib/links";
 import { MANAGERS } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Rep performance" };
@@ -43,10 +43,10 @@ export default async function RepsPage() {
                 <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.todo}{r.score?.flags.includes("Loose qualification") ? "; overstated" : ""}. FY26 {pct(r.attainment)}</span>
               </span>,
               <span key="q">
-                <AttBar value={r.score?.projectedAttainment} />
+                <AttBar value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
               </span>,
               pct(r.attainment),
-              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.todo}{r.score?.flags.includes("Loose qualification") && <> <Pill tone="warn">Forecast overstated</Pill></>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
+              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.next ? <Link className="text-link hover:underline" href={`/deals/${r.next.oppId}`}>{r.todo}</Link> : r.coach.text === "Review recent losses" ? <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, status: "lost", type: "New Logo", title: `${r.repName}: lost deals` })}>{r.todo}</Link> : r.todo}{r.score?.flags.includes("Loose qualification") && <> <Pill tone="warn">Forecast overstated</Pill></>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
             ])}

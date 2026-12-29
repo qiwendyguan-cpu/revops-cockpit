@@ -90,7 +90,9 @@ export function computeRisks(ds: Dataset): Risk[] {
     );
     const lead = [...late].sort((a, b) => b.amount - a.amount).slice(0, 3).map((o) => o.accountName);
     // Commit deals due to sign before the forecast call come first: they are the soonest test of the number.
-    const soon = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate <= CALL_DATE).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 2).map((o) => o.accountName);
+    // An account with a second deal that slipped is named with its deal ID, so the two risks don't seem to disagree.
+    const twice = new Set(slippedDeals(ds).filter((x) => x.leftQuarter).map((x) => x.opp.accountName));
+    const soon = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate <= CALL_DATE).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 2).map((o) => (twice.has(o.accountName) ? `${o.accountName} (${o.oppId})` : o.accountName));
     risks.push({
       id: `coverage-${s.segment}`,
       action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} sign by Wednesday; bring` : "Bring"} close plans for the three largest deals Thursday` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,

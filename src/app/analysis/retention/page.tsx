@@ -37,13 +37,6 @@ export default async function RetentionPage() {
   const low = done.reduce((a, e) => ((e.magicNumber ?? 9) < (a.magicNumber ?? 9) ? e : a));
   const planNrr = Number(ASSUMPTIONS.nrr?.value ?? 1.15);
 
-  // The customers we lost, opened as their deals, so the AMs can look for what they had in common.
-  const lostLink = (segment: string, n: number) => {
-    const gone = new Set(ds.retention.filter((r) => r.status === "Churned" && (segment === "All" || r.segment === segment)).map((r) => r.accountId));
-    const ids = ds.opportunities.filter((o) => gone.has(o.accountId)).map((o) => o.oppId);
-    return ids.length ? <Link className="num-link" href={dealsHref({ ids, title: `Deals of the ${n} ${segment === "All" ? "" : `${segment} `}customers lost` })}>{n}</Link> : n;
-  };
-
   const lowest = [...renewals].slice(0, 8).sort((a, c) => (a.healthScore ?? 100) - (c.healthScore ?? 100))[0];
 
   return (
@@ -79,7 +72,7 @@ export default async function RetentionPage() {
           id="bridge"
           title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months${weak.length ? `, but ${weak.map((r) => r.segment).join(" and ")} miss${weak.length === 1 ? "es" : ""} the 90% retention goal` : ""}`}
           subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since.`}
-          takeaway={weak.length ? `Do: find what the lost ${weak.map((r) => r.segment).join(" and ")} customers had in common, and set a 90% gross retention goal for each in the FY27 plan. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), by the December planning review.` : undefined}
+          takeaway={weak.length ? `Do: review the ${weak.reduce((a, r) => a + r.churnedCustomers, 0)} lost ${weak.map((r) => r.segment).join(" and ")} customers for what they had in common, and agree one fix per segment. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), by the December planning review.` : undefined}
         >
           <h3 className=" text-sm font-semibold">What we kept: net dollar retention {pct(all.nrr)}, gross retention {pct(all.grr)}; {worstGrr.segment} keeps the least</h3>
           <SimpleTable
@@ -90,11 +83,11 @@ export default async function RetentionPage() {
               <ZeroBar key="g" value={(r.grr ?? 0) - 0.9} max={0.1} text={Math.round((r.grr ?? 0) * 100) >= 90 ? pct(r.grr) : Math.round((r.grr ?? 0) * 100) >= 85 ? <Watch>{pct(r.grr)}</Watch> : <Pill tone="bad">{pct(r.grr)}</Pill>} />,
               pct(r.nrr),
               pct(r.logoRetention),
-              lostLink(r.segment, r.churnedCustomers),
+              r.churnedCustomers,
               usd(r.contraction + r.churn),
             ])}
           />
-          <SourceNote>Amber is under 90%, red under 85%; bars run to 10 points either side. Customers lost opens their deals.</SourceNote>
+          <SourceNote>Amber is under 90%, red under 85%; bars run to 10 points either side.</SourceNote>
           <h3 className="mt-6 mb-1 text-sm font-semibold">What moved ARR in 12 months</h3>
           <WaterfallChart
             label="ARR bridge over the trailing 12 months"

@@ -352,7 +352,7 @@ export const METRICS = {
   },
   attainmentFy: {
     label: "FY2026 attainment",
-    definition: "FY2026 new-logo bookings ÷ quota to date (Q1–Q3 in full, Q4 pro-rated), using each AE's ramped quota. 99.5% and above counts as at quota.",
+    definition: "FY2026 new-logo bookings ÷ quota to date (Q1–Q3 in full, Q4 pro-rated), using each AE's ramped quota. 99.5% and above counts as at quota. The comp plan modeler shows a full-year version instead: bookings scaled to 12 months ÷ a full, unramped quota.",
     source: "analysis.ts attainmentDistribution()",
   },
   productivity: {

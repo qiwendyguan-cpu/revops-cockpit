@@ -40,14 +40,14 @@ export default async function OnboardingPage() {
             phoneHide={[2, 3, 4, 5]}
             rows={late.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[`${o.status}, ${o.daysSinceClose - o.targetDays} days late`, o.blocker, usd(o.arr)].filter(Boolean).join(" · ")}</span></span>,
-              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : o.daysSinceClose > o.targetDays ? "warn" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
+              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : o.daysSinceClose > o.targetDays ? "warn" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(1)}x`} />,
               `${o.status}, ${o.daysSinceClose - o.targetDays} days late`,
               o.blocker ?? "–",
               `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
               usd(o.arr),
             ])}
           />
-          {open.length > late.length && <SourceNote>Red = stalled, over 1.5x; amber = past target. The other {open.length - late.length} are still inside their target.</SourceNote>}
+          {open.length > late.length && <SourceNote>Red = stalled; amber = past target. The other {open.length - late.length} are still inside their target.</SourceNote>}
         </Section>
 
         <Section

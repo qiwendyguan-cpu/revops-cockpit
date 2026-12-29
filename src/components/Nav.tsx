@@ -29,7 +29,7 @@ type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
 type Item = { href: string; label: string; short: string; icon: Icon; step?: number };
 type Group = { folder: string; items: Item[] };
 
-const WBR: Item = { href: "/", label: "Weekly business review", short: "WBR", icon: Gauge, step: 1 };
+const WBR: Item = { href: "/", label: "Weekly business review", short: "Weekly review", icon: Gauge, step: 1 };
 const GROUPS: Group[] = [
   {
     folder: "Forecasting",

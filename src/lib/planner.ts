@@ -18,6 +18,8 @@ export interface PlannerInputs {
   attritionAnnual: number;
   backfillLagMonths: number;
   maxHiresPerMonth: number;
+  /** Month the first new AE can start (1 = January). */
+  firstStart: number;
   mix: Record<Seg, number>;
   ote: Record<Seg, number>;
   acv: Record<Seg, number>;
@@ -117,7 +119,7 @@ export function runPlan(i: PlannerInputs, existing: ExistingAe[], existingCustom
     const total = () => cap.reduce((a, b) => a + b, 0);
     let guard = 0;
     while (total() < quotaNeeded && guard++ < 60) {
-      const m = hiresByMonth.findIndex((h) => h < i.maxHiresPerMonth);
+      const m = hiresByMonth.findIndex((h, k) => k >= i.firstStart - 1 && h < i.maxHiresPerMonth);
       if (m < 0) break;
       hiresByMonth[m]++;
       aeMonthly(seg, monthly, 0, m, i).forEach((v, k) => (cap[k] += v));

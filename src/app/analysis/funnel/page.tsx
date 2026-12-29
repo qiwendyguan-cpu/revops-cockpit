@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { FunnelArrows, type FunnelGroup } from "@/components/FunnelArrows";
 import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, ZeroBar } from "@/components/ui";
 import { StackedBars } from "@/components/charts";
-import { dealSizeAndCycle, fullFunnel, lossReasons, pipelineCreatedByWeek, stageAge, velocity } from "@/lib/analysis";
+import { dealSizeAndCycle, fullFunnel, lossReasons, pipelineCreatedByWeek, velocity } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
 import { pct, usd } from "@/lib/format";
 import { dealsHref } from "@/lib/links";
@@ -43,15 +43,15 @@ export default async function FunnelPage() {
   });
   const falling = created.filter((c) => (c.change ?? 0) < -0.1);
   const vel = velocity(ds);
-  const ages = stageAge(ds);
-  const stuck = ages.reduce((a, b) => a + b.stuck, 0);
-  const staleIds = applyDealFilters(ds, { flag: "stale", status: "open" }).map((o) => o.oppId);
+  const stale = { flag: "stale" as const, status: "open" as const, type: "New Logo" as const };
+  const staleIds = applyDealFilters(ds, stale).map((o) => o.oppId);
+  const stuck = staleIds.length;
   const smb = vel.find((v) => v.segment === "SMB")!;
   const ent = vel.find((v) => v.segment === "ENT")!;
 
   const stuckLink = (stage: string) => {
-    const a = ages.find((x) => x.stage === stage);
-    return a?.stuck ? <Link key="s" className="num-link" href={dealsHref({ flag: "stale", status: "open", stage: a.stage, title: `${a.stuck} stale deals in ${stageShort(a.stage)}` })}>{a.stuck}</Link> : "0";
+    const n = applyDealFilters(ds, { ...stale, stage }).length;
+    return n ? <Link key="s" className="num-link" href={dealsHref({ ...stale, stage, title: `${n} stale deals in ${stageShort(stage)}` })}>{n}</Link> : "0";
   };
   // Linked only when the list opens on exactly the deals counted.
   const lostLink = (stage: string, n: number) => {
@@ -143,7 +143,7 @@ export default async function FunnelPage() {
               stuckLink(st.stage),
             ])}
           />
-          <SourceNote>Shaded = lowest in its segment. Bars run to 8 points either side of the average.</SourceNote>
+          <SourceNote><span className="hidden sm:inline">Shaded = lowest in its segment. </span>Bars run to 8 points either side of the average.</SourceNote>
           <h3 className="mt-6 text-sm font-semibold">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
           <ul className="mt-1 flex flex-wrap gap-x-5 text-sm">
             {reasons.map((r) => (
@@ -164,7 +164,7 @@ export default async function FunnelPage() {
               <SimpleTable
                 phoneHide={[2, 3, 4]}
                 head={["Segment", "Lead → close, days", "Lead → SQO, days", { label: "SQO → close, days", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }, "Stale now"]}
-                rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql !== null && v.sqlToSqo !== null ? v.leadToSql + v.sqlToSqo : "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null), (() => { const n = applyDealFilters(ds, { flag: "stale", status: "open", segment: v.segment }).length; return n ? <Link key="st" className="num-link" href={dealsHref({ flag: "stale", status: "open", segment: v.segment, title: `Stale ${v.segment} deals` })}>{n}</Link> : 0; })()])}
+                rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql !== null && v.sqlToSqo !== null ? v.leadToSql + v.sqlToSqo : "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null), (() => { const n = applyDealFilters(ds, { ...stale, segment: v.segment }).length; return n ? <Link key="st" className="num-link" href={dealsHref({ ...stale, segment: v.segment, title: `Stale ${v.segment} deals` })}>{n}</Link> : 0; })()])}
               />
             </div>
           </div>

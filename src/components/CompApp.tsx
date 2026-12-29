@@ -204,7 +204,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
           <div>
             <h3 className="text-sm font-semibold">By AE on this design</h3>
-            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} tone={t.attainment < 0.5 ? "bad" : "good"} />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Full year (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} tone={t.attainment < 0.5 ? "bad" : "good"} />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
         <SourceNote>✕ is under half of quota. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>

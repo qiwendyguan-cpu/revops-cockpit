@@ -114,6 +114,8 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
   const phone = usePhone();
   const rows = waterfallRows(data, axisFrom);
   const ticks = niceTicks(Math.max(...rows.map((r) => r.base + r.bar)), axisFrom, phone ? 3 : 5);
+  // Round steps can start below the stated axis start; the bars never do.
+  if (axisFrom > 0) ticks.splice(0, ticks.filter((t) => t < axisFrom + (ticks[1] - ticks[0]) * 0.6).length, axisFrom);
   const scale = { domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks, allowDataOverflow: true };
   const color = (k: string) => (k === "total" ? C.slate : k === "won" ? C.won : k === "in" ? C.up : C.down);
   const text = (r: (typeof rows)[number]) => (r.value === 0 ? "$0" : r.kind === "total" ? label2(r.value) : `${r.value >= 0 ? "+" : "−"}${money(Math.abs(r.value))}`);
@@ -199,7 +201,7 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
         <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideBottomRight", fontSize: 12, fill: C.ink }} />
         {mx !== null && <ReferenceLine x={mx} stroke={C.accent} label={{ value: `${mx}%: ${pay === null ? "" : money(pay)}`, position: "top", fontSize: 12, fill: C.ink }} />}
         {mx !== null && pay !== null && <ReferenceDot x={mx} y={pay} r={4} fill={C.ink} stroke="#fff" />}
-        {mx !== null && mx >= 25 && mx <= 175 && comm !== null && <ReferenceDot x={mx} y={comm} r={4} fill={C.slate} stroke="#fff" label={{ value: money(comm), position: "right", dx: 2, dy: 13, fontSize: 12, fill: C.ink }} />}
+        {mx !== null && mx >= 25 && comm !== null && <ReferenceDot x={mx} y={comm} r={4} fill={C.slate} stroke="#fff" label={{ value: money(comm), position: mx > 175 ? "left" : "right", dx: mx > 175 ? -2 : 2, dy: mx > 175 ? -8 : 13, fontSize: 12, fill: C.ink }} />}
         <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Total pay", rows.length)} />
         <Line type="linear" dataKey="commission" name="Commission" stroke={C.slate} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Commission", rows.length)} />
       </LineChart>

@@ -22,7 +22,7 @@ export default async function DataQualityPage() {
   const avg = (xs: typeof trend) => xs.reduce((a, r) => a + r.score * r.deals, 0) / Math.max(1, xs.reduce((a, r) => a + r.deals, 0));
   const dq = dataQualitySummary(ds);
   const reps = [...dq.byRep].sort((a, b) => b.junkShare - a.junkShare);
-  const worst = reps.filter((r) => r.junkShare > 0.25);
+  const worst = reps.filter((r) => r.junkShare > 0.25).sort((a, b) => b.openAtRisk - a.openAtRisk);
   const good = reps.filter((r) => r.junkShare <= 0.25);
   const goodJunk = good.reduce((a, r) => a + r.junk, 0) / Math.max(1, good.reduce((a, r) => a + r.ok + r.junk, 0));
   const atRisk = worst.reduce((a, r) => a + r.openAtRisk, 0);
@@ -52,7 +52,7 @@ export default async function DataQualityPage() {
       <div className="space-y-4">
       {/* 1. Who: placeholder-heavy reps */}
       <Section
-        title={`${usd(atRisk)} of late-stage pipeline rests on placeholder fields; ${worst.length} people own it`}
+        title={`${worst.length} AEs fill over ${Math.floor(Math.min(...worst.map((r) => r.junkShare)) * 10) * 10}% of fields with placeholders; ${usd(atRisk)} of their late-stage pipeline has gaps`}
         subtitle={`Placeholders: the share of filled-in fields that say TBD, N/A or similar. Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
         takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save by December 1. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >

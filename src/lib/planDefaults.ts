@@ -53,6 +53,7 @@ export function plannerContext(ds: Dataset) {
     attritionAnnual: ASSUMPTIONS.attritionAnnual.value,
     backfillLagMonths: ASSUMPTIONS.backfillLagMonths.value,
     maxHiresPerMonth: ASSUMPTIONS.maxHiresPerMonth.value,
+    firstStart: 1,
     mix: { ...ASSUMPTIONS.mix.value },
     ote,
     acv,

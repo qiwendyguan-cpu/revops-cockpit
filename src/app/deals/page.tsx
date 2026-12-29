@@ -121,7 +121,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const why = [...new Set(q4Lost.map((o) => o.lossReason).filter(Boolean))].map((r) => ({ r: r!, n: q4Lost.filter((o) => o.lossReason === r).length })).sort((a, b) => b.n - a.n)[0];
   const record = q4Lost.length ? ` This quarter: ${q4Won} won, ${q4AllLost} lost${q4AllLost > 2 ? ` (${q4Lost.length} after qualifying, ${q4AllLost - q4Lost.length} disqualified)` : ""}${why && q4AllLost > 2 ? `, most often "${why.r.toLowerCase()}" (${why.n})` : ""}.` : "";
   const lossWhy = [...new Set(top.map((o) => (o.lossReason ?? "no reason logged").toLowerCase()))];
-  const askRep = !rep ? "" : losses && top.length > 1 ? `The last ${top.length} losses had ${lossWhy.length === 1 ? "one reason" : `${lossWhy.length} reasons`}: ${lossWhy.join(", ")}. Agree one change to discovery.${record}` : rep.coach.text === "Qualify harder" && top[0] ? `Re-qualify the ${q4Open.length} open Q4 deals (${usd(q4Sum)}) against the exit criteria, starting with ${(defend[0] ?? top[0]).accountName}.${record}` : short ? `Work the late-stage deals for Q4, and agree a weekly SQO goal to build Q1 pipeline.` : closing && top.length ? `Set a dated next step on ${top.map((o) => o.accountName).join(", ")}.` : rep.coach.ask;
+  const askRep = !rep ? "" : losses && top.length > 1 ? `The last ${top.length} losses had ${lossWhy.length === 1 ? "one reason" : `${lossWhy.length} reasons`}: ${lossWhy.join(", ")}. Agree one change to discovery.${record}` : rep.coach.text === "Qualify harder" && top[0] ? `Re-qualify the ${q4Open.length} open Q4 deals (${usd(q4Sum)}) against the exit criteria, starting with ${(defend[0] ?? top[0]).accountName}${defend[0] ? ", the largest in Commit" : ""}.${record}` : short ? `Work the late-stage deals for Q4, and agree a weekly SQO goal to build Q1 pipeline.` : closing && top.length ? `Set a dated next step on ${top.map((o) => o.accountName).join(", ")}.` : rep.coach.ask;
   // Opened from a forecast number: show how the listed deals turn into it.
   const onlyForecast = !isBare && f.status === "open" && f.type === "New Logo" && f.quarter === "current" && !f.ids && !f.flag && !f.dq && !f.source && !f.stage;
   const segRow = f.segment ? segs.find((s) => s.segment === f.segment) : undefined;
@@ -213,7 +213,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
           ).map(([label, patch]) => {
             const k = Object.keys(patch)[0] as keyof DealFilters;
             const on = f[k] === patch[k];
-            const next = { ...f, title: f.ids || f.slipped ? f.title : undefined, ...(k === "forecast" ? { status: undefined } : {}), ...(on ? { [k]: undefined } : patch) };
+            const next = { ...f, title: f.ids || f.slipped ? f.title : undefined, ...(on ? { [k]: undefined } : patch) };
             // On a preset list, a chip that would leave nothing is not offered.
             if (!on && f.ids && applyDealFilters(ds, next).length === 0) return null;
             const href = dealsHref(next);
@@ -340,6 +340,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 const warn = (x: { code: string; label: string }) => x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" || x.label === "Pushed this week";
                 const flags = dealFlags(o, p75).sort((a, b) => Number(b.code === leadFlag) - Number(a.code === leadFlag) || Number(b.code === "slipped") - Number(a.code === "slipped") || Number(warn(a)) - Number(warn(b)));
                 // One colour per kind of flag: a lost quarter is red, a stalled or moving deal amber, tidy-up grey.
+                // On the full list, amber is kept for Commit, where Thursday's number is at stake.
+                const calm = isBare && o.forecastCategory !== "Commit";
                 const tone = (x: { code: string; label: string }) => (x.label === "Slipped a quarter" ? "bad" : x.code === "meddpicc" && weak(o) ? "warn" : warn(x) && x.label !== "Pushed this week" ? "neutral" : "warn");
                 const amtChanged = o.prev && o.prev.amount !== o.amount;
                 const dateChanged = o.prev && o.prev.closeDate !== o.closeDate;
@@ -350,7 +352,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
                       <div className="min-w-[150px] text-xs text-ink-2 sm:whitespace-nowrap"><span className="hidden sm:inline">{o.oppId} · </span>{o.segment}<span className="hidden sm:inline"> · {o.source}</span><span className="sm:hidden">{f.owner ? "" : ` · ${o.ownerName}`} · {o.isWon ? "Won" : o.isClosed ? "Lost" : stageShort(o.stage)} · <span className="whitespace-nowrap">{o.isClosed ? "closed" : "closes"} {shortDate(o.closeDate).split(",")[0]}</span></span></div>
-                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden">{tone(flags[0]) === "neutral" ? <span className="text-ink-2">{flags[0].label}</span> : <Pill tone={tone(flags[0]) as Tone}>{flags[0].label}</Pill>}{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
+                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden">{tone(flags[0]) === "neutral" ? <span className="text-ink-2">{flags[0].label}</span> : <Pill tone={calm ? "neutral" : tone(flags[0]) as Tone}>{flags[0].label}</Pill>}{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       {usd(o.amount, { exact: true })}
@@ -370,7 +372,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="hidden h-9 px-2 py-1 sm:table-cell sm:px-3">
                       <div className="flex flex-wrap gap-1">
                         {flags.slice(0, 1).map((x) => (
-                          tone(x) === "neutral" ? <span key={x.code} title={x.reason} className="text-xs text-ink-2">{x.label}</span> : <Pill key={x.code} tone={tone(x) as Tone} title={x.reason}>{x.label}</Pill>
+                          tone(x) === "neutral" ? <span key={x.code} title={x.reason} className="text-xs text-ink-2">{x.label}</span> : <Pill key={x.code} tone={calm ? "neutral" : tone(x) as Tone} title={x.reason}>{x.label}</Pill>
                         ))}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}

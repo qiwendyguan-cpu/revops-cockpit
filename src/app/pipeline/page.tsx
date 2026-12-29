@@ -173,7 +173,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           <li><span className="font-medium">{MANAGERS[leaning]}</span> says which of {joined(bestCase)} are real.</li>
           <li><span className="font-medium">{[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}</span> fill in the fields behind <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link>.</li>
         </ul>
-        <SourceNote>Won deals plus every open deal at its segment&apos;s past win rate. Stage is left out on purpose: stage weights missed by {span(record.map((b) => b.error))}, this method by {span(record.map((b) => b.winRateError))} (<Link className="text-link hover:underline" href="#accuracy">track record</Link>).</SourceNote>
+        <SourceNote>Won deals plus every open deal at its segment&apos;s past win rate. Stage is left out on purpose: stage weights missed by {span(record.map((b) => b.error))}, this method by {span(record.map((b) => b.winRateError))} (<Link className="text-link hover:underline" href="#accuracy">track record</Link>). Past quarters can&apos;t show deals that slipped, so real misses would likely be larger.</SourceNote>
       </Section>
 
       {/* Coverage */}
@@ -268,7 +268,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                     <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{todo.get(r.repId)}{r.flags.includes("Loose qualification") ? `; overstated, nearer ${pct(nearer(r.repId, r.projectedAttainment, r.winRateForecast))}` : ""}. Forecast {usd(r.winRateForecast)}</span>
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3">
-                    <AttBar value={r.projectedAttainment} />
+                    <AttBar value={r.projectedAttainment} tone={r.flags.includes("Loose qualification") ? "warn" : undefined} />
                   </td>
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
                     {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">{todo.get(r.repId)}</span> : todo.get(r.repId)}
@@ -336,11 +336,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         {seg && wf.steps.some((x) => !x.amount) && <p className="mt-2 text-xs text-ink-2">No change from: {wf.steps.filter((x) => !x.amount).map((x) => x.step.toLowerCase()).join(", ")}.</p>}
         {stayed > 0 && <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{stayed} more {stayed === 1 ? "deal" : "deals"} pushed the date but {stayed === 1 ? "stays" : "stay"} in Q4.</p>}
         <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
-        <p className="mb-3 mt-0.5 text-xs text-ink-2">All segments, rebuilt at week 7 of each past quarter. It can&apos;t see deals that slipped, so real misses would likely be larger.</p>
+        <p className="mb-3 mt-0.5 text-xs text-ink-2">All segments, rebuilt at week 7 of each past quarter.</p>
         <SimpleTable
           phoneHide={[2, 3, 4]}
-          head={["Quarter", { label: "Our forecast, error", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
-          rows={record.map((b) => [<span key="q">{b.quarter}<span className="block text-xs text-ink-2 sm:hidden">Ours, then CRM</span></span>, <span key="f"><ZeroBar value={b.winRateError} max={0.6} text={miss(b.winRateError)} /><span className="mt-1 block text-ink-2 sm:hidden"><ZeroBar value={b.error} max={0.6} text={miss(b.error)} /></span></span>, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
+          head={["Quarter", { label: "Forecast error, ours", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
+          rows={record.map((b) => [<span key="q">{b.quarter}<span className="block text-xs text-ink-2 sm:hidden">Ours, then CRM&apos;s</span></span>, <span key="f"><ZeroBar value={b.winRateError} max={0.6} text={miss(b.winRateError)} /><span className="mt-1 block text-ink-2 sm:hidden"><ZeroBar value={b.error} max={0.6} text={miss(b.error)} /></span></span>, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
         />
       </Section>
     </div>

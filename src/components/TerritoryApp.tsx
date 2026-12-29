@@ -72,7 +72,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         subtitle={`Each AE's prospects, scored for account quality, against the ${segment} average.${moves.length ? ` After the moves, books are ${after.cv < 0.05 ? "nearly even" : "closer to even"}.` : ""}`}
         actions={
           <div role="group" aria-label="Segment" className="flex gap-1.5 text-xs">
-            {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
+            {(["ENT", "MM", "SMB"] as Seg[]).map((s) => (
               <button key={s} type="button" aria-pressed={segment === s} onClick={() => set("segment", s === "MM" ? null : s)} className={segmentButton(segment === s)}>
                 {s}
               </button>
@@ -121,7 +121,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
         <h3 className="mb-2 text-sm font-semibold">Prospects</h3>
-        <ScrollArea label="Prospects" className="sm:-mx-3">
+        <ScrollArea label="Prospects" className="-mx-2 sm:-mx-3">
           <table data-pad className="phone-2 tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>
