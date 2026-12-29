@@ -245,12 +245,22 @@ export function MobileNav() {
 export function Breadcrumb() {
   const path = usePathname();
   const { folder, item } = locate(path);
+  const first = GROUPS.find((g) => g.folder === folder)?.items[0].href;
+  const deal = /^\/deals\/([^/]+)$/.exec(path)?.[1];
   return (
     <div className="flex min-w-0 items-center gap-2 text-[16px]">
       <WorkspaceTile size={26} />
-      <span className="hidden truncate text-[#636a76] sm:inline">{folder}</span>
+      {first ? <Link href={first} className="hidden truncate text-[#636a76] hover:text-ink hover:underline sm:inline">{folder}</Link> : <span className="hidden truncate text-[#636a76] sm:inline">{folder}</span>}
       <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />
-      <span className="truncate font-medium text-ink">{item.label}</span>
+      {deal ? (
+        <>
+          <Link href={item.href} className="truncate text-[#636a76] hover:text-ink hover:underline">{item.label}</Link>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#b0b5bd]" />
+          <span className="whitespace-nowrap font-medium text-ink">{deal}</span>
+        </>
+      ) : (
+        <span className="truncate font-medium text-ink"><span className="sm:hidden">{item.short}</span><span className="hidden sm:inline">{item.label}</span></span>
+      )}
     </div>
   );
 }

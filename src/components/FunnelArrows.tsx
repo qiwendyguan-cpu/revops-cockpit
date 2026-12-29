@@ -17,8 +17,8 @@ export interface FunnelGroup {
   href: string;
 }
 
-// Darkening blues: each meets 5.5:1 or better against white text.
-const FILL = ["#1d68c2", "#1a5cad", "#164f96", "#10407c"];
+// Darkening slates: each meets 5:1 or better against white text.
+const FILL = ["#5d6b82", "#4c5b73", "#3f4d63", "#2e394b"];
 
 /**
  * Lead → SQL → SQO → Won as a row of arrows (a column of down-arrows on phones). Each arrow shows the
@@ -61,13 +61,13 @@ export function FunnelArrows({ groups }: { groups: FunnelGroup[] }) {
           <li key={s.label} className="flex flex-col items-stretch md:flex-1 md:flex-row md:items-center">
             {/* The arrow: a chevron pointing right on desktop, down on phones */}
             <div
-              className={`relative flex min-h-[92px] flex-1 flex-col items-center justify-center px-6 py-3 text-center text-white
+              className={`relative flex min-h-[84px] flex-1 flex-col items-center justify-center px-6 py-3 text-center text-white
                 [clip-path:polygon(0_0,100%_0,100%_78%,50%_100%,0_78%)]
-                md:min-h-[104px] md:py-0 ${k > 0 ? "pt-7" : ""} ${k === 0 ? "md:[clip-path:polygon(0_0,88%_0,100%_50%,88%_100%,0_100%)] md:rounded-l-lg" : "md:[clip-path:polygon(0_0,88%_0,100%_50%,88%_100%,0_100%,12%_50%)] md:-ml-[3%] md:pl-[9%]"}`}
+                md:min-h-[84px] md:py-0 ${k > 0 ? "pt-7" : ""} ${k === 0 ? "md:[clip-path:polygon(0_0,88%_0,100%_50%,88%_100%,0_100%)] md:rounded-l-lg" : "md:[clip-path:polygon(0_0,88%_0,100%_50%,88%_100%,0_100%,12%_50%)] md:-ml-[3%] md:pl-[9%]"}`}
               style={{ background: FILL[k] }}
             >
               <span className="text-xs font-medium uppercase tracking-wide text-white/90">{s.label}</span>
-              <span className="tabular text-[26px] font-semibold leading-tight">{s.value}</span>
+              <span className="tabular text-[22px] font-semibold leading-tight">{s.value}</span>
               <span className="pb-3 text-xs text-white/90 md:pb-0">{s.sub}</span>
             </div>
             {/* Conversion badge between this arrow and the next */}

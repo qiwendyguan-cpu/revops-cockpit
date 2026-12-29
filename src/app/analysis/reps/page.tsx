@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CountBars } from "@/components/charts";
-import { PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { attainmentDistribution, rampAndProductivity, winRates } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
@@ -32,17 +32,19 @@ export default async function RepsPage() {
           id="aes"
           title={`Start with ${first[0]}, ${first[1]} and ${first[2]}; ${dist.atOrAbove} of ${dist.measured} AEs ${dist.atOrAbove === 1 ? "is" : "are"} at quota for the year`}
           subtitle={`Most urgent first. FY2026 to date, new logo; activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
-          takeaway="Do: take the coaching point into this week's 1:1. Owner: each AE's segment manager."
+          takeaway={`Do: ${rows.slice(0, 3).map((r) => `${r.repName.split(" ")[0]}, ${r.coach.text.charAt(0).toLowerCase() + r.coach.text.slice(1)}`).join("; ")}, in this week's 1:1s. Owner: ${[...new Set(rows.slice(0, 3).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}.`}
         >
           <SimpleTable
             leftCols={[2]}
+            phoneHide={[2]}
             head={["AE", { label: "FY26 attainment", metric: "attainmentFy" }, "Work on", { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers", "Won"]}
             rows={rows.map((r) => [
               <span key="n">
                 <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, type: "New Logo", status: "open", title: `${r.repName}: open deals` })}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
+                <span className="block text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
               </span>,
-              pct(r.attainment),
+              <CellBar key="a" value={r.attainment ?? 0} max={1.2} target={1} tone={(r.attainment ?? 0) < 0.5 ? "bad" : "neutral"} text={pct(r.attainment)} />,
               r.coach.tone === "bad" ? <Pill key="c" tone="bad">{r.coach.text}</Pill> : <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act ? r.act.meetings.toFixed(1) : "–",
@@ -57,25 +59,17 @@ export default async function RepsPage() {
           id="attainment"
           title={`A healthy team has 60–70% of AEs at quota; this one has ${pct(dist.atOrAbove / Math.max(1, dist.measured))}`}
           subtitle="FY2026 bookings ÷ quota to date, using each AE's ramped quota. Then how quickly this year's hires got going."
-          takeaway={`Do: test a lower quota per AE, with more AEs, in the FY27 plan. Ramped AEs book about ${usd(ramp.avgAnnualized)} a year each, ${ramp.productivity?.toFixed(1)}x their OTE. Owner: ${MANAGERS.RevOps} with the CRO, before offers go out.`}
+          takeaway={`Do: raise win rates and pipeline before touching quota; the comp plan modeler shows how few AEs a lower quota helps. Ramped AEs book about ${usd(ramp.avgAnnualized)} a year each, ${ramp.productivity?.toFixed(1)}x their OTE. Owner: ${MANAGERS.RevOps} with the CRO, in the FY27 plan.`}
         >
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div>
             <div>
               <h3 className="text-sm font-medium">AEs by FY2026 attainment</h3>
               <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length }))} highlight="100%+" target={{ value: Math.ceil(dist.measured * 0.6), text: `Healthy: ${Math.ceil(dist.measured * 0.6)}+` }} />
             </div>
-            <div>
-              <h3 className="text-sm font-medium">AEs hired this year</h3>
-              <SimpleTable
-                head={["AE", "Days to 1st SQO", "Days to 1st win"]}
-                rows={ramp.newHires.map((h) => [
-                  <span key="n">{h.repName} <span className="block text-xs text-ink-2">hired {shortDate(h.hireDate)}</span></span>,
-                  h.daysToFirstSqo ?? "–",
-                  h.daysToFirstWin ?? <span key="w" className="text-ink-2">none yet</span>,
-                ])}
-              />
-              <SourceNote>Ramp quota: 0% for the first two months (three in ENT), 50% in the next, then 100%.</SourceNote>
-            </div>
+            <p className="mt-3 text-sm">
+              <span className="font-medium">Hired this year: </span>
+              {ramp.newHires.map((h) => `${h.repName} (${shortDate(h.hireDate)}) took ${h.daysToFirstSqo ?? "–"} days to a first SQO and ${h.daysToFirstWin ? `${h.daysToFirstWin} to a first win` : "has no win yet"}`).join("; ")}.
+            </p>
           </div>
         </Section>
 

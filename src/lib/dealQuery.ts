@@ -28,6 +28,7 @@ export function parseDealFilters(sp: Record<string, string | string[] | undefine
     created: /^\d{4}-\d{2}$/.test(one("created") ?? "") ? one("created") : undefined,
     hygiene: one("hygiene") === "pastdue" ? "pastdue" : one("hygiene") === "amount" ? "amount" : undefined,
     ids: one("ids")?.split(",").filter(Boolean),
+    sort: (["amount", "close", "stage"] as const).find((s) => s === one("sort")),
     title: one("title"),
   };
 }

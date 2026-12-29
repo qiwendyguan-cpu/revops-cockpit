@@ -24,14 +24,14 @@ import {
 } from "recharts";
 
 export const SERIES = { Inbound: "#257de0", Outbound: "#f47230", Partner: "#00b894", Expansion: "#f2a600" } as const;
-const C = { ink: "#191919", ink2: "#666666", grid: "#e7e7e7", axis: "#c2c2c2", good: "#0aac23", bad: "#dc3c3d", warn: "#fbb315", warnLine: "#e07b00", neutral: "#8a8a8a", accent: "#257de0", muted: "#c3ccd9", strong: "#4c5b73" };
+const C = { ink: "#191919", ink2: "#666666", grid: "#e7e7e7", axis: "#c2c2c2", good: "#0aac23", bad: "#dc3c3d", warn: "#fbb315", warnLine: "#e07b00", neutral: "#8a8a8a", accent: "#257de0", muted: "#c3ccd9", strong: "#4c5b73", planMuted: "#b7dad6", plan: "#2b7a78" };
 /** Neutral pair for charts that are not about source, segment or status (capacity, quota rules). */
-export const NEUTRAL = { muted: C.muted, strong: C.strong } as const;
-/** Axis ticks on round steps (1, 2 or 5 × a power of ten). */
-function niceTicks(max: number, min = 0, count = 4) {
+export const NEUTRAL = { muted: C.planMuted, strong: C.plan } as const;
+/** Axis ticks on round steps (1, 2, 2.5 or 5 × a power of ten). */
+function niceTicks(max: number, min = 0, count = 5) {
   const raw = (max - min) / count || 1;
   const pow = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * pow).find((s) => s >= raw)!;
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw)!;
   const out: number[] = [];
   for (let v = Math.floor(min / step) * step; v < max + step; v += step) out.push(v);
   return out;
@@ -60,6 +60,8 @@ const tooltipStyle = {
   labelStyle: { color: C.ink, fontWeight: 600 },
   itemStyle: { color: C.ink },
   cursor: { fill: "rgba(0,0,0,.04)" },
+  /** Far enough from the pointer to leave the bar and its label readable. */
+  offset: 36,
 } as const;
 
 function Frame({ height = 260, label, children }: { height?: number; label: string; children: React.ReactElement }) {
@@ -76,7 +78,7 @@ function Frame({ height = 260, label, children }: { height?: number; label: stri
 export interface WaterfallDatum {
   name: string;
   value: number; // signed for steps, absolute for totals
-  kind: "total" | "in" | "out";
+  kind: "total" | "in" | "out" | "won";
 }
 
 function waterfallRows(data: WaterfallDatum[], from0: number) {
@@ -100,18 +102,26 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0 
   const router = useRouter();
   const phone = usePhone();
   const rows = waterfallRows(data.filter((d) => d.kind === "total" || d.value !== 0), axisFrom);
-  const ticks = niceTicks(Math.max(...rows.map((r) => r.base + r.bar)), axisFrom, phone ? 3 : 4);
+  const ticks = niceTicks(Math.max(...rows.map((r) => r.base + r.bar)), axisFrom, phone ? 3 : 5);
   const scale = { domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks, allowDataOverflow: true };
-  const color = (k: string) => (k === "total" ? C.neutral : k === "in" ? C.good : C.bad);
+  const color = (k: string) => (k === "total" ? C.neutral : k === "won" ? C.strong : k === "in" ? C.good : C.bad);
   const text = (r: (typeof rows)[number]) => (r.kind === "total" ? label2(r.value) : `${r.value >= 0 ? "+" : "−"}${money(Math.abs(r.value))}`);
   const barLabel = (props: unknown) => {
     const { x, y, width, height: h, index } = props as { x: number; y: number; width: number; height: number; index: number };
     const r = rows[index];
     if (!r) return <g />;
+    // A white slash through the foot of a total says its axis does not start at zero.
+    const cut = axisFrom > 0 && r.kind === "total";
     return phone ? (
-      <text x={x + width + 4} y={y + h / 2 + 4} fontSize={12} fill={C.ink}>{text(r)}</text>
+      <g>
+        {cut && <path d={`M${x + 8} ${y - 1}l6 ${h + 2}`} stroke="#fff" strokeWidth={4} />}
+        <text x={x + width + 4} y={y + h / 2 + 4} fontSize={12} fill={C.ink}>{text(r)}</text>
+      </g>
     ) : (
-      <text x={x + width / 2} y={y - 5} fontSize={12} fill={C.ink} textAnchor="middle">{text(r)}</text>
+      <g>
+        {cut && <path d={`M${x - 1} ${y + h - 8}l${width + 2} -8`} stroke="#fff" strokeWidth={4} />}
+        <text x={x + width / 2} y={y - 5} fontSize={12} fill={C.ink} textAnchor="middle">{text(r)}</text>
+      </g>
     );
   };
   return (
@@ -143,6 +153,13 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0 
   );
 }
 
+/** Names a line at its right end, so the chart needs no legend. */
+const endLabel = (text: string, n: number) =>
+  function EndLabel(props: unknown) {
+    const { x, y, index } = props as { x: number; y: number; index: number };
+    return index === n - 1 ? <text x={x + 8} y={y + 4} fontSize={12} fill={C.ink}>{text}</text> : <g />;
+  };
+
 // ---------- payout curve ----------
 export function PayoutChart({ data, label, marker }: { data: { attainment: number; totalPay: number; commission: number }[]; label: string; marker?: number }) {
   const rows = data.map((d) => ({ ...d, x: Math.round(d.attainment * 100) }));
@@ -153,17 +170,16 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
   const payTicks = niceTicks(Math.max(...rows.map((r) => r.totalPay)));
   return (
     <Frame label={label} height={260}>
-      <LineChart data={rows} margin={{ top: 24, right: 16, left: 8, bottom: 0 }}>
+      <LineChart data={rows} margin={{ top: 24, right: 84, left: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={C.grid} />
         <XAxis dataKey="x" type="number" domain={[0, 200]} ticks={[0, 25, 50, 75, 100, 125, 150, 175, 200]} {...axisProps} tickFormatter={(v) => `${v}%`} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} domain={[0, payTicks[payTicks.length - 1]]} ticks={payTicks} />
         <Tooltip {...tooltipStyle} labelFormatter={(v) => `${v}% attainment`} formatter={(v, n) => [money(Number(v)), String(n)]} />
-        <Legend wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
         <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideBottomRight", fontSize: 12, fill: C.ink }} />
         {mx !== null && <ReferenceLine x={mx} stroke={C.accent} label={{ value: `${mx}%: ${pay === null ? "" : money(pay)}`, position: "top", fontSize: 12, fill: C.ink }} />}
         {mx !== null && pay !== null && <ReferenceDot x={mx} y={pay} r={4} fill={C.ink} stroke="#fff" />}
-        <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} />
-        <Line type="linear" dataKey="commission" name="Commission" stroke={C.accent} strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line type="linear" dataKey="totalPay" name="Total pay (base + commission)" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Total pay", rows.length)} />
+        <Line type="linear" dataKey="commission" name="Commission" stroke={C.accent} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Commission", rows.length)} />
       </LineChart>
     </Frame>
   );
@@ -174,15 +190,21 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
   const ticks = niceTicks(Math.max(...data.map((d) => Math.max(d.existing + d.hires, d.needed))));
   return (
     <Frame label={label} height={240}>
-      <ComposedChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+      <ComposedChart data={data} margin={{ top: 20, right: 8, left: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={C.grid} />
         <XAxis dataKey="label" {...axisProps} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} domain={[0, ticks[ticks.length - 1]]} ticks={ticks} />
         <Tooltip {...tooltipStyle} formatter={(v, n) => [money(Number(v)), String(n)]} />
         <Legend wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
-        <Bar dataKey="existing" legendType="square" name="Today's AEs (after attrition)" stackId="c" fill={C.muted} isAnimationActive={false} />
-        <Bar dataKey="hires" legendType="square" name="Planned hires" stackId="c" fill={C.strong} isAnimationActive={false} radius={[2, 2, 0, 0]} />
-        <Line dataKey="needed" legendType="plainline" name={`Quota needed (${label2(data[0]?.needed ?? 0)} a quarter)`} stroke={C.warnLine} strokeWidth={2} strokeDasharray="5 3" dot={false} isAnimationActive={false} />
+        <Bar dataKey="existing" legendType="square" name="Today's AEs (after attrition)" stackId="c" fill={C.planMuted} isAnimationActive={false} />
+        <Bar dataKey="hires" legendType="square" name="Planned hires" stackId="c" fill={C.plan} isAnimationActive={false} radius={[2, 2, 0, 0]}
+          label={(props: unknown) => {
+            const { x, y, width, index } = props as { x: number; y: number; width: number; index: number };
+            const d = data[index];
+            return d ? <text x={x + width / 2} y={y - 6} fontSize={12} fill={C.ink} stroke="#fff" strokeWidth={4} paintOrder="stroke" textAnchor="middle">{label2(d.existing + d.hires)}</text> : <g />;
+          }}
+        />
+        <Line dataKey="needed" legendType="plainline" name="Quota needed" stroke={C.warnLine} strokeWidth={2} strokeDasharray="5 3" dot={false} isAnimationActive={false} />
       </ComposedChart>
     </Frame>
   );
@@ -230,7 +252,7 @@ export function StackedBars({
 }) {
   const phone = usePhone() && sideways;
   const sum = (d: Record<string, string | number>) => keys.reduce((a, k) => a + Number(d[k.key] ?? 0), 0);
-  const ticks = niceTicks(Math.max(...data.map(sum)), 0, phone ? 3 : 4);
+  const ticks = niceTicks(Math.max(...data.map(sum)), 0, phone ? 3 : 5);
   const scale = { domain: [0, ticks[ticks.length - 1]] as [number, number], ticks };
   return (
     <Frame label={label} height={height}>
@@ -251,7 +273,7 @@ export function StackedBars({
           />
         ))}
         {averages.map((r) => (
-          <ReferenceLine key={r.from} segment={[{ x: r.from, y: r.y }, { x: r.to, y: r.y }]} stroke={C.ink} strokeWidth={1.5} strokeDasharray="5 3" />
+          <ReferenceLine key={r.from} segment={[{ x: r.from, y: r.y }, { x: r.to, y: r.y }]} stroke={C.ink} strokeWidth={1.5} strokeDasharray="5 3" label={{ value: `${money(r.y)} avg`, position: "insideTopLeft", offset: -16, fontSize: 12, fill: C.ink, stroke: "#fff", strokeWidth: 4, paintOrder: "stroke" }} />
         ))}
       </BarChart>
     </Frame>

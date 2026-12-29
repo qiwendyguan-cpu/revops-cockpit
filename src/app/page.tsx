@@ -49,7 +49,6 @@ export default async function Home() {
           );
         })()}
         <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm">
-          <span>Managers commit {usd(w.commit.now)}.</span>
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
             How we get there →
           </Link>
@@ -66,6 +65,7 @@ export default async function Home() {
               <Pill tone="bad" title={`${r.impactLabel}. ${r.evidence}. Why it fired: ${r.rule}`}>{r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
+            <p className="mt-0.5 text-xs text-ink-2">{r.evidence}</p>
             <p className="mt-2 text-sm">
               <span className="font-medium">Do: </span>
               {r.action}
@@ -81,7 +81,7 @@ export default async function Home() {
       </div>
 
       {/* 3. Not a Q4 fix, but owned and dated */}
-      <div className="mt-7" />
+      <div className="mt-4" />
       <Section title="Also on the list: these won't move Q4">
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
           {[

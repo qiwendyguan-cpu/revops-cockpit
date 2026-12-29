@@ -70,7 +70,7 @@ export default async function DataQualityPage() {
                     })()}
                   </td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(r.openAtRisk)}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="text-link hover:underline" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.deals}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.missing}</td>
@@ -86,6 +86,7 @@ export default async function DataQualityPage() {
         id="trend"
         title={`Late stages are the least complete, and the score ${avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"}: ${pct(avg(firstQ))} → ${pct(avg(lastQ))} over the year`}
         subtitle="Usable required fields ÷ required fields, by stage."
+        takeaway={`Do: require usable fields before a deal enters ${thinnest.stage.replace(/^\d - /, "")}. Owner: RevOps, with the placeholder block.`}
       >
         <SimpleTable
           head={["Stage", { label: "Completeness", metric: "completeness" }, { label: "Deals", metric: "dqDeals" }]}

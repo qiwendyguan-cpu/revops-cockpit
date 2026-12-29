@@ -56,14 +56,18 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
     { name: "Last week", value: wf.start, kind: "total" as const },
     ...wf.steps.map((s) => {
       const inflow = ["Created", "Pulled in", "Increased"].includes(s.step);
-      return { name: s.step, value: inflow ? s.amount : -s.amount, kind: (inflow ? "in" : "out") as "in" | "out" };
+      return { name: s.step, value: inflow ? s.amount : -s.amount, kind: (inflow ? "in" : s.step === "Won" ? "won" : "out") as "in" | "out" | "won" };
     }),
     { name: "Today", value: wf.end, kind: "total" as const },
   ];
   const stepDeals = step ? wf.steps.find((s) => s.step === step)!.oppIds : [];
   const byId = new Map(ds.opportunities.map((o) => [o.oppId, o]));
   const slipped = slippedDeals(ds);
-  const left = slipped.filter((d) => d.leftQuarter);
+  const left = slipped.filter((d) => d.leftQuarter && (!seg || d.opp.segment === seg));
+  const stayed = slipped.filter((d) => !d.leftQuarter && (!seg || d.opp.segment === seg)).length;
+  const lostSegs = [...new Set((wf.steps.find((s) => s.step === "Lost")?.oppIds ?? []).map((id) => ds.opportunities.find((o) => o.oppId === id)!.segment))];
+  const leftSegs = [...new Set(left.map((d) => d.opp.segment))];
+  const names = (xs: string[]) => xs.map((x) => `${MANAGERS[x]} (${x})`).join(", ");
   const coached = repCoaching(ds);
   const coach = new Map(coached.map((r) => [r.repId, r.coach]));
   const rank = new Map(coached.map((r, k) => [r.repId, k]));
@@ -87,7 +91,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         takeaway={(() => {
           const worst = [...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota)[0];
           const g = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0];
-          return `Do: start with ${worst.segment}, forecast at ${pct(worst.winRateForecast / worst.quota)} of quota: ${MANAGERS[worst.segment]} runs the close plan this week. Then ${MANAGERS[g.segment]} names which uncommitted ${g.segment} deals are real; the forecast counts ${usd(g.winRateForecast - g.commit)} that isn't committed.`;
+          return `Do: start with ${worst.segment}, forecast at ${pct(worst.winRateForecast / worst.quota)} of quota: ${MANAGERS[worst.segment]} runs the close plan this week. ${MANAGERS[g.segment]} says which uncommitted ${g.segment} deals are real.`;
         })()}
       >
         <div className="overflow-x-auto">
@@ -220,7 +224,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               <tr>
                 <Th>AE</Th>
                 <Th right metric="projectedAttainment">Q4 % of quota</Th>
-                <Th>What to work on</Th>
+                <Th className="hidden sm:table-cell">What to work on</Th>
                 <Th right metric="repForecast">Forecast</Th>
                 <Th right metric="commit">Commit</Th>
                 <Th right metric="won">Won</Th>
@@ -233,6 +237,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="px-2 py-1 font-medium sm:px-3">
                     <L strong href={dealsHref({ owner: r.repId, type: "New Logo", quarter: "current", title: `${r.repName}: Q4 new-logo deals` })}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
+                    <span className="block text-xs font-normal text-ink-2 sm:hidden">{coach.get(r.repId)?.text}</span>
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3">
                     {r.flags.includes("Loose qualification") ? (
@@ -242,7 +247,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                       <Attainment value={r.projectedAttainment} text={pct(r.projectedAttainment)} />
                     )}
                   </td>
-                  <td className="px-2 py-1 sm:px-3">
+                  <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
                     {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">On plan</span> : coach.get(r.repId)?.text}
                     {r.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (wins {pct(r.conv.winRate)})</span>}
                     {r.ramp && r.flags.includes("Behind ramp") && <span className="text-xs text-ink-2"> ({r.ramp.sqos} of {r.ramp.target} SQOs)</span>}
@@ -263,7 +268,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         id="waterfall"
         title={`${seg ?? "Q4"} pipeline ${moved < 0 ? "fell" : "grew"} ${usd(Math.abs(moved))} this week${pushedOut?.amount ? `; ${usd(pushedOut.amount)} was pushed out of Q4` : ""}`}
         subtitle={`Open Q4 new-logo pipeline, ${shortDate("2026-11-06")} to ${shortDate(w.asOf)}. Click a bar for its deals.${axisFrom ? ` The axis starts at ${usd(axisFrom)}.` : ""}`}
-        takeaway={left.length ? `Do: get a reason and a dated next step on each pushed-out deal, and a loss reason on each lost one. Owner: ${[...new Set(left.map((d) => d.opp.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}, on Thursday's forecast call.` : undefined}
+        takeaway={left.length || lostSegs.length ? `Do: ${[left.length ? "get a reason and a dated next step on each pushed-out deal" : "", lostSegs.length ? "log a loss reason on each lost one" : ""].filter(Boolean).join(", and ")}. Owner: ${[left.length ? `${names(leftSegs)} for pushed deals` : "", lostSegs.length ? `${names(lostSegs)} for losses` : ""].filter(Boolean).join("; ")}, on Thursday's forecast call.` : undefined}
         actions={
           <nav aria-label="Segment filter" className="flex gap-1 text-xs">
             {[undefined, ...SEGMENTS].map((s) => (
@@ -302,11 +307,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </Link>
           </div>
         )}
-        <p id="slipped" className="mt-4 scroll-mt-20 text-sm">
+        {left.length > 0 && <p id="slipped" className="mt-4 scroll-mt-20 text-sm">
           <span className="font-medium">{left.length} deals worth {usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} (last week&apos;s amounts) slipped out of Q4.</span>{" "}
           <Link className="hit text-link hover:underline" href={dealsHref({ ids: left.map((d) => d.opp.oppId), title: `${left.length} deals that slipped out of Q4 (amounts now; ${usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} last week)` })}>See them →</Link>{" "}
-          <span className="text-ink-2">{slipped.length - left.length} more pushed their date but stay in Q4.</span>
-        </p>
+          <span className="text-ink-2">{stayed} more pushed their date but stay in Q4.</span>
+        </p>}
       </Section>
     </div>
   );

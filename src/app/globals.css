@@ -59,6 +59,28 @@ body {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+/* Text cells keep normal figures, or their hyphens look too wide. */
+.tabular th,
+.tabular td:not(.text-right) {
+  font-variant-numeric: normal;
+}
+
+/* Tables line up with their card's title. */
+section table:not([data-pad]) :is(th, td):first-child {
+  padding-left: 0;
+}
+section table:not([data-pad]) :is(th, td):last-child {
+  padding-right: 0;
+}
+
+/* On phones, a soft edge shows while more columns remain. */
+@media (max-width: 639px) {
+  section .overflow-x-auto {
+    background:
+      linear-gradient(to left, #fff 40%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to left, rgba(16, 24, 40, 0.14), transparent) right / 14px 100% no-repeat scroll;
+  }
+}
 
 /* Let grid and flex children shrink below their content so wide tables scroll inside their wrapper
    instead of widening the page on phones. */

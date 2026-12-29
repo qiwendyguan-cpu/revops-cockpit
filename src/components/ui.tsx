@@ -177,7 +177,7 @@ export function TableView({ summary = "View as table", children }: { summary?: s
 
 export type Head = string | { label: string; metric: MetricKey };
 
-export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean }) {
+export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, wrap, phoneHide = [] }: { head: Head[]; rows: (string | number | ReactNode)[][]; rightFrom?: number; /** Text columns to keep left-aligned after rightFrom. */ leftCols?: number[]; empty?: string; wrap?: boolean; /** Columns left out below 640px; say the same thing under the name instead. */ phoneHide?: number[] }) {
   const right = (k: number) => k >= rightFrom && !leftCols.includes(k);
   if (rows.length === 0 && empty) return <p className="rounded-md bg-[#e7f6ea] px-3 py-2 text-sm text-[#006c10]">✓ {empty}</p>;
   return (
@@ -188,7 +188,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
             {head.map((h, k) => {
               const label = typeof h === "string" ? h : h.label;
               return (
-                <th key={`${label}-${k}`} scope="col" className={`px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right(k) ? "text-right" : "text-left"}`}>
+                <th key={`${label}-${k}`} scope="col" className={`px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
                   {label}
                   {typeof h !== "string" && <InfoTip metric={h.metric} />}
                 </th>
@@ -200,7 +200,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-black/5 last:border-0 hover:bg-[#f6f7f9]">
               {r.map((c, k) => (
-                <td key={k} className={`h-9 px-2 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"}`}>
+                <td key={k} className={`h-9 px-2 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
                   {c}
                 </td>
               ))}
@@ -224,7 +224,7 @@ export function SourceNote({ children }: { children: ReactNode }) {
 /** Keyboard-reachable drill links for a chart (the bars are clickable too, but not focusable). */
 export function ChartLinks({ label = "Drill into", links }: { label?: string; links: { label: string; href: string }[] }) {
   return (
-    <nav aria-label={`${label} chart data`} className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+    <nav aria-label={`${label} chart data`} className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <span className="text-ink-2">{label}:</span>
       {links.map((l) => (
         <Link key={l.href} href={l.href} className="hit text-link hover:underline">

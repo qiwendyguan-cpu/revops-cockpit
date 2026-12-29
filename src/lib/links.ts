@@ -22,6 +22,8 @@ export interface DealFilters {
   /** Created in this month, YYYY-MM. */
   created?: string;
   ids?: string[];
+  /** Table order; the default puts flagged or largest deals first. */
+  sort?: "amount" | "close" | "stage";
   title?: string;
 }
 

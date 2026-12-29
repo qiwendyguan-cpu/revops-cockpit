@@ -42,9 +42,9 @@ export function DqReview() {
   };
 
   return (
-    <div className="rounded-md border-2 border-dashed border-[#7b61c9]/50 bg-[#f6f3fd] p-4">
+    <div className="rounded-md border border-[#e4e6ea] bg-[#f6f7f9] p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded bg-[#7b61c9] px-1.5 py-0.5 text-xs font-semibold text-white">Proposed, not applied</span>
+        <span className="rounded bg-black/[.08] px-1.5 py-0.5 text-xs font-medium text-ink">Proposed, not applied</span>
         <button type="button" onClick={run} disabled={loading} className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
           {loading ? "Reviewing…" : result ? "Run again" : "Review late-stage deals"}
         </button>

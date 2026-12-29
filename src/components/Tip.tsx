@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 
 const WIDTH = 288;
 const MARGIN = 12;
+/** Closes whichever tip is open, so two never overlap. */
+let closeOther: (() => void) | null = null;
 
 /**
  * Definition tooltip, shown on hover, focus or tap. It is fixed to the viewport because most tips sit in
@@ -16,6 +18,9 @@ export function Tip({ label, title, body }: { label: string; title?: string; bod
   const show = () => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
+    const close = () => setPos(null);
+    if (pos === null) closeOther?.();
+    closeOther = close;
     const width = Math.min(WIDTH, window.innerWidth - 2 * MARGIN);
     const left = Math.max(MARGIN, Math.min(r.left, window.innerWidth - width - MARGIN));
     // Open upward when the lower part of the screen has no room.
@@ -47,7 +52,7 @@ export function Tip({ label, title, body }: { label: string; title?: string; bod
         onFocus={show}
         onBlur={() => setPos(null)}
         onClick={show}
-        className="group -my-1 ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full"
+        className="group -my-1 ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full"
       >
         <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-black/20 text-xs leading-none text-ink-2 group-hover:border-black/40">
           i

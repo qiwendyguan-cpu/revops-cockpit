@@ -5,7 +5,7 @@ import { DEFAULT_COMP, drawSchedule, guardrails, payoutAt, payoutCurve, planBasi
 import { pct, usd } from "@/lib/format";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
 import { GroupedBars, PayoutChart, NEUTRAL } from "./charts";
-import { Attainment, InfoTip, Pill, Section, SimpleTable, TableView } from "./ui";
+import { CellBar, InfoTip, Section, SimpleTable, TableView } from "./ui";
 
 export interface CompRep {
   repId: string;
@@ -105,26 +105,34 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       <Section
         title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR`}
         subtitle={`Every AE paid on FY26 bookings, scaled to a full year. AE variable pay only.`}
-        takeaway={`Do: ${costOfSales <= 0.15 ? `decide whether to go below the 4x quota guardrail. At 3.75x, ${options[2].above} of ${reps.length} AEs reach quota for ${pct(options[2].cos, 1)} of new ARR` : "bring cost under 15% of new ARR first"}; a tighter 5x plan costs ${pct(options[3].cos, 1)} and gets ${options[3].above} there. Owner: RevOps with the CFO, before FY27 letters go out.`}
+        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above - options[1].above <= 1 ? `keep the 4x quota. Dropping to 3.75x gets ${options[2].above} of ${reps.length} AEs to quota instead of ${options[1].above}, and costs ${pct(options[2].cos, 1)} of new ARR` : `move to a 3.75x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
-        <div className="mb-4 flex flex-wrap gap-2">
+        <dl className="mb-5 grid gap-x-10 gap-y-1 text-sm sm:grid-cols-2">
           {rails.map((g) => (
-            <Pill key={g.label} tone={g.ok ? "good" : "bad"} wrap>
-              {g.label}: {g.detail}
-            </Pill>
+            <div key={g.label} className="flex items-baseline justify-between gap-3 border-b border-black/5 py-1.5">
+              <dt className="text-ink-2">{g.label}</dt>
+              <dd className="tabular text-right font-medium">
+                <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
+              </dd>
+            </div>
           ))}
-        </div>
+        </dl>
         <div>
           <div>
             <h3 className="text-sm font-medium">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [t.r.repName, <Attainment key="a" value={t.attainment} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [t.r.repName, <CellBar key="a" value={t.attainment} max={1.2} target={1} tone={t.attainment < 0.5 ? "bad" : "neutral"} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
       </Section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="order-2 lg:order-1">
-        <Section title="Plan design">
+      {/* 2. What one AE earns: the design on the left, the pay on the right */}
+      <Section
+        title={`At ${pct(att)} of quota, ${rep.repName.split(" ")[0]} earns ${usd(b.base + at.commission)}`}
+        subtitle="Change the plan design or the attainment slider; the pay updates."
+      >
+        <div className="grid gap-x-8 gap-y-6 lg:grid-cols-3">
+          <div className="order-2 lg:order-1">
+            <h3 className="mb-3 text-sm font-medium">Plan design</h3>
           <label htmlFor="rep" className="text-xs font-medium">AE (sets OTE and bookings)</label>
           <select id="rep" value={rep.repId} onChange={(e) => set("rep", e.target.value)} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1.5 text-sm">
             {reps.map((r) => (
@@ -149,21 +157,15 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <dd className="text-right">{usd(c.ote)}</dd>
             <dt className="text-ink-2">Base / variable</dt>
             <dd className="text-right">{usd(b.base)} / {usd(b.variable)}</dd>
-            <dt className="text-ink-2">Annual quota <InfoTip metric="quotaMultiple" /></dt>
+            <dt className="text-ink-2">Annual quota <InfoTip metric="quota" /></dt>
             <dd className="text-right">{usd(b.quota)}</dd>
             <dt className="text-ink-2">Base rate</dt>
             <dd className="text-right">{pct(b.baseRate, 2)}</dd>
             <dt className="text-ink-2">Rate above quota</dt>
             <dd className="text-right">{pct(b.accelRate, 2)}</dd>
           </dl>
-        </Section>
-        </div>
-
-        <div className="order-1 space-y-4 lg:order-2 lg:col-span-2">
-          <Section
-            title={`At ${pct(att)} of quota, ${rep.repName.split(" ")[0]} earns ${usd(b.base + at.commission)}`}
-            subtitle="Move the attainment slider to see the pay at any point."
-          >
+          </div>
+          <div className="order-1 lg:order-2 lg:col-span-2">
             <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />
             <label htmlFor="att" className="mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
             <input id="att" type="range" min={0} max={2} step={0.05} value={att} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" />
@@ -171,23 +173,21 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <TableView>
               <SimpleTable head={["Attainment", { label: "Commission", metric: "commission" }, "Total pay"]} rows={curve.filter((_, k) => k % 2 === 0).map((p) => [pct(p.attainment), usd(p.commission), usd(p.totalPay)])} />
             </TableView>
-          </Section>
+          </div>
         </div>
-      </div>
+      </Section>
 
       {/* 3. Plan rules that change behaviour */}
-      <div className="grid gap-4 lg:grid-cols-2">
       <Section
-        title={
-          Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1
-            ? "Rolling and quarterly quota pay the same for these bookings"
-            : `Rolling quota pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} than quarterly for the same bookings`
-        }
-                takeaway="Do: use a rolling quota for FY27, so nobody gains by pushing a deal into the next quarter. Owner: RevOps, with the comp plan."
+        title="Two plan rules to adopt for FY27: a rolling quota and a conditional draw"
+        subtitle="Both take away a reason to game the plan."
+        takeaway="Do: write both rules into the FY27 comp plan. Owner: RevOps, before the next AE starts."
       >
-        <div>
+        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
           <div>
-            <h3 className="text-sm font-medium">Commission by quarter for {rep.repName}, Q1 to Q3</h3>
+            <h3 className="text-sm font-medium">{Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1 ? "Rolling quota: same pay for these bookings" : `Rolling quota: pays ${usd(Math.abs(rvq.quarterlyTotal - rvq.rollingTotal))} ${rvq.rollingTotal < rvq.quarterlyTotal ? "less" : "more"} for the same bookings`}</h3>
+            <p className="mb-2 mt-0.5 text-xs text-ink-2">Nobody gains by pushing a deal into the next quarter.</p>
+            <p className="text-xs font-medium">Commission by quarter for {rep.repName}, Q1 to Q3</p>
             <GroupedBars
               label="Commission by quarter under quarterly and rolling quota"
               data={rvq.rows.filter((r) => !r.quarter.startsWith("Q4")).map((r) => ({ label: r.quarter.slice(0, 2), quarterly: r.quarterly, rolling: r.rolling }))}
@@ -197,16 +197,11 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
               ]}
             />
           </div>
-        </div>
-      </Section>
-      <Section
-        title={`A conditional draw pays ${owen.repName.split(" ")[0]} for ramp, not for time`}
-        subtitle={`New-hire draw: ${owen.ramp?.sqos ?? 0} of ${owen.ramp?.target ?? 6} ramp SQOs so far.`}
-        takeaway={`Do: tie the draw to certification and qualified opportunities. Made recoverable, it claws back ${usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months if the hire doesn't ramp. Owner: RevOps, before the next AE starts.`}
-      >
           <div>
+            <h3 className="text-sm font-medium">Conditional draw: pays {owen.repName.split(" ")[0]} for ramp, not for time</h3>
+            <p className="mt-0.5 text-xs text-ink-2">{owen.ramp?.sqos ?? 0} of {owen.ramp?.target ?? 6} ramp SQOs so far. Made recoverable, it claws back {usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months if the hire doesn&apos;t ramp.</p>
             <label className="mt-2 flex items-center gap-2 text-xs font-medium">
-              <input type="checkbox" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
+              <input type="checkbox" className="h-4 w-4 accent-[#257de0]" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
             </label>
             <div className="mt-2 flex gap-4 text-sm">
               <div>Unconditional: <span className="font-semibold">{usd(draw.unconditional, { exact: true })}</span></div>
@@ -214,9 +209,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             </div>
             <MathTable lines={draw.math} />
           </div>
+        </div>
       </Section>
-      </div>
-
     </div>
   );
 }

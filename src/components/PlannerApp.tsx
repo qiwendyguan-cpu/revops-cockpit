@@ -78,11 +78,11 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       {/* 1. The answer: who to hire, by when, at what cost */}
       <Section
         title={`${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
-        subtitle={`Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier.`}
+        subtitle={`Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier. The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
         takeaway={`Do: ${(() => {
           const days = plan.hireBy.length ? daysBetween(SNAPSHOT, plan.hireBy[0].offerBy) : null;
           return days === null ? "" : days < 0 ? "plan on a February start, as the first offer date has passed, and " : days <= 14 ? `open the reqs this week, as the first offers are due in ${days} day${days === 1 ? "" : "s"}, and ` : "";
-        })()}ask the CFO for ${usd(plan.hireCostOte)} of new AE OTE to bring in ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}${plan.hireBy.length ? `. Owner: the CRO, approved before the first offers go out on ${shortDate(plan.hireBy[0].offerBy)}` : ""}.`}
+        })()}ask the CFO for ${usd(plan.hireCostOte)} of new AE OTE; SEs and CSMs are extra and not yet costed${plan.hireBy.length ? `. Owner: the CRO, approved before the first offers go out on ${shortDate(plan.hireBy[0].offerBy)}` : ""}.`}
         actions={
           <div role="tablist" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -95,7 +95,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       >
         <SimpleTable
           rightFrom={1}
-          head={["Segment", "AE hires", "Offer by", "Start", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "rampTarget" }]}
+          head={["Segment", "AE hires", "Offer by", "Start", { label: "Quota needed", metric: "quota" }, { label: "Today's AEs cover", metric: "capacityToday" }]}
           rows={[...plan.segments.map((s) => [
             s.segment,
             <strong key="h">{s.hires}</strong>,
@@ -112,8 +112,9 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
             <strong key="c">{usd(plan.segments.reduce((a, s) => a + s.existingCapacity, 0))}</strong>,
           ]]}
         />
+        {scenario === "Base" && <p className="mt-3 text-sm"><span className="font-medium">If the CFO says no: </span>the Conservative plan is {plans.Conservative.totalHires} AEs and {usd(plans.Conservative.hireCostOte)} of OTE.</p>}
         <SourceNote>
-          SEs at 1 per {inputs.aesPerSe} MM/ENT AEs ({plan.seNeeded} needed, {inputs.currentSes} today). CSMs by book size: {SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]} logos`).join(", ")} per CSM ({plan.csmNeeded} needed, {inputs.currentCsms} today). SE and CSM pay is not in the ask: the plan has no OTE for those roles yet.
+          SEs at 1 per {inputs.aesPerSe} MM/ENT AEs ({plan.seNeeded} needed, {inputs.currentSes} today). CSMs by book size: {SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]} logos`).join(", ")} per CSM ({plan.csmNeeded} needed, {inputs.currentCsms} today).
         </SourceNote>
       </Section>
 
@@ -160,12 +161,12 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
         <div className="lg:col-span-2">
           <Section title="Base, Conservative and Stretch, and when to switch">
             <div className="overflow-x-auto">
-              <table className="tabular w-full min-w-max text-sm">
+              <table className="tabular w-full text-[13px] sm:text-sm">
                 <thead className="border-b border-black/10">
                   <tr>
-                    <th scope="col" className="px-2 py-2 sm:px-3 text-left text-xs font-medium text-ink-2">Driver / output</th>
+                    <th scope="col" className="px-1 py-2 sm:px-3 text-left text-xs font-medium text-ink-2">Driver / output</th>
                     {COLS.map((n) => (
-                      <th key={n} scope="col" className={`px-2 py-2 sm:px-3 text-right text-xs font-medium ${n === scenario ? "bg-[#257de0]/10 text-ink" : "text-ink-2"}`}>
+                      <th key={n} scope="col" className={`px-1 py-2 sm:px-3 text-right text-xs font-medium ${n === scenario ? "bg-[#257de0]/10 text-ink" : "text-ink-2"}`}>
                         {n}
                       </th>
                     ))}
@@ -187,9 +188,9 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                     ] as [string, (n: ScenarioName) => number, (v: number) => string][]
                   ).map(([label, f, fmt], k) => (
                     <tr key={label} className={`border-b border-black/5 ${k === 4 ? "border-t border-black/15" : ""}`}>
-                      <td className="h-9 px-2 py-1 sm:px-3">{label}</td>
+                      <td className="h-9 px-1 py-1 sm:px-3">{label}</td>
                       {COLS.map((n) => (
-                        <td key={n} className={`h-9 px-2 py-1 sm:px-3 text-right ${n === scenario ? "bg-[#257de0]/10 font-semibold" : ""}`}>
+                        <td key={n} className={`h-9 px-1 py-1 sm:px-3 text-right ${n === scenario ? "bg-[#257de0]/10 font-semibold" : ""}`}>
                           {fmt(f(n))}
                         </td>
                       ))}
@@ -208,11 +209,10 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
             </h3>
             <p className="mt-0.5 text-xs text-ink-2">Switch triggers agreed before the year starts; only those fired or within 10% are listed.</p>
             <div className="mt-2 overflow-x-auto">
-              <table className="tabular w-full min-w-max text-sm">
+              <table className="tabular w-full text-sm">
                 <thead className="border-b border-black/10">
                   <tr>
                     <th scope="col" className="px-2 py-2 sm:px-3 text-left text-xs font-medium text-ink-2">Move to</th>
-                    <th scope="col" className="px-2 py-2 sm:px-3 text-left text-xs font-medium text-ink-2">If</th>
                     <th scope="col" className="px-2 py-2 sm:px-3 text-right text-xs font-medium text-ink-2">Today</th>
                     <th scope="col" className="px-2 py-2 sm:px-3 text-right text-xs font-medium text-ink-2">Status</th>
                   </tr>
@@ -222,8 +222,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                     const f = (v: number) => (t.format === "pct" ? pct(v) : ratioX(v));
                     return (
                       <tr key={t.scenario + t.label} className="border-b border-black/5">
-                        <td className="h-9 px-2 py-1 sm:px-3">{t.scenario}</td>
-                        <td className="h-9 px-2 py-1 sm:px-3">{t.label} {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</td>
+                        <td className="h-9 px-2 py-1 sm:px-3">{t.scenario}<span className="block text-xs text-ink-2">if {t.label} {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</span></td>
                         <td className="h-9 px-2 py-1 sm:px-3 text-right">{f(t.actual)}</td>
                         <td className="h-9 px-2 py-1 sm:px-3 text-right">
                           <Pill tone={t.status === "met" ? (t.scenario === "Conservative" ? "bad" : "good") : t.status === "near" ? "warn" : "neutral"}>{t.status === "met" ? "Triggered" : t.status === "near" ? "Within 10%" : "Not triggered"}</Pill>

@@ -79,7 +79,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           </div>
         }
       >
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6">
           <div>
             <h3 className="text-sm font-medium">Books today</h3>
             <SimpleTable
@@ -112,10 +112,10 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         </div>
       </Section>
 
-      <Section title={`Top 8 ${segment} prospects by fit score`} subtitle="Click an account to see why it scores what it does.">
+      <Section title={`Top 8 ${segment} prospects by fit score`} subtitle="Click an account to see why it scores what it does." takeaway={`Do: each owner opens these accounts this week. Owner: ${managerOf(segment)}, checked in the next 1:1s.`}>
         <div className="grid gap-6 lg:grid-cols-3">
         <div className="overflow-x-auto lg:col-span-2">
-          <table className="tabular w-full text-sm">
+          <table data-pad className="tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>
                 {["Account", "Score", "Tier", "Owner", "Industry", "Employees"].map((h, k) => (

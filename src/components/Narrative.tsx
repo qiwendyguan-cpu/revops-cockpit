@@ -120,10 +120,10 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
           {loading ? "Writing…" : result.source === "claude" ? "Regenerate with Claude" : "Write with Claude"}
         </button>
         <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
-          Accept
+          Approve summary
         </button>
         <button type="button" onClick={() => decide("rejected")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
-          Reject
+          Reject summary
         </button>
         <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md px-2 py-1.5 text-xs font-medium text-link">
           {showInputs ? "Hide inputs" : "View inputs"}

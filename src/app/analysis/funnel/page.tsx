@@ -44,6 +44,12 @@ export default async function FunnelPage() {
   const smb = vel.find((v) => v.segment === "SMB")!;
   const ent = vel.find((v) => v.segment === "ENT")!;
 
+  const stuckLink = (stage: string) => {
+    const a = ages.find((x) => x.stage === stage);
+    return a?.stuck ? <Link key="s" className="hit min-w-6 justify-end text-link hover:underline" href={dealsHref({ flag: "stale", status: "open", stage: a.stage, title: `${a.stuck} deals stuck in ${stageShort(a.stage)}` })}>{a.stuck}</Link> : "0";
+  };
+  const managers = SEGMENTS.map((s) => `${MANAGERS[s]} (${s})`).join(", ");
+
   const toGroup = (r: (typeof bySource)[number], by?: "source" | "segment"): FunnelGroup => ({
     ...r,
     key: r.key === "Total" ? "All" : r.key,
@@ -61,7 +67,7 @@ export default async function FunnelPage() {
           {r.key}
         </Link>
       ),
-      <strong key="w">{pct(r.leadToWon, 1)}</strong>,
+      <CellBar key="w" value={r.leadToWon ?? 0} max={0.12} tone={r.key === best.key ? "good" : "neutral"} text={pct(r.leadToWon, 1)} />,
       r.leads.toLocaleString("en-US"),
       pct(r.leadToSql),
       pct(r.sqlToSqo),
@@ -82,40 +88,42 @@ export default async function FunnelPage() {
         >
           <FunnelArrows groups={groups} />
           <h3 className="mt-6 text-sm font-medium">Conversion by source and by segment</h3>
-          <SimpleTable head={head} rows={[[<span key="s" className="text-xs font-medium text-ink-2">By source</span>], ...funnelRows(bySource.slice(0, -1), "source"), [<span key="g" className="text-xs font-medium text-ink-2">By segment</span>], ...funnelRows(bySegment, "segment")]} />
+          <SimpleTable head={head} rows={[[<span key="s" className="text-xs font-medium text-ink-2">By source</span>], ...funnelRows([...bySource.slice(0, -1)].sort((a, b) => (b.leadToWon ?? 0) - (a.leadToWon ?? 0)), "source"), [<span key="g" className="text-xs font-medium text-ink-2">By segment</span>], ...funnelRows(bySegment, "segment")]} />
         </Section>
 
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
           subtitle={`Stage-to-stage conversion of ${all.deals} closed new-logo SQOs. The last step is the move to Closed Won.`}
-          takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, starting with the top reason (${reasons[0]?.reason ?? "none recorded"}). Owner: each segment manager, from the next deal review.`}
+          takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, starting with the top reason (${reasons[0]?.reason ?? "none recorded"}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
-            head={["Stage", "Move on (all)", ...SEGMENTS.map((s) => `${s}`), "Reached", "Lost here"]}
+            head={["Stage", "Move on (all)", ...SEGMENTS.map((s) => `${s}`), "Lost here", "Stuck now"]}
             rows={all.steps.map((st, k) => [
               stageShort(st.stage),
               <CellBar key="b" value={st.rate ?? 0} max={1} tone={st === worst ? "bad" : "neutral"} text={pct(st.rate)} />,
               ...segFunnels.map(({ s, f }) => <span key={s}>{pct(f.steps[k].rate)}</span>),
-              st.reached,
               st.lostHere,
+              stuckLink(st.stage),
             ])}
           />
           <h3 className="mt-5 text-sm font-medium">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <ul className="mt-2 grid max-w-xl gap-y-1.5 text-sm">
             {reasons.map((r) => (
-              <Link key={r.reason} className="hit text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>
-                {`${r.reason} (${r.deals})`}
-              </Link>
+              <li key={r.reason} className="flex items-center gap-3">
+                <Link className="hit w-44 shrink-0 text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link>
+                <span aria-hidden className="h-2.5 rounded-sm bg-[#8b9bb0]" style={{ width: `${(r.deals / reasons[0].deals) * 40}%` }} />
+                <span className="tabular">{r.deals}</span>
+              </li>
             ))}
-          </p>
+          </ul>
         </Section>
 
         <Section
           id="velocity"
           title={`Enterprise takes ${ent.leadToClose} days from lead to close, ${((ent.leadToClose ?? 0) / Math.max(1, smb.leadToClose ?? 1)).toFixed(1)}x SMB; ${stuck} open deals have sat in their stage longer than usual`}
-          subtitle="Median days per step for won new-logo deals, and how long open deals have been in their current stage."
-          takeaway={`Do: clear the ${stuck} stuck deals in the next deal reviews: a dated next step, or close them out. Owner: each segment manager.`}
+          subtitle="Median days per step for won new-logo deals, from first touch to signature. The stage table above links the stuck deals."
+          takeaway={`Do: clear the ${stuck} stuck deals in the next deal reviews: a dated next step, or close them out. Owner: ${managers}.`}
         >
           <div className="space-y-5">
             <div>
@@ -123,18 +131,6 @@ export default async function FunnelPage() {
               <SimpleTable
                 head={["Segment", "Lead → close", "Lead → SQL", "SQL → SQO", { label: "SQO → close", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }]}
                 rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql ?? "–", v.sqlToSqo ?? "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null)])}
-              />
-            </div>
-            <div>
-              <h3 className="text-sm font-medium">Open deals: days in current stage</h3>
-              <SimpleTable
-                head={["Stage", "Open", { label: "Median", metric: "stageMedian" as const }, "Stuck"]}
-                rows={ages.map((a) => [
-                  stageShort(a.stage),
-                  a.open,
-                  a.median ?? "–",
-                  a.stuck ? <Link key="s" className="hit min-w-6 justify-end text-link hover:underline" href={dealsHref({ flag: "stale", status: "open", stage: a.stage, title: `${a.stuck} deals stuck in ${stageShort(a.stage)}` })}>{a.stuck}</Link> : "0",
-                ])}
               />
             </div>
           </div>

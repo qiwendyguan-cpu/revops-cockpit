@@ -69,7 +69,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     );
     risks.push({
       id: `coverage-${s.segment}`,
-      action: `Close plan on the ${late.length} late-stage ${s.segment} deals, an executive sponsor on each`,
+      action: `Close plan on the ${late.length} late-stage ${s.segment} deals (${usd(sum(late.map((o) => o.amount)))}), an executive sponsor on each`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
@@ -91,8 +91,7 @@ export function computeRisks(ds: Dataset): Risk[] {
   for (const r of reps.filter((x) => x.flags.includes("Loose qualification"))) {
     const team = conversion(newLogo.filter((o) => o.ownerId !== r.repId));
     const haircut = 1 - (r.conv.winRate ?? 0) / (team.winRate ?? 1);
-    const q4Open = newLogo.filter((o) => o.ownerId === r.repId && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER);
-    const overstated = sum(q4Open.map((o) => o.amount * (STAGE_PROB[o.stage] ?? 0))) * haircut;
+    const overstated = r.winRateForecast > r.won ? (r.winRateForecast - r.won) * haircut : 0;
     const sdr = newLogo.filter((o) => o.ownerId === r.repId);
     const topSdr = Object.entries(
       sdr.reduce<Record<string, number>>((a, o) => ((a[o.sdrId ?? "none"] = (a[o.sdrId ?? "none"] ?? 0) + 1), a), {}),
@@ -159,7 +158,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       recommendation: "In Thursday's forecast call, each owner gives the reason and a dated next step; managers join the next customer call on any deal pushed 2+ times.",
       owner: [...new Set(slipped.map((s) => s.opp.segment))].map(managerOf).join(", "),
       timing: "This Thursday",
-      evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: "Deals that slipped out of Q4 this week" }),
+      evidenceHref: dealsHref({ slipped: "1", type: "New Logo", title: `Deals that slipped out of Q4 this week (amounts now; ${usd(slippedPrev)} last week)` }),
       evidenceLabel: `${slipped.length} slipped deals`,
     });
   }
@@ -249,7 +248,7 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const flags: DealFlag[] = [];
   if (o.stageEnteredDate && p75[o.stage] !== undefined) {
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
-    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)} (75% of open deals there: ${p75[o.stage]} or fewer).` });
+    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)}; the stale limit is ${p75[o.stage]}.` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
   if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: quarterOf(o.prev.closeDate) !== quarterOf(o.closeDate) ? "Slipped a quarter" : "Pushed this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });

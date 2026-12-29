@@ -32,7 +32,7 @@ export const METRICS = {
   },
   coverage: {
     label: "Coverage",
-    definition: "Open pipeline ÷ gap to quota (the remaining gap, not total quota). Target 3x: at a ~31% SQO win rate, $3 of pipeline closes about $1.",
+    definition: "Open pipeline ÷ gap to quota (the remaining gap, not total quota). Needed = 1 ÷ the segment's past SQO win rate, and never under 3x.",
     source: "metrics.ts rollup()",
   },
   requiredCoverage: {
@@ -62,7 +62,7 @@ export const METRICS = {
   },
   projectedAttainment: {
     label: "Projected attainment",
-    definition: "Win-rate forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. Below 80% flags 'Likely miss'. 97% and up is on track, 75–96% is watch, below that is at risk.",
+    definition: "Win-rate forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. 97% and up is on track, 75–96% is watch, below that is at risk.",
     source: "metrics.ts repScorecard(), history.ts winRateForecast()",
   },
   sqlToSqo: {
@@ -89,6 +89,11 @@ export const METRICS = {
     label: "ACV",
     definition: "Average contract value of Closed Won new-logo deals (annual recurring value).",
     source: "metrics.ts funnelBySource()",
+  },
+  capacityToday: {
+    label: "Today's AEs cover",
+    definition: "The quota today's AEs can carry over FY27, after ramp and expected attrition. The rest has to come from new hires.",
+    source: "planner.ts",
   },
   rampTarget: {
     label: "Ramp SQO target",

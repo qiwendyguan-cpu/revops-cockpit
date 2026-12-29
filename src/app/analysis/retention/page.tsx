@@ -61,7 +61,7 @@ export default async function RetentionPage() {
                 ];
               })}
           />
-          {later.length > 0 && <SourceNote>The {Math.min(8, renewals.length)} soonest of {renewals.length}. The other {later.length} renew by {shortDate(later.at(-1)!.renewalDate!)} and hold {usd(later.reduce((a, r) => a + r.arrNow, 0))}. A name without a link has no deal on record.</SourceNote>}
+          {later.length > 0 && <SourceNote>The {Math.min(8, renewals.length)} soonest of {renewals.length}. The other {later.length} renew by {shortDate(later.at(-1)!.renewalDate!)} and hold {usd(later.reduce((a, r) => a + r.arrNow, 0))}. <Link className="text-link hover:underline" href={dealsHref({ ids: ds.opportunities.filter((o) => later.some((r) => r.accountId === o.accountId)).map((o) => o.oppId), title: `Deals of the other ${later.length} low-health customers` })}>See their deals →</Link> A name without a link has no deal on record.</SourceNote>}
         </Section>
 
         <Section
@@ -83,14 +83,14 @@ export default async function RetentionPage() {
           />
           <h3 className="mt-5 text-sm font-medium">What we kept: net retention {pct(all.nrr)}, gross retention {pct(all.grr)}; {worstGrr.segment} keeps the least</h3>
           <SimpleTable
-            head={["Segment", { label: "Gross", metric: "grr" }, { label: "Net", metric: "nrr" }, { label: "Customers kept", metric: "logoRetention" }, "ARR a year ago", "Expansion", "Lost"]}
+            head={["Segment", { label: "Gross", metric: "grr" }, { label: "Net", metric: "nrr" }, { label: "Customers kept", metric: "logoRetention" }, "Customers lost", "ARR a year ago", "ARR lost"]}
             rows={[...segs, all].map((r) => [
               r.segment === "All" ? <strong key="a">All</strong> : r.segment,
               <Pill key="g" tone={(r.grr ?? 0) >= 0.9 ? "good" : (r.grr ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(r.grr)}</Pill>,
               pct(r.nrr),
-              `${pct(r.logoRetention)} (${r.churnedCustomers} lost)`,
+              pct(r.logoRetention),
+              r.churnedCustomers,
               usd(r.start),
-              usd(r.expansion),
               usd(r.contraction + r.churn),
             ])}
           />
@@ -99,22 +99,10 @@ export default async function RetentionPage() {
         <Section
           id="expansion"
           title={`${usd(exp.total)} of expansion pipeline is open; ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).map((a) => a.repName).join(" and ") || "no AM"} ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).length === 1 ? "is" : "are"} behind on expansion quota`}
-          subtitle="Open expansion deals, account managers against quota to date, and the cross-sell still to open: each customer's next likely product at its segment's list price."
+          subtitle={<>Open pipeline: {exp.bySegment.map((s, k) => <span key={s.segment}>{k ? ", " : ""}<Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, type: "Expansion", status: "open", title: `${s.segment} open expansion pipeline` })}>{s.segment} {usd(s.amount)}</Link></span>)}. Cross-sell = each customer&apos;s next likely product at list price.</>}
           takeaway={`Do: run a Governance play for regulated customers. ${gov.want} of ${gov.customers} fintech, healthtech and government customers in MM and ENT want it and ${gov.own} own it: ${usd(gov.value)} of ARR. Owner: the AMs, launched with Q1 planning.`}
         >
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div>
-              <h3 className="text-sm font-medium">Open expansion pipeline</h3>
-              <SimpleTable
-                head={["Segment", "Deals", { label: "Open pipeline", metric: "expansionPipeline" }, "Closing in Q4"]}
-                rows={exp.bySegment.map((s) => [
-                  s.segment,
-                  s.deals,
-                  <Link key="p" className="text-link hover:underline" href={dealsHref({ segment: s.segment, type: "Expansion", status: "open", title: `${s.segment} open expansion pipeline` })}>{usd(s.amount)}</Link>,
-                  usd(s.closingQ4),
-                ])}
-              />
-            </div>
+          <div>
             <div>
               <h3 className="text-sm font-medium">Account managers, FY2026 to date</h3>
               <SimpleTable
