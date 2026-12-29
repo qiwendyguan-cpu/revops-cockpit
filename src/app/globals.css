@@ -94,6 +94,7 @@ main .flex > * {
   }
   /* Links and buttons inside table cells get a 24px-tall hit area (WCAG 2.2 target size). */
   td > a,
+  td > span > a,
   td > button,
   td > div > a {
     display: inline-block;

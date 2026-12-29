@@ -249,10 +249,10 @@ export function dealFlags(o: Opportunity, p75: Record<string, number>): DealFlag
   const flags: DealFlag[] = [];
   if (o.stageEnteredDate && p75[o.stage] !== undefined) {
     const age = daysBetween(o.stageEnteredDate, SNAPSHOT);
-    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)}; most deals move within ${p75[o.stage]}.` });
+    if (age > p75[o.stage]) flags.push({ code: "stale", label: "Stale in stage", reason: `${age} days in ${o.stage.slice(4)} (75% of open deals there: ${p75[o.stage]} or fewer).` });
   }
   if (o.closeDatePushes >= 2) flags.push({ code: "pushed", label: `Pushed ${o.closeDatePushes}x`, reason: `Close date has moved out ${o.closeDatePushes} times${o.prev && o.prev.closeDate > o.closeDate ? `; this week it was pulled in, from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}` : ""}.` });
-  if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: "Slipped this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
+  if (o.prev && o.prev.closeDate < o.closeDate) flags.push({ code: "slipped", label: quarterOf(o.prev.closeDate) !== quarterOf(o.closeDate) ? "Slipped a quarter" : "Pushed this week", reason: `Close date moved from ${shortDate(o.prev.closeDate)} to ${shortDate(o.closeDate)}.` });
   if (o.isSqo && o.amountSource.startsWith("Default") && !o.stage.startsWith("1")) {
     flags.push({ code: "default-amount", label: "Default amount", reason: "Still carries the segment default value after discovery." });
   }

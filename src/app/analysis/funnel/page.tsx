@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FunnelArrows, type FunnelGroup } from "@/components/FunnelArrows";
 import { CellBar, PageHeader, Pill, Section, SimpleTable } from "@/components/ui";
 import { StackedBars } from "@/components/charts";
+import { SEGMENT } from "@/lib/palette";
 import { dealSizeAndCycle, fullFunnel, lossReasons, pipelineCreatedByWeek, stageAge, velocity } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
 import { pct, usd } from "@/lib/format";
@@ -28,7 +29,7 @@ export default async function FunnelPage() {
   const reasons = lossReasons(ds, worst.stage);
   const sizes = dealSizeAndCycle(ds);
   const weeks = pipelineCreatedByWeek(ds, 13);
-  const weekTotal = (r: Record<string, string | number>) => ["Inbound", "Outbound", "Partner", "Expansion"].reduce((a, k) => a + Number(r[k]), 0);
+  const weekTotal = (r: Record<string, string | number>) => SEGMENTS.reduce((a, k) => a + Number(r[k]), 0);
   const recent = avg(weeks.slice(-4).map(weekTotal));
   const before = avg(weeks.slice(0, -4).map(weekTotal));
   const created = SEGMENTS.map((s) => {
@@ -101,14 +102,13 @@ export default async function FunnelPage() {
             ])}
           />
           <h3 className="mt-5 text-sm font-medium">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <SimpleTable
-            head={["Loss reason", "Share of losses", "Deals"]}
-            rows={reasons.map((r) => [
-              <Link key="r" className="text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link>,
-              <CellBar key="b" value={r.share} max={0.4} text={pct(r.share)} />,
-              r.deals,
-            ])}
-          />
+          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {reasons.map((r) => (
+              <Link key={r.reason} className="hit text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>
+                {`${r.reason} (${r.deals})`}
+              </Link>
+            ))}
+          </p>
         </Section>
 
         <Section
@@ -142,22 +142,21 @@ export default async function FunnelPage() {
 
         <Section
           id="created"
-          title={`New pipeline is running at ${usd(recent)} a week over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before`}
+          title={`New-logo pipeline is running at ${usd(recent)} a week over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before`}
           subtitle={`New deals by the week they qualified. Dashed lines: the 9-week average (${usd(before)}), then the last 4 weeks (${usd(recent)}).`}
           takeaway={falling.length ? `Do: rebuild ${falling.map((c) => c.s).join(" and ")} pipeline creation for next quarter. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")}, plan by the next weekly review.` : undefined}
         >
           <StackedBars
-            label="Pipeline created per week by source"
+            label="New-logo pipeline created per week by segment"
             averages={[
               { from: String(weeks[0].label), to: String(weeks[8].label), y: before },
               { from: String(weeks[9].label), to: String(weeks[12].label), y: recent },
             ]}
             data={weeks}
             keys={[
-              { key: "Inbound", name: "Inbound", color: "#257de0" },
-              { key: "Outbound", name: "Outbound", color: "#f47230" },
-              { key: "Partner", name: "Partner", color: "#00b894" },
-              { key: "Expansion", name: "Expansion", color: "#f2a600" },
+              { key: "SMB", name: "SMB", color: SEGMENT.SMB },
+              { key: "MM", name: "MM", color: SEGMENT.MM },
+              { key: "ENT", name: "ENT", color: SEGMENT.ENT },
             ]}
           />
           <h3 className="mt-4 text-sm font-medium">New-logo pipeline created per week, by segment</h3>

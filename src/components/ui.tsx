@@ -29,10 +29,10 @@ const TONE: Record<Tone, { cls: string; icon: string; sr: string }> = {
 };
 
 /** Status pill: color is never alone, always icon + label. */
-export function Pill({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
+export function Pill({ tone, children, title, wrap }: { tone: Tone; children: ReactNode; title?: string; /** Let long text wrap on phones. */ wrap?: boolean }) {
   const t = TONE[tone];
   return (
-    <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${t.cls}`}>
+    <span title={title} className={`inline-flex items-center gap-1 ${wrap ? "rounded-lg sm:whitespace-nowrap sm:rounded-full" : "whitespace-nowrap rounded-full"} px-2 py-0.5 text-xs font-medium ${t.cls}`}>
       <span aria-hidden>{t.icon}</span>
       {t.sr && <span className="sr-only">{t.sr}: </span>}
       {children}
@@ -55,7 +55,7 @@ export function CellBar({ value, max, target, tone = "neutral", text }: { value:
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative hidden h-2.5 w-24 rounded-sm bg-black/[.06] sm:inline-block">
+      <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-24">
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: fill }} />
         {target != null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(target) }} />}
       </span>
@@ -129,20 +129,26 @@ export function Section({
 }) {
   // A takeaway written as "Do: …" is an action, so it gets that label instead.
   const isAction = typeof takeaway === "string" && takeaway.startsWith("Do: ");
+  // "Owner: name, date." moves to its own grey line, as on the risk cards.
+  const owner = typeof takeaway === "string" ? /\s*Owner: ([^]*?\.)(?=\s|$)/.exec(takeaway) : null;
+  const text = typeof takeaway === "string" ? takeaway.replace(owner?.[0] ?? "", "").slice(isAction ? 4 : 0) : takeaway;
   return (
     <section id={id} className="scroll-mt-20 rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[16px] font-semibold leading-snug text-ink">{title}</h2>
-          {subtitle && <p className="mt-1 text-[12.5px] text-ink-2">{subtitle}</p>}
+          {subtitle && <p className="mt-1 text-[13px] text-ink-2">{subtitle}</p>}
         </div>
         {actions}
       </div>
       {takeaway && (
-        <p className="mt-3 border-l-2 border-series-1 pl-3 text-sm text-ink">
-          <span className="font-medium">{isAction ? "Do: " : "Takeaway: "}</span>
-          {isAction ? (takeaway as string).slice(4) : takeaway}
-        </p>
+        <div className="mt-3 border-l-2 border-series-1 pl-3 text-sm text-ink">
+          <p className="max-w-4xl">
+            <span className="font-medium">{isAction ? "Do: " : "Takeaway: "}</span>
+            {isAction && typeof text === "string" ? text.charAt(0).toUpperCase() + text.slice(1) : text}
+          </p>
+          {owner && <p className="mt-0.5 text-xs text-ink-2">Owner: {owner[1].replace(/\.$/, "")}</p>}
+        </div>
       )}
       <div className="mt-4">{children}</div>
     </section>
@@ -208,7 +214,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
 
 /** Small grey label above a card or a row of cards, as in the reference product UI. */
 export function GroupLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <h2 className={`mb-2 text-[12.5px] font-medium text-[#5f6672] ${className}`}>{children}</h2>;
+  return <h2 className={`mb-2 text-[13px] font-medium text-[#5f6672] ${className}`}>{children}</h2>;
 }
 
 export function SourceNote({ children }: { children: ReactNode }) {
@@ -221,9 +227,9 @@ export function ChartLinks({ label = "Drill into", links }: { label?: string; li
     <nav aria-label={`${label} chart data`} className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
       <span className="text-ink-2">{label}:</span>
       {links.map((l) => (
-        <a key={l.href} href={l.href} className="text-link hover:underline">
+        <Link key={l.href} href={l.href} className="hit text-link hover:underline">
           {l.label}
-        </a>
+        </Link>
       ))}
     </nav>
   );

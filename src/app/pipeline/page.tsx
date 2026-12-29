@@ -25,12 +25,18 @@ function L({ href, children, strong }: { href: string; children: React.ReactNode
   );
 }
 
+/** Running level after each waterfall step, to choose where the axis starts. */
+function waterfallLevels(data: { value: number; kind: string }[]) {
+  let run = 0;
+  return data.map((d) => (run = d.kind === "total" ? d.value : run + d.value));
+}
+
 export default function PipelinePage({ searchParams }: PageProps<"/pipeline">) {
   return (
     <>
       <PageHeader
         title="Pipeline & forecast"
-        lead="Where Q4 lands, which segment is short, what moved this week, and which AEs need attention. Blue numbers open their deals."
+        lead="Where Q4 lands, who is short and what moved this week. Blue numbers open their deals."
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading pipeline…</p>}>
         <PipelineBody searchParams={searchParams} />
@@ -58,8 +64,14 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const byId = new Map(ds.opportunities.map((o) => [o.oppId, o]));
   const slipped = slippedDeals(ds);
   const left = slipped.filter((d) => d.leftQuarter);
-  const coach = new Map(repCoaching(ds).map((r) => [r.repId, r.coach]));
-  const aes = [...repScorecard(ds)].sort((a, b) => (a.projectedAttainment ?? 0) - (b.projectedAttainment ?? 0));
+  const coached = repCoaching(ds);
+  const coach = new Map(coached.map((r) => [r.repId, r.coach]));
+  const rank = new Map(coached.map((r, k) => [r.repId, k]));
+  const aes = [...repScorecard(ds)].sort((a, b) => (rank.get(a.repId) ?? 99) - (rank.get(b.repId) ?? 99));
+  const pushedOut = wf.steps.find((s) => s.step === "Pushed out");
+  const moved = wf.end - wf.start;
+  const low = Math.min(...waterfallLevels(wfData));
+  const axisFrom = low > 0.6 * wf.start ? Math.floor(low / 5e5) * 5e5 : 0;
 
   const need = (x: { requiredCoverage: number | null }) => Math.max(3, x.requiredCoverage ?? 3);
   const byShortfall = [...w.segments].sort((x, y) => (x.coverage ?? 0) / need(x) - (y.coverage ?? 0) / need(y));
@@ -96,36 +108,36 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 const att = s.winRateForecast / s.quota;
                 return (
                   <tr key={s.segment} className="border-b border-black/5">
-                    <td className="px-3 py-1.5 font-medium">{s.segment}</td>
-                    <td className="px-3 py-1.5 text-right"><L strong href={openQ4(s.segment)}>{usd(s.winRateForecast)}</L></td>
-                    <td className="px-3 py-1.5 text-right">
+                    <td className="h-9 px-2 py-1 sm:px-3 font-medium">{s.segment}</td>
+                    <td className="h-9 px-2 py-1 sm:px-3 text-right"><L strong href={openQ4(s.segment)}>{usd(s.winRateForecast)}</L></td>
+                    <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       <Attainment value={att} text={pct(att)} />
                     </td>
-                    <td className="px-3 py-1.5 text-right">{usd(s.quota)}</td>
-                    <td className="px-3 py-1.5 text-right">
+                    <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(s.quota)}</td>
+                    <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       <Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, status: "won", type: "New Logo", quarter: "current", title: `${s.segment} closed won this quarter` })}>
                         {usd(s.won)}
                       </Link>
                     </td>
-                    <td className="px-3 py-1.5 text-right">
+                    <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       <Link className="text-link hover:underline" href={dealsHref({ segment: s.segment, forecast: "commit", type: "New Logo", quarter: "current", title: `${s.segment} Commit (won + open Commit)` })}>{usd(s.commit)}</Link>
                     </td>
-                    <td className="px-3 py-1.5 text-right">
+                    <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       <L href={dealsHref({ segment: s.segment, forecast: "bestcase", type: "New Logo", quarter: "current", title: `${s.segment} Best Case (won + Commit + Best Case)` })}>{usd(s.bestCase)}</L>
                     </td>
                   </tr>
                 );
               })}
               <tr className="border-t border-black/20 font-semibold">
-                <td className="px-3 py-1.5">Total</td>
-                <td className="px-3 py-1.5 text-right"><L href={openQ4()}>{usd(w.forecast.value)}</L></td>
-                <td className="px-3 py-1.5 text-right">{pct(w.forecast.attainment)}</td>
-                <td className="px-3 py-1.5 text-right">{usd(w.quota)}</td>
-                <td className="px-3 py-1.5 text-right"><L href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>{usd(w.won.now)}</L></td>
-                <td className="px-3 py-1.5 text-right">
+                <td className="h-9 px-2 py-1 sm:px-3">Total</td>
+                <td className="h-9 px-2 py-1 sm:px-3 text-right"><L href={openQ4()}>{usd(w.forecast.value)}</L></td>
+                <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(w.forecast.attainment)}</td>
+                <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(w.quota)}</td>
+                <td className="h-9 px-2 py-1 sm:px-3 text-right"><L href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>{usd(w.won.now)}</L></td>
+                <td className="h-9 px-2 py-1 sm:px-3 text-right">
                   <Link className="text-link hover:underline" href={dealsHref({ forecast: "commit", type: "New Logo", quarter: "current", title: "Commit (won + open Commit)" })}>{usd(w.commit.now)}</Link>
                 </td>
-                <td className="px-3 py-1.5 text-right">
+                <td className="h-9 px-2 py-1 sm:px-3 text-right">
                   <L href={dealsHref({ forecast: "bestcase", type: "New Logo", quarter: "current", title: "Best Case (won + Commit + Best Case)" })}>{usd(w.bestCase.now)}</L>
                 </td>
               </tr>
@@ -133,10 +145,10 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           </table>
         </div>
         <p className="mt-2 text-xs text-ink-2">Forecast = won + each open Q4 deal × its segment&apos;s past win rate. The range applies the best and worst misses below.</p>
-        <h3 id="accuracy" className="mt-6 scroll-mt-20 text-sm font-medium">How close this forecast came in past quarters</h3>
+        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-medium">How close this forecast came in past quarters</h3>
         <SimpleTable
-          head={["Quarter", { label: "Forecast miss", metric: "forecastAccuracy" }, "Forecast at week 7", "Actual", "CRM stage forecast miss"]}
-          rows={backtest(ds).map((b) => [b.quarter, signed(b.winRateError), usd(b.winRateForecastAtWeek7), usd(b.actual), signed(b.error)])}
+          head={["Quarter", { label: "This forecast's miss", metric: "forecastAccuracy" }, "CRM stage forecast's miss", "Forecast at week 7", "Actual"]}
+          rows={backtest(ds).map((b) => [b.quarter, signed(b.winRateError), signed(b.error), usd(b.winRateForecastAtWeek7), usd(b.actual)])}
         />
       </Section>
 
@@ -191,55 +203,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         </div>
       </Section>
 
-      {/* What moved: waterfall plus the slipped deals */}
-      <Section
-        id="waterfall"
-        title={`What moved this week${seg ? ` (${seg})` : ""}: ${usd(wf.start)} → ${usd(wf.end)}`}
-        subtitle={`Q4 new-logo SQO pipeline, ${shortDate("2026-11-06")} → ${shortDate(w.asOf)}. Click a bar for its deals.`}
-        actions={
-          <nav aria-label="Segment filter" className="flex gap-1 text-xs">
-            {[undefined, ...SEGMENTS].map((s) => (
-              <Link key={s ?? "all"} href={`/pipeline${s ? `?segment=${s}` : ""}#waterfall`} aria-current={seg === s ? "true" : undefined} className={`rounded-md border px-2 py-1 ${seg === s ? "border-ink bg-ink text-white" : "border-black/15"}`}>
-                {s ?? "All"}
-              </Link>
-            ))}
-          </nav>
-        }
-      >
-        <WaterfallChart
-          data={wfData}
-          label="Waterfall of pipeline change this week"
-          hrefs={Object.fromEntries(wf.steps.map((x) => [x.step, `/pipeline?${new URLSearchParams({ ...(seg ? { segment: seg } : {}), step: x.step })}#waterfall`]))}
-        />
-        <ChartLinks label="Deals behind" links={wf.steps.filter((x) => x.oppIds.length > 0).map((x) => ({ label: `${x.step} (${x.oppIds.length})`, href: `/pipeline?${new URLSearchParams({ ...(seg ? { segment: seg } : {}), step: x.step })}#waterfall` }))} />
-        {step && (
-          <div className="mt-3">
-            <SimpleTable
-              rightFrom={3}
-              head={["Deal", "Owner", { label: "Stage now", metric: "stage" }, { label: "Amount", metric: "amount" }, { label: "Close date (Nov 6 → 13)", metric: "closeDate" }]}
-              rows={stepDeals.map((id) => {
-                const o = byId.get(id)!;
-                return [
-                  <Link key={id} className="text-link hover:underline" href={`/deals/${id}`}>{o.accountName}</Link>,
-                  o.ownerName,
-                  o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage.slice(4),
-                  usd(o.amount),
-                  o.prev && o.prev.closeDate !== o.closeDate ? `${shortDate(o.prev.closeDate)} → ${shortDate(o.closeDate)}` : shortDate(o.closeDate),
-                ];
-              })}
-            />
-            <Link className="mt-2 inline-block text-xs font-medium text-link hover:underline" href={dealsHref({ ids: stepDeals, quarter: undefined, title: `${step} this week${seg ? ` · ${seg}` : ""}` })}>
-              Open these {stepDeals.length} deals in deal inspection →
-            </Link>
-          </div>
-        )}
-        <p id="slipped" className="mt-4 scroll-mt-20 text-sm">
-          <span className="font-medium">{left.length} deals worth {usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} (last week&apos;s amounts) slipped out of Q4.</span>{" "}
-          <Link className="text-link hover:underline" href={dealsHref({ ids: left.map((d) => d.opp.oppId), title: `${left.length} deals that slipped out of Q4 (amounts now; ${usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} last week)` })}>See them →</Link>{" "}
-          <span className="text-ink-2">{slipped.length - left.length} more pushed their date but stay in Q4.</span>
-        </p>
-      </Section>
-
       {/* Reps */}
       <Section
         id="reps"
@@ -248,7 +211,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           const over = aes.filter((r) => r.flags.includes("Loose qualification")).map((r) => r.repName.split(" ")[0]);
           return `${miss} AEs are heading for under 75% of Q4 quota${over.length ? `; ${over.join(" and ")}'s forecast is overstated` : ""}`;
         })()}
-        subtitle="Lowest first. Forecast uses the same past-win-rate method as the headline."
+        subtitle="Most urgent first. Forecast uses the same past-win-rate method as the headline."
         takeaway={`Do: ${[...new Set(aes.filter((r) => attTone(r.projectedAttainment) === "bad" || r.flags.includes("Loose qualification")).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")} take these into this week's 1:1s. Click a name for that AE's deals.`}
       >
         <div className="overflow-x-auto">
@@ -293,6 +256,57 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </div>
+      </Section>
+
+      {/* What moved: waterfall plus the slipped deals */}
+      <Section
+        id="waterfall"
+        title={`${seg ?? "Q4"} pipeline ${moved < 0 ? "fell" : "grew"} ${usd(Math.abs(moved))} this week${pushedOut?.amount ? `; ${usd(pushedOut.amount)} was pushed out of Q4` : ""}`}
+        subtitle={`Open Q4 new-logo pipeline, ${shortDate("2026-11-06")} to ${shortDate(w.asOf)}. Click a bar for its deals.${axisFrom ? ` The axis starts at ${usd(axisFrom)}.` : ""}`}
+        takeaway={left.length ? `Do: get a reason and a dated next step on each pushed-out deal, and a loss reason on each lost one. Owner: ${[...new Set(left.map((d) => d.opp.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}, on Thursday's forecast call.` : undefined}
+        actions={
+          <nav aria-label="Segment filter" className="flex gap-1 text-xs">
+            {[undefined, ...SEGMENTS].map((s) => (
+              <Link key={s ?? "all"} href={`/pipeline${s ? `?segment=${s}` : ""}#waterfall`} aria-current={seg === s ? "true" : undefined} className={`rounded-md border px-2 py-1 ${seg === s ? "border-ink bg-ink text-white" : "border-black/15"}`}>
+                {s ?? "All"}
+              </Link>
+            ))}
+          </nav>
+        }
+      >
+        <WaterfallChart
+          data={wfData}
+          axisFrom={axisFrom}
+          label="Waterfall of pipeline change this week"
+          hrefs={Object.fromEntries(wf.steps.map((x) => [x.step, `/pipeline?${new URLSearchParams({ ...(seg ? { segment: seg } : {}), step: x.step })}#waterfall`]))}
+        />
+        <ChartLinks label="Deals behind" links={wf.steps.filter((x) => x.oppIds.length > 0).map((x) => ({ label: `${x.step} (${x.oppIds.length})`, href: `/pipeline?${new URLSearchParams({ ...(seg ? { segment: seg } : {}), step: x.step })}#waterfall` }))} />
+        {step && (
+          <div className="mt-3">
+            <SimpleTable
+              rightFrom={3}
+              head={["Deal", "Owner", { label: "Stage now", metric: "stage" }, { label: "Amount", metric: "amount" }, { label: "Close date (Nov 6 → 13)", metric: "closeDate" }]}
+              rows={stepDeals.map((id) => {
+                const o = byId.get(id)!;
+                return [
+                  <Link key={id} className="text-link hover:underline" href={`/deals/${id}`}>{o.accountName}</Link>,
+                  o.ownerName,
+                  o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage.slice(4),
+                  usd(o.amount),
+                  o.prev && o.prev.closeDate !== o.closeDate ? `${shortDate(o.prev.closeDate)} → ${shortDate(o.closeDate)}` : shortDate(o.closeDate),
+                ];
+              })}
+            />
+            <Link className="mt-2 inline-block text-xs font-medium text-link hover:underline" href={dealsHref({ ids: stepDeals, quarter: undefined, title: `${step} this week${seg ? ` · ${seg}` : ""}` })}>
+              Open these {stepDeals.length} deals in deal inspection →
+            </Link>
+          </div>
+        )}
+        <p id="slipped" className="mt-4 scroll-mt-20 text-sm">
+          <span className="font-medium">{left.length} deals worth {usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} (last week&apos;s amounts) slipped out of Q4.</span>{" "}
+          <Link className="hit text-link hover:underline" href={dealsHref({ ids: left.map((d) => d.opp.oppId), title: `${left.length} deals that slipped out of Q4 (amounts now; ${usd(left.reduce((x, d) => x + (d.opp.prev?.amount ?? d.opp.amount), 0))} last week)` })}>See them →</Link>{" "}
+          <span className="text-ink-2">{slipped.length - left.length} more pushed their date but stay in Q4.</span>
+        </p>
       </Section>
     </div>
   );

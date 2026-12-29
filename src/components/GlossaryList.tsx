@@ -1,4 +1,5 @@
 "use client";
+import { Search } from "lucide-react";
 import { useState } from "react";
 
 /** One A–Z list with a filter box. */
@@ -10,13 +11,17 @@ export function GlossaryList({ terms }: { terms: { term: string; definition: str
   return (
     <>
       <label htmlFor="glossary-filter" className="text-xs font-medium">Find a term</label>
+      <div className="relative mt-1 max-w-sm">
+      <Search aria-hidden size={16} className="pointer-events-none absolute left-3 top-3 text-ink-2" />
       <input
         id="glossary-filter"
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="mt-1 block h-10 w-full max-w-sm rounded-lg border border-black/15 px-3 text-base sm:text-sm"
+        placeholder={`Search ${terms.length} terms`}
+        className="block h-10 w-full rounded-lg border border-black/15 pl-9 pr-3 text-base sm:text-sm"
       />
+      </div>
       <nav aria-label="Jump to a letter" className="mt-3 flex flex-wrap gap-1 text-sm">
         {letters.map((l) => (
           <a key={l} href={`#letter-${l}`} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-link hover:bg-black/5">{l}</a>

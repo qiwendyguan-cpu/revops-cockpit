@@ -62,7 +62,7 @@ export const METRICS = {
   },
   projectedAttainment: {
     label: "Projected attainment",
-    definition: "Win-rate forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. Below 80% flags 'Likely miss'. Pills: ≥ 97% on track, ≥ 85% watch, below that at risk.",
+    definition: "Win-rate forecast ÷ quota, the same method as the headline: closed won + open Q4 SQOs × the segment's historical win rate. Below 80% flags 'Likely miss'. 97% and up is on track, 75–96% is watch, below that is at risk.",
     source: "metrics.ts repScorecard(), history.ts winRateForecast()",
   },
   sqlToSqo: {
@@ -107,7 +107,7 @@ export const METRICS = {
   },
   stageAge: {
     label: "Stage age",
-    definition: "Days since the deal entered its current stage. Flagged when above the 75th percentile for that stage.",
+    definition: "Days since the deal entered its current stage. Flagged as stale when longer than 75% of the deals open at that stage today.",
     source: "risks.ts dealFlags()",
   },
   junkValue: {
@@ -197,7 +197,7 @@ export const METRICS = {
   },
   closeDate: {
     label: "Close date",
-    definition: "The rep's expected (or actual) signing date. A later date than last week means the deal slipped.",
+    definition: "The rep's expected (or actual) signing date. A later date than last week shows as pushed; moving out of the quarter counts as slipped.",
     source: "Opportunities.close_date",
   },
   forecastCategory: {
@@ -207,7 +207,7 @@ export const METRICS = {
   },
   dealFlags: {
     label: "Flags",
-    definition: "Rule-based warnings on a deal: stale in stage (older than 75% of deals at that stage), pushed 2+ times, slipped this week, default amount after discovery, missing or placeholder MEDDPICC fields. The first flag's reason shows under the flags; the deal page lists all of them.",
+    definition: "Rule-based warnings on a deal: stale in stage (longer there than 75% of open deals at that stage), pushed 2+ times, slipped out of Q4 or pushed this week, default amount after discovery, missing or placeholder MEDDPICC fields. The first flag's reason shows under the flags; the deal page lists all of them.",
     source: "risks.ts dealFlags()",
   },
   draw: {
@@ -217,7 +217,7 @@ export const METRICS = {
   },
   assumption: {
     label: "Planning assumption",
-    definition: "A judgment input to the plan (not measured from data). All live in src/lib/assumptions.ts with their source.",
+    definition: "A judgment input to the plan (not measured from data). Each one is stated with its source.",
     source: "assumptions.ts",
   },
   bookings: {
@@ -227,7 +227,7 @@ export const METRICS = {
   },
   commission: {
     label: "Commission",
-    definition: "Variable pay earned: bookings up to quota × base rate, plus bookings above quota × accelerated rate, plus kickers.",
+    definition: "Variable pay earned: bookings up to quota × base rate, plus bookings above quota × accelerated rate.",
     source: "comp.ts payoutAt()",
   },
   pastDue: {

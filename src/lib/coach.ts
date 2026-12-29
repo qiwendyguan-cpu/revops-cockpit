@@ -11,7 +11,8 @@ export function repCoaching(ds: Dataset) {
   const wr = winRates(ds);
   const activity = aeActivity(ds);
   const scores = repScorecard(ds);
-  return attainmentDistribution(ds).rows.map((r) => {
+  const order = (c: { text: string; tone: CoachTone }) => (c.text === "Qualify harder" ? 0 : { bad: 1, warn: 2, good: 3 }[c.tone]);
+  const rows = attainmentDistribution(ds).rows.map((r) => {
     const win = wr.rep.find((x) => x.key === r.repName);
     const act = activity.find((x) => x.repId === r.repId);
     const score = scores.find((x) => x.repId === r.repId);
@@ -37,4 +38,6 @@ export function repCoaching(ds: Dataset) {
                     : { text: "On plan", ask: "Keep going; confirm close dates.", tone: "good" };
     return { ...r, win, act, small, coach, score };
   });
+  // One order for every page: an overstated forecast first, then at risk, then lowest Q4 attainment.
+  return rows.sort((a, b) => order(a.coach) - order(b.coach) || (a.score?.projectedAttainment ?? 0) - (b.score?.projectedAttainment ?? 0));
 }

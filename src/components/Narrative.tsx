@@ -87,6 +87,10 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
       </div>
 
       <p className="mt-3 text-sm font-medium">{result.body.headline}</p>
+      <p className="mt-2 text-sm">
+        <span className="font-medium">Decision needed: </span>
+        {result.body.ask}
+      </p>
       <ul className="mt-2 space-y-1.5">
         {result.body.bullets.map((b, k) => (
           <li key={k} className="text-sm">
@@ -99,10 +103,6 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-sm">
-        <span className="font-medium">Decision needed: </span>
-        {result.body.ask}
-      </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {check.ok ? (

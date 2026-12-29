@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { CellBar, PageHeader, Pill, Section, SimpleTable } from "@/components/ui";
 import { getDataset } from "@/lib/data";
 import { pct, usd } from "@/lib/format";
 import { blockerCounts, handoffByAe, handoffImpact, onboardingBySegment, openOnboardings } from "@/lib/growth";
@@ -18,7 +18,6 @@ export default async function OnboardingPage() {
   const stalledArr = stalled.reduce((a, o) => a + o.arr, 0);
   const total = ds.onboarding.length;
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
-  const lowAes = byAe.filter((a) => (a.rate ?? 1) < 0.7 && a.deals >= 5);
   const worstSeg = [...segs].sort((a, b) => (a.onTime ?? 1) - (b.onTime ?? 1))[0];
 
   return (
@@ -31,7 +30,7 @@ export default async function OnboardingPage() {
         <Section
           id="open"
           title={`${open.length} customers aren't live yet; ${stalled.length} are stalled with ${usd(stalledArr)} of ARR`}
-          subtitle="Sorted by days since close against the segment target. Stalled = more than 1.5x the target."
+          subtitle="Days since close ÷ the segment target; the line marks the target. Stalled = more than 1.5x."
           takeaway={`Do: the AE and AM call each stalled customer together this week and agree a go-live date. ${blockers[0]?.label ?? "No blocker"} is the most common blocker (${blockers[0]?.value ?? 0} deals), so start the questionnaire at Proposal, not after signature. Owner: the AM on each account.`}
         >
           <SimpleTable
@@ -39,10 +38,10 @@ export default async function OnboardingPage() {
             leftCols={[2, 3, 4]}
             rows={open.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span></span>,
-              <span key="d">{(o.daysSinceClose / o.targetDays).toFixed(1)}x <span className="hidden text-xs text-ink-2 sm:inline">({o.daysSinceClose} of {o.targetDays} days)</span></span>,
+              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : o.daysSinceClose > o.targetDays ? "warn" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(1)}x`} />,
               <Pill key="s" tone={o.status === "Stalled" ? "bad" : o.daysSinceClose > o.targetDays ? "warn" : "neutral"}>{o.status}</Pill>,
               o.blocker ?? "–",
-              `${repName(o.aeId)} → ${repName(o.amId)}`,
+              `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
               usd(o.arr),
             ])}
           />
@@ -54,6 +53,9 @@ export default async function OnboardingPage() {
           subtitle="Median days to go-live as a multiple of the segment target (SMB 14, MM 30, ENT 60 days). Handoff complete = the AE filled the handoff note at Closed Won."
           takeaway={`Do: make the handoff note a required step for Closed Won, accepted by the AM within two days. Owner: RevOps, live by December 1. ${withNotes.stalled === 0 ? `All ${without.stalled} stalled onboardings` : `${without.stalled} of ${without.stalled + withNotes.stalled} stalled onboardings`} had an incomplete handoff.`}
         >
+          <div className="grid gap-6 lg:grid-cols-2">
+          <div>
+          <h3 className="text-sm font-medium">Go-live by handoff</h3>
           <SimpleTable
             head={["Handoff", "Live on time", "Median vs target", "Deals", "Stalled now"]}
             rows={[withNotes, without].map((r) => [
@@ -64,12 +66,15 @@ export default async function OnboardingPage() {
               r.stalled,
             ])}
           />
-          <h3 className="mt-5 text-sm font-medium">Handoff completion by AE</h3>
+          </div>
+          <div>
+          <h3 className="text-sm font-medium">Handoff completion by AE</h3>
           <SimpleTable
             head={["AE", "Complete handoffs", "Deals won", "Completed"]}
             rows={byAe.map((a) => [a.repName, (a.rate ?? 0) >= 0.85 ? pct(a.rate) : <Pill key="r" tone={(a.rate ?? 0) >= 0.7 ? "warn" : "bad"}>{pct(a.rate)}</Pill>, a.deals, a.complete])}
           />
-          {lowAes.length > 0 && <SourceNote>Below 70%: {lowAes.map((a) => a.repName).join(", ")}. The same reps also have the most incomplete deal fields.</SourceNote>}
+          </div>
+          </div>
         </Section>
 
         <Section
@@ -79,7 +84,7 @@ export default async function OnboardingPage() {
         >
           <SimpleTable
             head={["Segment", "On time", "Median days to live", "Target (days)", "Deals won", "Live", "Not live yet"]}
-            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
+            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} tone={s === worstSeg ? "bad" : "neutral"} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
           />
         </Section>
       </div>

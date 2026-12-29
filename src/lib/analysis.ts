@@ -204,7 +204,7 @@ export function attainmentDistribution(ds: Dataset) {
   });
   const bands = [
     { label: "Under 50%", lo: -1, hi: 0.5 },
-    { label: "50–75%", lo: 0.5, hi: 0.75 },
+    { label: "50–74%", lo: 0.5, hi: 0.75 },
     { label: "75–99%", lo: 0.75, hi: 0.995 },
     { label: "100%+", lo: 0.995, hi: Infinity },
   ].map((b) => ({ label: b.label, reps: rows.filter((r) => r.attainment !== null && r.attainment >= b.lo && r.attainment < b.hi).map((r) => r.repName) }));

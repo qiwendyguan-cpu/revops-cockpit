@@ -24,6 +24,7 @@ export default async function TerritoryPage() {
         recentLayoffs: a.recentLayoffs,
         ownerId: a.ownerId,
         type: a.type,
+        hasOpenDeal: ds.opportunities.some((o) => o.accountId === a.accountId && !o.isClosed),
         closedSqos: sqos.length,
         wonSqos: sqos.filter((o) => o.isWon).length,
       };

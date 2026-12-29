@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StackedBars, WaterfallChart } from "@/components/charts";
-import { PageHeader, Pill, Section, SimpleTable } from "@/components/ui";
+import { SEGMENT } from "@/lib/palette";
+import { Attainment, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { arrBridge, churnRisk, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
 import { ASSUMPTIONS } from "@/lib/assumptions";
 import { getDataset } from "@/lib/data";
@@ -21,6 +22,8 @@ export default async function RetentionPage() {
   const exp = expansionPipeline(ds);
   const risk = churnRisk(ds);
   const riskTotal = risk.bySegment.reduce((a, r) => a + r.arrAtRisk, 0);
+  const renewals = [...risk.accounts].sort((x, y) => (x.renewalDate ?? "").localeCompare(y.renewalDate ?? ""));
+  const later = renewals.slice(8);
   const accountOwner = new Map(ds.accounts.map((a) => [a.accountId, a.ownerId]));
   const repName = (id: string | null | undefined) => ds.reps.find((r) => r.repId === id)?.repName ?? "–";
   const amOf = (accountId: string) => repName(accountOwner.get(accountId));
@@ -35,7 +38,7 @@ export default async function RetentionPage() {
 
   return (
     <>
-      <PageHeader title="Revenue & retention" lead="Which renewals need attention, how much of the base we kept, where expansion comes from next, and what each dollar of spend buys." />
+      <PageHeader title="Revenue & retention" lead="Which renewals need a call, how much of the base we kept, and where expansion comes next." />
       <div className="space-y-4">
         <Section
           id="churn-risk"
@@ -45,20 +48,20 @@ export default async function RetentionPage() {
         >
           <SimpleTable
             leftCols={[4]}
-            head={["Account", "Renews", "ARR", { label: "Health (of 100)", metric: "healthScore" }, "AM"]}
-            rows={[...risk.accounts]
-              .sort((x, y) => (x.renewalDate ?? "").localeCompare(y.renewalDate ?? ""))
+            head={["Account", "ARR", "Renews", { label: "Health (of 100)", metric: "healthScore" }, "AM"]}
+            rows={renewals.slice(0, 8)
               .map((r) => {
                 const ids = ds.opportunities.filter((o) => o.accountId === r.accountId).map((o) => o.oppId);
                 return [
                   <span key="a">{ids.length ? <Link className="text-link hover:underline" href={dealsHref({ ids, title: `${r.accountName}: all deals` })}>{r.accountName}</Link> : r.accountName} <span className="text-xs text-ink-2">{r.segment}</span></span>,
-                  shortDate(r.renewalDate!),
                   usd(r.arrNow),
+                  shortDate(r.renewalDate!),
                   r.healthScore,
                   amOf(r.accountId),
                 ];
               })}
           />
+          {later.length > 0 && <SourceNote>The {Math.min(8, renewals.length)} soonest of {renewals.length}. The other {later.length} renew by {shortDate(later.at(-1)!.renewalDate!)} and hold {usd(later.reduce((a, r) => a + r.arrNow, 0))}. A name without a link has no deal on record.</SourceNote>}
         </Section>
 
         <Section
@@ -118,7 +121,7 @@ export default async function RetentionPage() {
                 head={["AM", "Attainment", "Won", "Quota to date"]}
                 rows={exp.ams.map((a) => [
                   <span key="n">{a.repName} <span className="text-xs text-ink-2">{a.segment}</span></span>,
-                  <Pill key="t" tone={(a.attainment ?? 0) >= 0.97 ? "good" : (a.attainment ?? 0) >= 0.85 ? "warn" : "bad"}>{pct(a.attainment)}</Pill>,
+                  <Attainment key="t" value={a.attainment} text={pct(a.attainment)} />,
                   usd(a.won),
                   usd(a.quota),
                 ])}
@@ -130,23 +133,12 @@ export default async function RetentionPage() {
             label="Cross-sell opportunity by product and segment"
             data={[...ws.byProduct].sort((x, y) => Number(y.SMB) + Number(y.MM) + Number(y.ENT) - (Number(x.SMB) + Number(x.MM) + Number(x.ENT)))}
             totals
+            sideways
             keys={[
-              { key: "SMB", name: "SMB", color: "#9ec5f2" },
-              { key: "MM", name: "MM", color: "#257de0" },
-              { key: "ENT", name: "ENT", color: "#10407c" },
+              { key: "SMB", name: "SMB", color: SEGMENT.SMB },
+              { key: "MM", name: "MM", color: SEGMENT.MM },
+              { key: "ENT", name: "ENT", color: SEGMENT.ENT },
             ]}
-          />
-          <h3 className="mt-5 text-sm font-medium">Largest cross-sell accounts</h3>
-          <SimpleTable
-            leftCols={[2, 3]}
-            head={["Account", "Opportunity", "Next product", "AM", "ARR now"]}
-            rows={ws.top.slice(0, 5).map((r) => [
-              <span key="a">{r.accountName} <span className="text-xs text-ink-2">{r.segment}</span></span>,
-              usd(r.value),
-              r.interest,
-              repName(r.ownerId),
-              usd(r.currentArr),
-            ])}
           />
         </Section>
 

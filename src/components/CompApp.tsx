@@ -80,6 +80,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   const options = [
     { name: "Your design", design: c },
     { name: "Default plan (4x, 50/50, 2x accel.)", design: { ...DEFAULT_COMP, ote: c.ote } },
+    { name: "Lower: 3.75x quota", design: { ...DEFAULT_COMP, ote: c.ote, quotaMultiple: 3.75 } },
     { name: "Tighter: 5x quota, 1.5x accel.", design: { ...DEFAULT_COMP, ote: c.ote, quotaMultiple: 5, acceleratorMultiple: 1.5 } },
   ].map((o) => {
     const t = teamOn(o.design);
@@ -100,6 +101,27 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
 
   return (
     <div className="space-y-4">
+      {/* 1. What it costs: the CFO view */}
+      <Section
+        title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR`}
+        subtitle={`Every AE paid on FY26 bookings, scaled to a full year. AE variable pay only.`}
+        takeaway={`Do: ${costOfSales <= 0.15 ? `decide whether to go below the 4x quota guardrail. At 3.75x, ${options[2].above} of ${reps.length} AEs reach quota for ${pct(options[2].cos, 1)} of new ARR` : "bring cost under 15% of new ARR first"}; a tighter 5x plan costs ${pct(options[3].cos, 1)} and gets ${options[3].above} there. Owner: RevOps with the CFO, before FY27 letters go out.`}
+      >
+        <div className="mb-4 flex flex-wrap gap-2">
+          {rails.map((g) => (
+            <Pill key={g.label} tone={g.ok ? "good" : "bad"} wrap>
+              {g.label}: {g.detail}
+            </Pill>
+          ))}
+        </div>
+        <div>
+          <div>
+            <h3 className="text-sm font-medium">By AE on this design</h3>
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [t.r.repName, <Attainment key="a" value={t.attainment} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
+          </div>
+        </div>
+      </Section>
+
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="order-2 lg:order-1">
         <Section title="Plan design">
@@ -153,28 +175,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
       </div>
 
-      {/* 2. What it costs: the CFO view */}
-      <Section
-        title={`${team.filter((t) => t.attainment >= 0.995).length} of ${team.length} AEs reach quota on this design; variable cost of sales is ${pct(costOfSales, 1)} of new ARR`}
-        subtitle={`Every AE paid on FY26 bookings, scaled to a full year. AE variable pay only.`}
-        takeaway={`Do: ${costOfSales <= 0.15 ? "keep this accelerator and test a lower quota" : "bring cost under 15% of new ARR first"}. A tighter plan (5x quota, 1.5x accelerator) costs ${pct(options[2].cos, 1)} but leaves ${options[2].above} of ${reps.length} AEs at quota. Owner: RevOps with the CFO, before FY27 letters go out.`}
-      >
-        <div className="mb-4 flex flex-wrap gap-2">
-          {rails.map((g) => (
-            <Pill key={g.label} tone={g.ok ? "good" : "bad"}>
-              {g.label}: {g.detail}
-            </Pill>
-          ))}
-        </div>
-        <div>
-          <div>
-            <h3 className="text-sm font-medium">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (full-year pace)", { label: "Commission", metric: "commission" }, { label: "Bookings, full-year pace", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [t.r.repName, <Attainment key="a" value={t.attainment} text={pct(t.attainment)} />, usd(t.commission), usd(t.booked)])} />
-          </div>
-        </div>
-      </Section>
-
       {/* 3. Plan rules that change behaviour */}
+      <div className="grid gap-4 lg:grid-cols-2">
       <Section
         title={
           Math.abs(rvq.quarterlyTotal - rvq.rollingTotal) < 1
@@ -183,23 +185,26 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         }
                 takeaway="Do: use a rolling quota for FY27, so nobody gains by pushing a deal into the next quarter. Owner: RevOps, with the comp plan."
       >
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div>
           <div>
-            <h3 className="text-sm font-medium">Commission by quarter for {rep.repName}</h3>
+            <h3 className="text-sm font-medium">Commission by quarter for {rep.repName}, Q1 to Q3</h3>
             <GroupedBars
               label="Commission by quarter under quarterly and rolling quota"
-              data={rvq.rows.map((r) => ({ label: r.quarter.startsWith("Q4") ? "Q4 to date" : r.quarter.slice(0, 2), quarterly: r.quarterly, rolling: r.rolling }))}
+              data={rvq.rows.filter((r) => !r.quarter.startsWith("Q4")).map((r) => ({ label: r.quarter.slice(0, 2), quarterly: r.quarterly, rolling: r.rolling }))}
               keys={[
                 { key: "quarterly", name: "Quarterly quota", color: NEUTRAL.muted },
                 { key: "rolling", name: "Rolling quota", color: NEUTRAL.strong },
               ]}
             />
           </div>
+        </div>
+      </Section>
+      <Section
+        title={`A conditional draw pays ${owen.repName.split(" ")[0]} for ramp, not for time`}
+        subtitle={`New-hire draw: ${owen.ramp?.sqos ?? 0} of ${owen.ramp?.target ?? 6} ramp SQOs so far.`}
+        takeaway={`Do: tie the draw to certification and qualified opportunities. Made recoverable, it claws back ${usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months if the hire doesn't ramp. Owner: RevOps, before the next AE starts.`}
+      >
           <div>
-            <h3 className="text-sm font-medium">New-hire draw for {owen.repName} ({owen.ramp?.sqos ?? 0} of {owen.ramp?.target ?? 6} ramp SQOs)</h3>
-            <p className="mt-0.5 text-xs text-ink-2">
-              A conditional draw pays for certification and qualified opportunities, so it buys the behaviour that builds pipeline. Made recoverable, it claws back {usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months if the hire doesn&apos;t ramp.
-            </p>
             <label className="mt-2 flex items-center gap-2 text-xs font-medium">
               <input type="checkbox" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
             </label>
@@ -209,8 +214,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             </div>
             <MathTable lines={draw.math} />
           </div>
-        </div>
       </Section>
+      </div>
 
     </div>
   );

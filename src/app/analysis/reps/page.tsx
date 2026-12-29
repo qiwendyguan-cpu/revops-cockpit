@@ -21,30 +21,29 @@ export default async function RepsPage() {
   const low = sdrs[0];
   const others = sdrs.slice(1);
   const othersRate = others.reduce((a, s) => a + s.held, 0) / Math.max(1, others.reduce((a, s) => a + s.booked, 0));
-  const order = { bad: 0, warn: 1, good: 2 };
-  const rows = repCoaching(ds).sort((a, b) => order[a.coach.tone] - order[b.coach.tone] || (a.attainment ?? 0) - (b.attainment ?? 0));
-  const onPlan = rows.filter((r) => r.coach.tone === "good").length;
+  const rows = repCoaching(ds);
+  const first = rows.slice(0, 3).map((r) => r.repName.split(" ")[0]);
 
   return (
     <>
-      <PageHeader title="Rep performance" lead="Who is at quota, what to coach each AE on, how fast new hires ramp, and whether SDR meetings happen." />
+      <PageHeader title="Rep performance" lead="Who to coach first, and on what." />
       <div className="space-y-4">
         <Section
           id="aes"
-          title={`${dist.atOrAbove} of ${dist.measured} AEs ${dist.atOrAbove === 1 ? "is" : "are"} at quota; ${rows.length - onPlan} have something to work on this week`}
+          title={`Start with ${first[0]}, ${first[1]} and ${first[2]}; ${dist.atOrAbove} of ${dist.measured} AEs ${dist.atOrAbove === 1 ? "is" : "are"} at quota for the year`}
           subtitle={`Most urgent first. FY2026 to date, new logo; activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
           takeaway="Do: take the coaching point into this week's 1:1. Owner: each AE's segment manager."
         >
           <SimpleTable
-            leftCols={[1]}
-            head={["AE", "Work on", { label: "FY26 attainment", metric: "attainmentFy" }, { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers", "Won"]}
+            leftCols={[2]}
+            head={["AE", { label: "FY26 attainment", metric: "attainmentFy" }, "Work on", { label: "Win rate", metric: "winRate" }, "Meetings / wk", "Activity vs peers", "Won"]}
             rows={rows.map((r) => [
               <span key="n">
                 <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, type: "New Logo", status: "open", title: `${r.repName}: open deals` })}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
               </span>,
-              r.coach.tone === "good" ? <span key="c" className="text-ink-2">{r.coach.text}</span> : <Pill key="c" tone={r.coach.tone}>{r.coach.text}</Pill>,
-              <span key="a">{pct(r.attainment)}</span>,
+              pct(r.attainment),
+              r.coach.tone === "bad" ? <Pill key="c" tone="bad">{r.coach.text}</Pill> : <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act ? r.act.meetings.toFixed(1) : "–",
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
@@ -63,7 +62,7 @@ export default async function RepsPage() {
           <div className="grid gap-6 lg:grid-cols-2">
             <div>
               <h3 className="text-sm font-medium">AEs by FY2026 attainment</h3>
-              <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length }))} highlight="100%+" />
+              <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length }))} highlight="100%+" target={{ value: Math.ceil(dist.measured * 0.6), text: `Healthy: ${Math.ceil(dist.measured * 0.6)}+` }} />
             </div>
             <div>
               <h3 className="text-sm font-medium">AEs hired this year</h3>

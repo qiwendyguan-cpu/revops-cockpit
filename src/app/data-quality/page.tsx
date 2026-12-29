@@ -22,6 +22,7 @@ export default async function DataQualityPage() {
   const worst = reps.filter((r) => r.junkShare > 0.25);
   const atRisk = worst.reduce((a, r) => a + r.openAtRisk, 0);
   const atRiskIds = atRiskDeals(ds, worst.map((r) => r.ownerId)).map((o) => o.oppId);
+  const thinnest = [...dq.byStage].sort((a, b) => (a.completeness ?? 1) - (b.completeness ?? 1))[0];
   // Most common placeholder values, so the rule can be audited.
   const counts = new Map<string, number>();
   for (const o of ds.opportunities) for (const f of MEDDPICC_FIELDS) {
@@ -34,13 +35,13 @@ export default async function DataQualityPage() {
     <>
       <PageHeader
         title="Data quality & AI governance"
-        lead="Who enters placeholder MEDDPICC data, where the gaps are, and how much late-stage pipeline rests on it."
+        lead="Which deal fields can't be trusted, whose they are, and what rests on them."
       />
 
       <div className="space-y-4">
       {/* 1. Who: placeholder-heavy reps */}
       <Section
-        title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ")} enter placeholders in ${worst.map((r) => pct(r.junkShare)).join(" / ")} of fields`}
+        title={`${usd(atRisk)} of late-stage pipeline rests on placeholders from ${worst.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")}`}
         subtitle={`Share of filled-in fields that say TBD, N/A or similar. Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
         takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >
@@ -49,7 +50,7 @@ export default async function DataQualityPage() {
             <thead className="border-b border-black/10">
               <tr>
                 <Th>Owner</Th>
-                <Th right metric="placeholderShare">Placeholder share</Th>
+                <Th right metric="placeholderShare">Placeholders</Th>
                 <Th right metric="stageAtRisk">Late-stage pipeline at risk</Th>
                 <Th right metric="dqDeals">Deals</Th>
                 <Th right metric="completeness">Completeness</Th>
@@ -59,20 +60,20 @@ export default async function DataQualityPage() {
             <tbody>
               {reps.map((r) => (
                 <tr key={r.ownerId} className="border-b border-black/5">
-                  <td className="px-3 py-1.5 font-medium">
+                  <td className="h-9 px-2 py-1 sm:px-3 font-medium">
                     <Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>
                       {r.ownerName}
                     </Link>
                     {(() => {
                       const role = ds.reps.find((x) => x.repId === r.ownerId)?.role;
-                      return role && role !== "AE" ? <span className="ml-1 text-xs font-normal text-ink-2">{role === "AM" ? "account manager" : role}</span> : null;
+                      return role && role !== "AE" ? <span className="ml-1 text-xs font-normal text-ink-2">{role}</span> : null;
                     })()}
                   </td>
-                  <td className="px-3 py-1.5 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
-                  <td className="px-3 py-1.5 text-right">{usd(r.openAtRisk)}</td>
-                  <td className="px-3 py-1.5 text-right">{r.deals}</td>
-                  <td className="px-3 py-1.5 text-right">{pct(r.completeness)}</td>
-                  <td className="px-3 py-1.5 text-right">{r.missing}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.junkShare > 0.25 ? <Pill tone="bad">{pct(r.junkShare)}</Pill> : pct(r.junkShare)}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(r.openAtRisk)}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.deals}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.missing}</td>
                 </tr>
               ))}
             </tbody>
@@ -88,7 +89,7 @@ export default async function DataQualityPage() {
       >
         <SimpleTable
           head={["Stage", { label: "Completeness", metric: "completeness" }, { label: "Deals", metric: "dqDeals" }]}
-          rows={dq.byStage.map((s) => [s.stage, <CellBar key="b" value={s.completeness ?? 0} max={1} text={pct(s.completeness)} />, s.deals])}
+          rows={dq.byStage.map((s) => [s.stage, <CellBar key="b" value={s.completeness ?? 0} max={1} tone={s === thinnest ? "bad" : "neutral"} text={pct(s.completeness)} />, s.deals])}
         />
         <p className="mt-3 text-sm">
           No single field is the problem: every one is {pct(Math.min(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))}–{pct(Math.max(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))} usable.

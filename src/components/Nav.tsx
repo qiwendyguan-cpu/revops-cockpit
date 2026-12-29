@@ -87,7 +87,7 @@ function Logo() {
         <span className="absolute left-0 top-1 h-3 w-3 rotate-45 rounded-[2px] bg-ink" />
         <span className="absolute left-2 top-1 h-3 w-3 rotate-45 rounded-[2px] border-2 border-ink bg-white" />
       </span>
-      <span className="text-[17px] font-semibold tracking-tight">RevOps Cockpit</span>
+      <span className="text-[16px] font-semibold tracking-tight">RevOps Cockpit</span>
     </Link>
   );
 }
@@ -100,7 +100,7 @@ function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path:
       href={item.href}
       onClick={onNavigate}
       aria-current={on ? "page" : undefined}
-      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 text-[14.5px] ${indent ? "pl-7" : "pl-2"} ${
+      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 text-[14px] ${indent ? "pl-7" : "pl-2"} ${
         on ? "bg-[#e8eaee] font-medium text-ink" : "text-[#3d4451] hover:bg-black/[.04]"
       }`}
     >
@@ -140,7 +140,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       </SectionLabel>
       {shared && (
         <div className="mt-1 space-y-0.5">
-          <div className="flex items-center gap-2.5 px-2 py-1.5 text-[15px] font-medium text-ink">
+          <div className="flex items-center gap-2.5 px-2 py-1.5 text-[16px] font-medium text-ink">
             <WorkspaceTile />
             Fieldline RevOps
           </div>
@@ -153,7 +153,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
                   type="button"
                   onClick={() => setClosed((c) => ({ ...c, [g.folder]: open }))}
                   aria-expanded={open}
-                  className="flex w-full items-center gap-1.5 rounded-md py-1.5 pl-0.5 pr-2 text-[14.5px] text-[#3d4451] hover:bg-black/[.04]"
+                  className="flex w-full items-center gap-1.5 rounded-md py-1.5 pl-0.5 pr-2 text-[14px] text-[#3d4451] hover:bg-black/[.04]"
                 >
                   {open ? <ChevronDown className="h-3.5 w-3.5 text-[#636a76]" /> : <ChevronRight className="h-3.5 w-3.5 text-[#636a76]" />}
                   <Folder className="h-[17px] w-[17px] text-[#6b7280]" strokeWidth={1.75} />
@@ -246,7 +246,7 @@ export function Breadcrumb() {
   const path = usePathname();
   const { folder, item } = locate(path);
   return (
-    <div className="flex min-w-0 items-center gap-2 text-[15px]">
+    <div className="flex min-w-0 items-center gap-2 text-[16px]">
       <WorkspaceTile size={26} />
       <span className="hidden truncate text-[#636a76] sm:inline">{folder}</span>
       <ChevronRight className="hidden h-4 w-4 shrink-0 text-[#b0b5bd] sm:inline" />

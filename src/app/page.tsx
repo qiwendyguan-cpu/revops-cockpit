@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Narrative } from "@/components/Narrative";
 import { GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { delta, pct, usd } from "@/lib/format";
+import { usd } from "@/lib/format";
 import { templateNarrative } from "@/lib/narrative";
 import { buildWbr } from "@/lib/wbr";
 
@@ -27,11 +27,29 @@ export default async function Home() {
           <Pill tone={tone}>Q4 {w.status}</Pill>
           <span className="text-xs text-ink-2">Forecast from past win rates</span>
         </div>
-        <h2 id="verdict" className="mt-3 text-xl font-medium leading-snug tracking-tight sm:text-[24px]">
-          We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota ({pct(w.forecast.attainment)}), {usd(w.shortfall)} short.
+        <h2 id="verdict" className="mt-3 text-[22px] font-semibold leading-snug tracking-tight sm:text-[30px]">
+          We land Q4 at about {usd(w.forecast.value)} against a {usd(w.quota)} quota, {usd(w.shortfall)} short.
         </h2>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
-          <span>Managers commit {usd(w.commit.now)}. The forecast moved {delta(w.forecast.change)} this week.</span>
+        {(() => {
+          const max = Math.max(w.quota, w.forecast.value) * 1.04;
+          const at = (v: number) => `${(v / max) * 100}%`;
+          return (
+            <div className="mt-4 max-w-3xl">
+              <div role="img" aria-label={`Won ${usd(w.won.now)}, forecast ${usd(w.forecast.value)}, quota ${usd(w.quota)}`} className="relative h-3 rounded-sm bg-black/[.06]">
+                <span className="absolute inset-y-0 left-0 rounded-sm bg-[#c3ccd9]" style={{ width: at(w.forecast.value) }} />
+                <span className="absolute inset-y-0 left-0 rounded-sm bg-[#4c5b73]" style={{ width: at(w.won.now) }} />
+                <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(w.quota) }} />
+              </div>
+              <p aria-hidden className="mt-2 flex flex-wrap gap-x-4 text-xs text-ink-2">
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#4c5b73]" />Won so far</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#c3ccd9]" />Still to close in the forecast</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-ink" />Quota</span>
+              </p>
+            </div>
+          );
+        })()}
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm">
+          <span>Managers commit {usd(w.commit.now)}.</span>
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
             How we get there →
           </Link>

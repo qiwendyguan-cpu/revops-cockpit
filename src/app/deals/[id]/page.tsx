@@ -48,6 +48,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
     flags.some((f) => f.code === "default-amount") && "confirm the amount with the buyer",
   ].filter(Boolean) as string[];
   const nextStep = !o.isClosed && asks.length > 0;
+  const stageName = (x: string) => x.slice(4).split("/")[0];
   const row = (label: string, prev: string, now: string) => [label, prev, <span key={label} className={prev !== now && prev !== "–" ? "font-semibold" : ""}>{now}</span>];
 
   return (
@@ -87,7 +88,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       </header>
 
       {flags.length > 0 && (
-        <div className="mb-4 rounded-lg border border-[#f18a59]/50 bg-[#fff6f1] p-4">
+        <div className="mb-4 rounded-xl border border-[#e4e6ea] border-l-[3px] border-l-[#f18a59] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           {nextStep && (
             <>
             <p className="text-sm">
@@ -119,10 +120,10 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             rows={
               o.prev
                 ? [
-                    row("Stage", o.prev.stage.slice(4), o.isClosed ? status : o.stage.slice(4)),
+                    row("Stage", stageName(o.prev.stage), o.isClosed ? status : stageName(o.stage)),
                     row("Amount", usd(o.prev.amount, { exact: true }), usd(o.amount, { exact: true })),
                     row("Close date", shortDate(o.prev.closeDate), shortDate(o.closeDate)),
-                    row("Forecast category", o.prev.forecastCategory, o.forecastCategory),
+                    row("Forecast", o.prev.forecastCategory, o.forecastCategory),
                   ]
                 : [["Created this week", "–", shortDate(o.createdDate)]]
             }
@@ -135,7 +136,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <dt className="text-ink-2">
               Days in stage <InfoTip metric="stageAge" />
             </dt>
-            <dd>{age !== null ? `${age} (75% of deals move within ${p75[o.stage] ?? "–"})` : "–"}</dd>
+            <dd>{age !== null ? `${age} (75% of open deals here: ${p75[o.stage] ?? "–"} or fewer)` : "–"}</dd>
             <dt className="text-ink-2">Close date pushes</dt>
             <dd>{o.closeDatePushes}</dd>
             <dt className="text-ink-2">Stage probability</dt>

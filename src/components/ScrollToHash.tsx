@@ -33,15 +33,23 @@ export function ScrollToHash() {
   useEffect(() => {
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
+    // Content above the target streams in after it, so keep correcting for four seconds or until the reader scrolls.
     let tries = 0;
-    const t = window.setInterval(() => {
-      const el = document.getElementById(id);
-      if (el || ++tries > 20) {
-        window.clearInterval(t);
-        el?.scrollIntoView({ block: "start" });
-      }
+    let t = 0;
+    const stop = () => window.clearInterval(t);
+    t = window.setInterval(() => {
+      // Next keeps the previous page mounted but hidden, so the same id can appear twice: take the visible one.
+      const el = [...document.querySelectorAll(`[id="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0);
+      const margin = el ? parseFloat(getComputedStyle(el).scrollMarginTop) || 0 : 0;
+      if (el && Math.abs(el.getBoundingClientRect().top - margin) > 4) el.scrollIntoView({ block: "start" });
+      if (++tries > 40) stop();
     }, 100);
-    return () => window.clearInterval(t);
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    events.forEach((e) => window.addEventListener(e, stop, { once: true, passive: true }));
+    return () => {
+      stop();
+      events.forEach((e) => window.removeEventListener(e, stop));
+    };
   }, [path, params]);
   return null;
 }
