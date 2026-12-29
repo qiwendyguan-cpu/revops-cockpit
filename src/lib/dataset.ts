@@ -24,6 +24,11 @@ export interface Account {
   ownerId: string | null;
   customerSince: string | null;
   currentArr: number;
+  primaryUseCase: string | null;
+  /** Products the customer owns (customers only). */
+  productsOwned: string[];
+  /** The next product the account is most likely to buy. */
+  productInterest: string | null;
 }
 
 export interface Lead {
@@ -145,7 +150,52 @@ export interface SpendRow {
   note: string;
 }
 
+/** Product catalog: list ARR per product per segment (Products sheet). */
+export interface ProductRow {
+  product: string;
+  segment: Segment;
+  listArr: number;
+  description: string;
+}
+
+/** Logged sales activity per rep per week (Activities sheet). */
+export interface ActivityRow {
+  weekStart: string;
+  repId: string;
+  repName: string;
+  role: "AE" | "SDR" | "AM";
+  segment: string;
+  calls: number;
+  emails: number;
+  meetingsBooked: number;
+  meetingsHeld: number;
+}
+
+/** Closed-won new-logo deal from handoff to go-live (Onboarding sheet). */
+export interface OnboardingRow {
+  oppId: string;
+  accountId: string;
+  accountName: string;
+  segment: Segment;
+  aeId: string;
+  amId: string;
+  useCase: string;
+  product: string;
+  arr: number;
+  closeDate: string;
+  handoffComplete: boolean;
+  kickoffDate: string | null;
+  goLiveDate: string | null;
+  status: "Live" | "In onboarding" | "Stalled" | "Awaiting kickoff";
+  daysToGoLive: number | null;
+  targetDays: number;
+  blocker: string | null;
+}
+
 export interface Dataset {
+  products: ProductRow[];
+  activities: ActivityRow[];
+  onboarding: OnboardingRow[];
   retention: RetentionRow[];
   spend: SpendRow[];
   accounts: Account[];
@@ -198,6 +248,9 @@ export function parseWorkbook(bytes: Uint8Array | Buffer): Dataset {
     ownerId: strOrNull(r.owner_id),
     customerSince: excelDate(r.customer_since),
     currentArr: num(r.current_arr),
+    primaryUseCase: strOrNull(r.primary_use_case),
+    productsOwned: r.products_owned ? str(r.products_owned).split("; ") : [],
+    productInterest: strOrNull(r.product_interest),
   }));
 
   const leads: Lead[] = sheet(wb, "Leads").map((r) => ({
@@ -310,5 +363,44 @@ export function parseWorkbook(bytes: Uint8Array | Buffer): Dataset {
     note: str(r.note),
   }));
 
-  return { accounts, leads, opportunities, reps, quotas, glossary, retention, spend };
+  const products: ProductRow[] = sheet(wb, "Products").map((r) => ({
+    product: str(r.product),
+    segment: str(r.segment) as Segment,
+    listArr: num(r.list_arr),
+    description: str(r.description),
+  }));
+
+  const activities: ActivityRow[] = sheet(wb, "Activities").map((r) => ({
+    weekStart: excelDate(r.week_start)!,
+    repId: str(r.rep_id),
+    repName: str(r.rep_name),
+    role: str(r.role) as ActivityRow["role"],
+    segment: str(r.segment),
+    calls: num(r.calls),
+    emails: num(r.emails),
+    meetingsBooked: num(r.meetings_booked),
+    meetingsHeld: num(r.meetings_held),
+  }));
+
+  const onboarding: OnboardingRow[] = sheet(wb, "Onboarding").map((r) => ({
+    oppId: str(r.opp_id),
+    accountId: str(r.account_id),
+    accountName: str(r.account_name),
+    segment: str(r.segment) as Segment,
+    aeId: str(r.ae_id),
+    amId: str(r.am_id),
+    useCase: str(r.use_case),
+    product: str(r.product),
+    arr: num(r.arr),
+    closeDate: excelDate(r.close_date)!,
+    handoffComplete: bool(r.handoff_complete),
+    kickoffDate: excelDate(r.kickoff_date),
+    goLiveDate: excelDate(r.go_live_date),
+    status: str(r.status) as OnboardingRow["status"],
+    daysToGoLive: r.days_to_go_live === null || r.days_to_go_live === undefined || r.days_to_go_live === "" ? null : num(r.days_to_go_live),
+    targetDays: num(r.target_days),
+    blocker: strOrNull(r.blocker),
+  }));
+
+  return { accounts, leads, opportunities, reps, quotas, glossary, retention, spend, products, activities, onboarding };
 }

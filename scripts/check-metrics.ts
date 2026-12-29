@@ -19,6 +19,7 @@ import {
   stageFunnel,
 } from "../src/lib/metrics";
 
+import { aeActivity, governanceGap, handoffImpact, sdrMeetings, whitespace } from "../src/lib/growth";
 import { arrBridge, attainmentDistribution, efficiencyByQuarter, fullFunnel, retentionSummary } from "../src/lib/analysis";
 const ds = parseWorkbook(readFileSync(path.join(process.cwd(), "data", "revops_dataset.xlsx")));
 let failures = 0;
@@ -133,6 +134,22 @@ expect("Only A06 flagged Loose qualification",
   expect("Attainment bands cover every AE", dist.bands.reduce((x, b) => x + b.reps.length, 0) === dist.measured, `${dist.measured} AEs`);
   const eff = efficiencyByQuarter(ds);
   expect("Magic number is computed for Q1–Q3", eff.filter((e) => !e.partial).every((e) => e.magicNumber !== null && e.magicNumber > 0), "");
+}
+
+// ---- Activity, onboarding, segmentation (planted in generate_data.py) ----
+{
+  const aes = aeActivity(ds);
+  const sofia = aes.find((r) => r.repId === "A05");
+  expect("A05 flagged as a logging gap (low activity, normal pipeline)", sofia?.flag === "Logging gap", `${pct(sofia?.vsPeers ?? null)} of peers, ${sofia?.sqos} SQOs`);
+  expect("No other AE flagged as a logging gap", aes.filter((r) => r.flag === "Logging gap").length === 1, "");
+  const s04 = sdrMeetings(ds).find((s) => s.repId === "S04");
+  expect("S04 held rate under 65%", (s04?.heldRate ?? 1) < 0.65, pct(s04?.heldRate ?? null));
+  const [withNotes, without] = handoffImpact(ds);
+  expect("Incomplete handoffs take longer to go live", (without.medianDaysVsTarget ?? 0) > 1.5 * (withNotes.medianDaysVsTarget ?? 0), `${without.medianDaysVsTarget?.toFixed(1)}x vs ${withNotes.medianDaysVsTarget?.toFixed(1)}x target`);
+  const gov = governanceGap(ds);
+  expect("Regulated MM/ENT customers want Governance far more than they own it", gov.want > 3 * gov.own, `${gov.want} want, ${gov.own} own`);
+  const ws = whitespace(ds);
+  expect("Whitespace by product sums to the total", Math.abs(ws.byProduct.reduce((t, p) => t + Number(p.SMB) + Number(p.MM) + Number(p.ENT), 0) - ws.total) < 1, usd(ws.total));
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");

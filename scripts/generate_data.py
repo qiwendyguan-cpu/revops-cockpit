@@ -727,6 +727,176 @@ def make_spend(opps):
 
 
 # --------------------------------------------------------------------------------------
+# Products, sales activity and onboarding (added for segmentation, activity and handoff views).
+# Each draws from its own RNG, so every sheet generated above is unchanged.
+# --------------------------------------------------------------------------------------
+PRODUCTS = ["Core Pipelines", "Real-time CDC", "Reverse ETL", "Governance"]
+# List ARR per product as a share of the segment ACV (Core Pipelines = the base platform).
+PRODUCT_PRICE_SHARE = {"Core Pipelines": 1.0, "Real-time CDC": 0.45, "Reverse ETL": 0.35, "Governance": 0.30}
+# Share of customers in each segment that own the add-on.
+ATTACH = {"Real-time CDC": {"SMB": 0.15, "MM": 0.30, "ENT": 0.45},
+          "Reverse ETL": {"SMB": 0.10, "MM": 0.22, "ENT": 0.30},
+          "Governance": {"SMB": 0.03, "MM": 0.08, "ENT": 0.12}}   # planted: governance rarely attached in ENT
+USE_CASE_PRODUCT = {"Real-time analytics": "Real-time CDC", "Database migration": "Core Pipelines",
+                    "Operational sync": "Reverse ETL", "AI/ML feature pipelines": "Real-time CDC"}
+REGULATED = {"Fintech", "Healthtech", "Government"}
+
+
+def add_products(accounts, opps):
+    """Adds primary_use_case, products_owned and product_interest to each account.
+    Planted: regulated ENT/MM customers want Governance but few own it -> the biggest cross-sell gap."""
+    r2 = random.Random(SEED + 303)
+    uc_by_acc = {}
+    for o in opps:
+        uc_by_acc.setdefault(o["account_id"], o["use_case"])
+    for a in accounts:
+        if a["type"] not in ("Customer", "Prospect"):
+            a["primary_use_case"], a["products_owned"], a["product_interest"] = None, None, None
+            continue
+        uc = uc_by_acc.get(a["account_id"]) or r2.choice(USE_CASES)
+        a["primary_use_case"] = uc
+        if a["type"] == "Customer":
+            owned = ["Core Pipelines"]
+            for p, by_seg in ATTACH.items():
+                boost = 1.6 if (p == USE_CASE_PRODUCT[uc]) else 1.0
+                if r2.random() < by_seg[a["segment"]] * boost:
+                    owned.append(p)
+            missing = [p for p in PRODUCTS if p not in owned]
+            if not missing:
+                interest = None
+            elif "Governance" in missing and a["industry"] in REGULATED and a["segment"] != "SMB" and r2.random() < 0.8:
+                interest = "Governance"
+            elif USE_CASE_PRODUCT[uc] in missing and r2.random() < 0.6:
+                interest = USE_CASE_PRODUCT[uc]
+            else:
+                interest = r2.choice(missing)
+            a["products_owned"] = "; ".join(owned)
+            a["product_interest"] = interest
+        else:
+            a["products_owned"] = None
+            a["product_interest"] = USE_CASE_PRODUCT[uc]
+
+
+def product_rows():
+    return [{"product": p, "segment": s, "list_arr": int(round(ACV[s] * PRODUCT_PRICE_SHARE[p], -2)),
+             "description": {"Core Pipelines": "Base platform: managed batch pipelines and connectors",
+                             "Real-time CDC": "Change-data-capture streaming, sub-minute latency",
+                             "Reverse ETL": "Sync warehouse data back to CRM and operational tools",
+                             "Governance": "Lineage, access controls and audit logs (regulated buyers)"}[p]}
+            for p in PRODUCTS for s in SEGMENTS]
+
+
+# Weekly activity baselines per rep (logged in the CRM). SDRs book meetings; AEs and AMs hold them.
+ACTIVITY_BASE = {"SDR": {"calls": 170, "emails": 210, "meetings_booked": 9, "meetings_held": 0},
+                 "AE-SMB": {"calls": 45, "emails": 95, "meetings_booked": 2, "meetings_held": 14},
+                 "AE-MM": {"calls": 38, "emails": 85, "meetings_booked": 2, "meetings_held": 11},
+                 "AE-ENT": {"calls": 25, "emails": 70, "meetings_booked": 1, "meetings_held": 8},
+                 "AM": {"calls": 18, "emails": 60, "meetings_booked": 1, "meetings_held": 10}}
+LOW_LOGGING_REP = "A05"   # planted: logs ~45% fewer activities than MM peers while pipeline is normal
+NO_SHOW_SDR = "S04"       # planted: books the most meetings, but only ~55% are held
+
+
+def make_activities():
+    """One row per rep per week (Mon) from the window start to the snapshot week."""
+    r2 = random.Random(SEED + 404)
+    rows = []
+    week = WINDOW_START - timedelta(days=WINDOW_START.weekday())
+    while week <= SNAPSHOT:
+        holiday = (week.month == 12 and week.day >= 21) or (week.month == 1 and week.day <= 3) or \
+                  (week.month == 11 and 22 <= week.day <= 28)
+        for rid, name, role, seg, hire, _ in REPS:
+            if hire > week + timedelta(days=6):
+                continue
+            key = "SDR" if role == "SDR" else ("AM" if role == "AM" else f"AE-{seg}")
+            base = ACTIVITY_BASE[key]
+            tenure_w = (week - hire).days // 7
+            ramp = 0.5 if tenure_w < 4 else (0.8 if tenure_w < 8 else 1.0)
+            f = ramp * (0.5 if holiday else 1.0)
+            if rid == LOW_LOGGING_REP:
+                f *= 0.55
+            noisy = lambda v: max(0, int(round(v * f * r2.uniform(0.82, 1.18))))
+            calls, emails = noisy(base["calls"]), noisy(base["emails"])
+            booked = noisy(base["meetings_booked"] * (1.35 if rid == NO_SHOW_SDR else 1.0))
+            if role == "SDR":
+                held_rate = 0.55 if rid == NO_SHOW_SDR else r2.uniform(0.76, 0.86)
+                held = int(round(booked * held_rate))
+            else:
+                held = noisy(base["meetings_held"])
+            rows.append({"week_start": week, "rep_id": rid, "rep_name": name, "role": role, "segment": seg,
+                         "calls": calls, "emails": emails, "meetings_booked": booked, "meetings_held": held})
+        week += timedelta(days=7)
+    return rows
+
+
+ACTIVATION_TARGET = {"SMB": 14, "MM": 30, "ENT": 60}   # days from close to go-live
+ONBOARDING_BLOCKERS = ["Customer engineering bandwidth", "Security review", "Integration issue", "Missing handoff notes"]
+
+
+def make_onboarding(opps):
+    """One row per closed-won new-logo deal: handoff, kickoff, go-live.
+    Planted: deals handed off without complete notes (mostly from the reps with junk MEDDPICC)
+    take ~2x longer to go live, and most stalled onboardings trace back to them."""
+    r2 = random.Random(SEED + 505)
+    rows = []
+    for o in opps:
+        if not (o["is_won"] and o["type"] == "New Logo"):
+            continue
+        seg, close = o["segment"], o["close_date"]
+        p_complete = 0.45 if o["owner_id"] in JUNK_REPS else 0.88
+        complete = r2.random() < p_complete
+        kickoff = close + timedelta(days=max(1, int(r2.gauss(5 if complete else 11, 2))))
+        target = ACTIVATION_TARGET[seg]
+        days = max(5, int(r2.gauss(target * (0.95 if complete else 1.9), target * 0.25)))
+        go_live = close + timedelta(days=days)
+        blocker = None
+        if not complete:
+            blocker = "Missing handoff notes" if r2.random() < 0.6 else r2.choice(ONBOARDING_BLOCKERS[:3])
+        elif days > target * 1.2:
+            blocker = r2.choice(ONBOARDING_BLOCKERS[:3])
+        age = (SNAPSHOT - close).days
+        if kickoff > SNAPSHOT:
+            kickoff, status, go_live = None, "Awaiting kickoff", None
+        elif go_live <= SNAPSHOT:
+            status = "Live"
+        else:
+            go_live = None
+            status = "Stalled" if age > target * 1.5 else "In onboarding"
+        rows.append({"opp_id": o["opp_id"], "account_id": o["account_id"], "account_name": o["account_name"],
+                     "segment": seg, "ae_id": o["owner_id"], "am_id": AM_FOR[seg], "use_case": o["use_case"],
+                     "product": USE_CASE_PRODUCT[o["use_case"]],
+                     "arr": o["amount"], "close_date": close, "handoff_complete": "Yes" if complete else "No",
+                     "kickoff_date": kickoff, "go_live_date": go_live, "status": status,
+                     "days_to_go_live": (go_live - close).days if go_live else None,
+                     "target_days": target, "blocker": blocker})
+    rows.sort(key=lambda r: r["close_date"])
+    return rows
+
+
+def extra_checks(accounts, activities, onboarding):
+    print("\n7) Activity: avg weekly activities (calls+emails+meetings) per rep, full weeks after ramp")
+    by = defaultdict(list)
+    for r in activities:
+        by[r["rep_id"]].append(r["calls"] + r["emails"] + r["meetings_held"])
+    for rid, v in by.items():
+        if REP[rid][2] == "AE" and REP[rid][3] == "MM":
+            print(f"   {rid} {REP[rid][1]:15s} {sum(v) / len(v):.0f}/week")
+    for rid in ["S01", "S02", "S03", "S04"]:
+        rr = [r for r in activities if r["rep_id"] == rid]
+        b, h = sum(r["meetings_booked"] for r in rr), sum(r["meetings_held"] for r in rr)
+        print(f"   {rid} booked {b} held {h} rate {h / max(1, b):.0%}")
+    print("\n8) Onboarding: median days to go-live by handoff")
+    for c in ["Yes", "No"]:
+        d = sorted(r["days_to_go_live"] for r in onboarding if r["handoff_complete"] == c and r["days_to_go_live"])
+        st = sum(r["status"] == "Stalled" for r in onboarding if r["handoff_complete"] == c)
+        print(f"   handoff {c}: n={len(d)} median {d[len(d) // 2] if d else 0}d  stalled {st}")
+    print("   status:", {s: sum(r["status"] == s for r in onboarding) for s in ["Live", "In onboarding", "Stalled", "Awaiting kickoff"]})
+    print("\n9) Governance: ENT/MM regulated customers interested vs owning")
+    reg = [a for a in accounts if a["type"] == "Customer" and a["industry"] in REGULATED and a["segment"] != "SMB"]
+    print(f"   {len(reg)} customers, own {sum('Governance' in (a['products_owned'] or '') for a in reg)}, "
+          f"want {sum(a['product_interest'] == 'Governance' for a in reg)}")
+
+
+# --------------------------------------------------------------------------------------
 # Checks: does each planted problem actually show up?
 # --------------------------------------------------------------------------------------
 def checks(accounts, opps, quotas, leads, med):
@@ -854,7 +1024,7 @@ def write_kv(ws, title, rows, note=None):
     ws.column_dimensions["C"].width = 90
 
 
-def save(accounts, opps, leads, quotas, retention, spend):
+def save(accounts, opps, leads, quotas, retention, spend, activities, onboarding):
     wb = Workbook()
     readme = wb.active
     readme.title = "README"
@@ -874,6 +1044,9 @@ def save(accounts, opps, leads, quotas, retention, spend):
         ["Opportunities", "", "Pipeline from SQL onward: stage, amounts, forecast category, MEDDPICC, plus prev_* columns = values as of one week earlier (2026-11-06)."],
         ["Retention", "", "Trailing-12-month customer cohort: ARR at window start, expansion, contraction, churn, ARR now, renewal date and health score."],
         ["Spend", "", "Quarterly sales & marketing spend (Q4 FY2025 - Q4 FY2026), for magic number and CAC payback."],
+        ["Products", "", "Product catalog with list ARR by segment, for cross-sell whitespace."],
+        ["Activities", "", "Logged sales activity per rep per week: calls, emails, meetings booked and held."],
+        ["Onboarding", "", "Closed-won new-logo deals from handoff to go-live: kickoff, go-live, status, blocker."],
         ["Glossary", "", "Standard definitions the app and dashboards use."],
     ])
     ws = wb.create_sheet("Assumptions")
@@ -917,7 +1090,8 @@ def save(accounts, opps, leads, quotas, retention, spend):
     write_table(wb.create_sheet("Reps"), list(reps[0]), reps, money=("ote", "annual_quota"), dates=("hire_date",))
     write_table(wb.create_sheet("Quotas"), list(quotas[0]), quotas, money=("annual_quota", "quota"), pct=("ramp_pct",))
     acols = ["account_id", "account_name", "type", "segment", "industry", "employees", "region", "crm",
-             "recent_funding", "recent_layoffs", "icp_score", "icp_grade", "owner_id", "customer_since", "current_arr"]
+             "recent_funding", "recent_layoffs", "icp_score", "icp_grade", "owner_id", "customer_since", "current_arr",
+             "primary_use_case", "products_owned", "product_interest"]
     write_table(wb.create_sheet("Accounts"), acols, accounts, money=("current_arr",), dates=("customer_since",))
     write_table(wb.create_sheet("Leads"), list(leads[0]), leads, dates=("created_date",))
     ocols = ["opp_id", "account_id", "account_name", "segment", "type", "source", "source_detail", "use_case",
@@ -947,11 +1121,21 @@ def save(accounts, opps, leads, quotas, retention, spend):
         ("Required fields by stage", "Stage 1: M, I. Stage 2: + Champion, EB. Stage 3: + DC, DP. Stage 4: all eight."),
         ("Junk value", "A field filled to pass validation without real content, e.g. 'N/A', 'z', 'tbd', '-'."),
         ("Discount approval", "Rep up to 20%, manager up to 35%, VP up to 50%, beyond that CRO."),
+        ("Whitespace", "List ARR of products a customer doesn't own yet, at its segment's price."),
+        ("Meeting held rate", "Meetings held / meetings booked (SDRs). Low rates mean no-shows or weak qualification."),
+        ("Handoff complete", "AE filled the handoff note at Closed Won: use case, champion, success criteria, technical contacts."),
+        ("Go-live", "Customer's first production pipeline running. Days to go-live = close date to go-live."),
+        ("Stalled onboarding", "Not live and more than 1.5x the segment's go-live target since close (SMB 14, MM 30, ENT 60 days)."),
     ]
     write_table(wb.create_sheet("Retention"), list(retention[0]), retention,
                 money=("arr_start", "expansion_arr", "contraction_arr", "churned_arr", "arr_now"),
                 dates=("customer_since", "contraction_date", "churn_date", "renewal_date"))
     write_table(wb.create_sheet("Spend"), list(spend[0]), spend, money=("sales_spend", "marketing_spend", "total_sm_spend"))
+    prods = product_rows()
+    write_table(wb.create_sheet("Products"), list(prods[0]), prods, money=("list_arr",))
+    write_table(wb.create_sheet("Activities"), list(activities[0]), activities, dates=("week_start",))
+    write_table(wb.create_sheet("Onboarding"), list(onboarding[0]), onboarding, money=("arr",),
+                dates=("close_date", "kickoff_date", "go_live_date"))
     write_table(wb.create_sheet("Glossary"), ["term", "definition"],
                 [{"term": t, "definition": d} for t, d in gl])
     wb["Glossary"].column_dimensions["B"].width = 110
@@ -988,12 +1172,16 @@ def main():
     leads = make_leads(accounts, opps)
     retention = make_retention(accounts, opps)
     spend = make_spend(opps)
+    add_products(accounts, opps)
+    activities = make_activities()
+    onboarding = make_onboarding(opps)
     checks(accounts, opps, quotas, leads, med)
     start = sum(r["arr_start"] for r in retention)
     print(f"Retention (trailing 12 months): NRR {(start + sum(r['expansion_arr'] for r in retention) - sum(r['contraction_arr'] + r['churned_arr'] for r in retention)) / start:.1%}, "
           f"GRR {(start - sum(r['contraction_arr'] + r['churned_arr'] for r in retention)) / start:.1%}, churned {sum(r['status'] == 'Churned' for r in retention)}")
     print("Spend:", [(r["quarter"], r["total_sm_spend"]) for r in spend])
-    save(accounts, opps, leads, quotas, retention, spend)
+    extra_checks(accounts, activities, onboarding)
+    save(accounts, opps, leads, quotas, retention, spend, activities, onboarding)
 
 
 if __name__ == "__main__":

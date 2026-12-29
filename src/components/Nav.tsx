@@ -5,6 +5,9 @@ import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import {
   Activity,
+  PhoneCall,
+  Rocket,
+  PieChart,
   Filter,
   Repeat,
   Zap,
@@ -52,6 +55,9 @@ const GROUPS: Group[] = [
       { href: "/analysis/pipeline-health", label: "Pipeline health", short: "Pipeline health", icon: Activity },
       { href: "/analysis/efficiency", label: "Sales efficiency", short: "Efficiency", icon: Zap },
       { href: "/analysis/retention", label: "Revenue & retention", short: "Retention", icon: Repeat },
+      { href: "/analysis/segmentation", label: "Segmentation & growth", short: "Segmentation", icon: PieChart },
+      { href: "/analysis/activity", label: "Sales activity", short: "Activity", icon: PhoneCall },
+      { href: "/analysis/onboarding", label: "Onboarding & activation", short: "Onboarding", icon: Rocket },
     ],
   },
   {
