@@ -4,7 +4,7 @@ import { AttBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } f
 import { attainmentDistribution, rampAndProductivity } from "@/lib/analysis";
 import { repCoaching } from "@/lib/coach";
 import { getDataset } from "@/lib/data";
-import { pct, shortDate, usd } from "@/lib/format";
+import { pct, usd } from "@/lib/format";
 import { ACTIVITY_WEEKS, sdrMeetings } from "@/lib/growth";
 import { dealsHref, oneOnOne } from "@/lib/links";
 import { MANAGERS } from "@/lib/team";
@@ -42,10 +42,10 @@ export default async function RepsPage() {
               <span key="n">
                 <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
-                <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.todo}{r.score?.flags.includes("Loose qualification") ? "; overstated" : ""}. FY26 {pct(r.attainment)}</span>
+                <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.todo}{r.score?.flags.includes("Loose qualification") ? "; !\u00a0overstated" : ""}. FY26 {pct(r.attainment)}</span>
               </span>,
               <span key="q">
-                <AttBar value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
+                <AttBar value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "good" : undefined} />
               </span>,
               pct(r.attainment),
               <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.next ? <Link className="text-link hover:underline" href={`/deals/${r.next.oppId}`}>{r.todo}</Link> : r.coach.text === "Review recent losses" ? <Link className="text-link hover:underline" href={dealsHref({ owner: r.repId, status: "lost", type: "New Logo", title: `${r.repName}: lost deals` })}>{r.todo}</Link> : r.coach.tone === "good" ? r.todo : <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.todo}</Link>}{r.score?.flags.includes("Loose qualification") && <> <Pill tone="warn">Forecast overstated</Pill></>}{r.next && <span className="text-xs text-ink-2"> ({usd(r.next.amount)})</span>}</span>,
@@ -85,12 +85,7 @@ export default async function RepsPage() {
               </div>
             </div>
             <p className="mt-4 text-sm"><span className="font-medium">Productivity: </span>ramped AEs book about {usd(ramp.avgAnnualized)} a year each, {ramp.productivity?.toFixed(1)}x their OTE.</p>
-            <h3 className="mt-6 text-sm font-semibold">Hired this year</h3>
-            <ul className="mt-1 space-y-1 text-sm">
-              {ramp.newHires.map((h) => (
-                <li key={h.repName}><span className="font-medium">{h.repName}</span> started {shortDate(h.hireDate).split(",")[0]}: {h.daysToFirstSqo ? `first SQO in ${h.daysToFirstSqo} days` : "no SQO yet"}, {h.daysToFirstWin ? `first win in ${h.daysToFirstWin}` : "no win yet"}.</li>
-              ))}
-            </ul>
+            <p className="mt-1 text-sm"><span className="font-medium">Hired this year: </span>{ramp.newHires.map((h) => `${h.repName}, ${h.daysToFirstWin ? `first win in ${h.daysToFirstWin} days` : h.daysToFirstSqo ? `first SQO in ${h.daysToFirstSqo} days, no win yet` : "no SQO yet"}`).join("; ")}.</p>
           </div>
         </Section>
 
@@ -100,6 +95,7 @@ export default async function RepsPage() {
           subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks. Red is under 65%.`}
           takeaway={`Do: review ${low.repName.split(" ")[0]}'s no-shows this week, and confirm each meeting the day before. For the FY27 plan, propose paying SDRs on meetings held. Owner: ${MANAGERS.SDR} (SDR manager).`}
         >
+          <div className="max-w-[760px]">
           <SimpleTable
             phoneHide={[2, 3]}
             head={["SDR", "Held rate (line = 75% goal)", "Booked", "Held"]}
@@ -110,6 +106,7 @@ export default async function RepsPage() {
               s.held,
             ])}
           />
+          </div>
         </Section>
       </div>
     </>

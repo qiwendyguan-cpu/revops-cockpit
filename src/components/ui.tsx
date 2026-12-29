@@ -21,7 +21,7 @@ function headLabel(label: ReactNode) {
 export function Th({ children, metric, className = "", right, sort }: { children: ReactNode; metric?: MetricKey; className?: string; right?: boolean; sort?: "ascending" | "descending" }) {
   return (
     <th scope="col" aria-sort={sort} className={`whitespace-nowrap px-2 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right ? "text-right" : "text-left"} ${className}`}>
-      {right && metric && <span className="mr-1 inline-block"><InfoTip metric={metric} /></span>}
+      {right && metric && <span className="inline-block"><InfoTip metric={metric} /></span>}
       {headLabel(children)}
       {!right && metric && <InfoTip metric={metric} />}
     </th>
@@ -57,15 +57,15 @@ export function Watch({ children }: { children: ReactNode }) {
 export const attTone = (v: number | null | undefined): Tone => ((v ?? 0) >= 0.965 ? "good" : (v ?? 0) >= 0.75 ? "warn" : "bad");
 
 /** A bar left or right of zero, for a miss that can go either way. */
-export function ZeroBar({ value, max, text, strong }: { value: number; max: number; text: ReactNode; strong?: boolean }) {
+export function ZeroBar({ value, max, text, strong, wide }: { /** Longer track, for tables with few columns. */ wide?: boolean; value: number; max: number; text: ReactNode; strong?: boolean }) {
   const half = Math.min(50, (Math.abs(value) / max) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden data-bar className="relative inline-block h-2.5 w-10 shrink-0 sm:w-24">
-        <span className="absolute inset-y-0" style={{ background: strong ? "#3f4d63" : "#8b9bb0", width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
+      <span aria-hidden data-bar className={`relative inline-block h-2.5 w-10 shrink-0 ${wide ? "sm:w-48" : "sm:w-24"}`}>
+        <span className="absolute inset-y-0" style={{ background: "#8b9bb0", width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
         <span className="absolute -inset-y-1 left-1/2 w-px bg-ink" />
       </span>
-      <span className={`inline-block min-w-[60px] text-right ${strong ? "font-semibold" : ""}`}>{text}</span>
+      <span className={`inline-block min-w-[64px] text-right ${strong ? "font-semibold" : ""}`}>{text}</span>
     </span>
   );
 }
@@ -100,7 +100,7 @@ export function CellBar({ value, max, target, tone = "neutral", text, strong, wi
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden data-bar className={`relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
-        <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : "#8b9bb0" }} />
+        <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: "#8b9bb0" }} />
         {target != null && <span className={reference ? "absolute -inset-y-1 border-l-2 border-dashed border-[#5b6675]" : "absolute -inset-y-1 w-0.5 bg-ink"} style={{ left: w(target) }} />}
       </span>
       <span className={`inline-block min-w-[60px] text-right sm:min-w-[72px] ${alert ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{tone === "bad" ? <Pill tone={tone}>{text}</Pill> : tone === "warn" ? <Watch>{text}</Watch> : text}</span>
@@ -233,7 +233,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
               const label = typeof h === "string" ? h : h.label;
               return (
                 <th key={`${label}-${k}`} scope="col" className={`px-1 py-2 text-xs font-medium text-ink-2 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
-                  {right(k) && typeof h !== "string" && <span className="mr-1 inline-block"><InfoTip metric={h.metric} /></span>}
+                  {right(k) && typeof h !== "string" && <span className="inline-block"><InfoTip metric={h.metric} /></span>}
                   {headLabel(label)}
                   {!right(k) && typeof h !== "string" && <InfoTip metric={h.metric} />}
                 </th>

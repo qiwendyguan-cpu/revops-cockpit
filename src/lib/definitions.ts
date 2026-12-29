@@ -100,8 +100,13 @@ export const METRICS = {
     definition: "Annual contract value: what a customer pays a year. Averages here cover Closed Won new-logo deals.",
     source: "metrics.ts funnelBySource()",
   },
+  exitCriteria: {
+    label: "Exit criteria",
+    definition: "What a deal must show before it moves to the next stage: every MEDDPICC field required at its stage is filled in with a real answer, not a placeholder.",
+    source: "dataQuality.ts dealQuality()",
+  },
   capacityToday: {
-    label: "Today's AEs cover",
+    label: "Covered today",
     definition: "The quota today's AEs can carry over FY27, after ramp and expected attrition. The rest has to come from new hires.",
     source: "planner.ts",
   },

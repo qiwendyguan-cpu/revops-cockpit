@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import { Suspense } from "react";
 import { FunnelArrows, type FunnelGroup } from "@/components/FunnelArrows";
 import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, ZeroBar } from "@/components/ui";
@@ -91,7 +92,7 @@ export default async function FunnelPage() {
           id="created"
           title={`Pipeline creation: ${[...created].sort((a, b) => (a.change ?? 0) - (b.change ?? 0)).map((c) => `${c.s} ${(c.change ?? 0) >= 0 ? "rose" : "fell"} ${pct(Math.abs(c.change ?? 0))}`).join(", ")}`}
           subtitle={`${usd(recent)} a week in total over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before. Dashed lines are the two averages; the last 4 weeks are shaded.`}
-          takeaway={falling.length ? `Do: set weekly outbound and partner targets that bring ${falling.map((c) => `${c.s} back to ${usd(c.prior)}`).join(" and ")} a week. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")} with Ben Carter (SDRs), by the next weekly review.` : undefined}
+          takeaway={falling.length ? `Do: set weekly outbound and partner targets that bring ${falling.map((c) => `${c.s} back to ${usd(c.prior)}`).join(" and ")} a week. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")} with Ben Carter (SDRs), by November 20.` : undefined}
         >
           {/* One chart per segment on a shared axis, so the segment that fell is visible */}
           <div className="grid gap-x-6 gap-y-5 lg:grid-cols-3">
@@ -123,7 +124,7 @@ export default async function FunnelPage() {
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
           subtitle={`${all.deals} closed new-logo SQOs.`}
-          takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from the next deal review.`}
+          takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from November 16.`}
         >
           <SimpleTable
             phoneHide={[2, 3, 4, 5, 6]}
@@ -145,11 +146,7 @@ export default async function FunnelPage() {
           />
           <SourceNote><span className="hidden sm:inline">Shaded = lowest in its segment. </span>Bars run to 8 points either side of the average.</SourceNote>
           <h3 className="mt-6 text-sm font-semibold">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <ul className="mt-2 grid gap-x-10 text-sm sm:grid-cols-2">
-            {reasons.map((r) => (
-              <li key={r.reason} className="flex items-center justify-between gap-3 border-b border-black/5 py-1"><Link className="hit text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link><CellBar value={r.deals} max={reasons[0].deals} text={r.deals} /></li>
-            ))}
-          </ul>
+          <p className="mt-1 text-sm max-sm:leading-6">{reasons.map((r, k) => <Fragment key={r.reason}>{k > 0 && ", "}<Link className="text-link hover:underline max-sm:py-1" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link> {r.deals}</Fragment>)}.</p>
         </Section>
 
         <Section

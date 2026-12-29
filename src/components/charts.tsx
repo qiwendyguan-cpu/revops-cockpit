@@ -323,6 +323,10 @@ export function StackedBars({
         {averages.map((r) => (
           <ReferenceArea ifOverflow="visible" key={`a-${r.from}`} x1={r.from} x2={r.to} fill={C.strong} fillOpacity={r.shade ? 0.07 : 0} />
         ))}
+        {/* An empty week says so, or it reads as missing data. */}
+        {max !== undefined && data.filter((d) => sum(d) === 0).map((d) => (
+          <ReferenceDot key={`z-${d.label}`} x={String(d.label)} y={0} r={0} label={{ value: "0", position: "top", fontSize: 12, fill: C.ink2 }} />
+        ))}
         {averages.map((r) => (
           <ReferenceLine key={r.from} segment={[{ x: r.from, y: r.y }, { x: r.to, y: r.y }]} stroke={C.ink} strokeWidth={1.5} strokeDasharray="5 3" />
         ))}

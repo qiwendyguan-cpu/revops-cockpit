@@ -22,7 +22,7 @@ export default async function DataQualityPage() {
   const avg = (xs: typeof trend) => xs.reduce((a, r) => a + r.score * r.deals, 0) / Math.max(1, xs.reduce((a, r) => a + r.deals, 0));
   const dq = dataQualitySummary(ds);
   const reps = [...dq.byRep].sort((a, b) => b.junkShare - a.junkShare);
-  const worst = reps.filter((r) => r.junkShare > 0.25).sort((a, b) => b.openAtRisk - a.openAtRisk);
+  const worst = reps.filter((r) => r.junkShare > 0.25).sort((a, b) => b.junkShare - a.junkShare);
   const good = reps.filter((r) => r.junkShare <= 0.25);
   const goodJunk = good.reduce((a, r) => a + r.junk, 0) / Math.max(1, good.reduce((a, r) => a + r.ok + r.junk, 0));
   const atRisk = worst.reduce((a, r) => a + r.openAtRisk, 0);

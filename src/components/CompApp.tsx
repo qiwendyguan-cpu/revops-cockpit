@@ -129,6 +129,8 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
               </option>
             ))}
           </select>
+          {/* On a phone the pay is a screen away, so it follows the sliders. */}
+          <p aria-live="polite" className="tabular sticky top-14 z-10 -mx-5 mt-3 border-b border-black/10 bg-white px-5 py-2 text-sm font-medium lg:hidden">At {pct(att)}: {usd(b.base + at.commission)} total pay</p>
           <div className="mt-4 space-y-4">
             {KNOBS.map((k) => (
               <div key={k.key}>
@@ -205,10 +207,10 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
           <div>
             <h3 className="text-sm font-semibold">By AE on this design</h3>
-            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Full year (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} phoneHide={[2, 3]} head={["AE", "Full-year pace", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}{t.r.hireDate >= "2026-01-01" && <span title="Hired this year">*</span>}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
-        <SourceNote>✕ is under 75%, ! is under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>
+        <SourceNote>✕ is under 75%, ! is under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. The line on each bar is quota. * Hired this year: the quota here is a full year with no ramp, so they read higher on Rep performance.</SourceNote>
       </Section>
 
       {/* 3. Plan rules that change behaviour */}
@@ -233,7 +235,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <h3 className="text-sm font-semibold">Conditional draw: pays {owen.repName.split(" ")[0]} for ramp, not for time</h3>
             <p className="mt-0.5 text-xs text-ink-2">{owen.ramp?.sqos ?? 0} of {owen.ramp?.target ?? 6} ramp SQOs so far. Made recoverable, it claws back {usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months if the hire doesn&apos;t ramp.</p>
             <label className="mt-2 flex items-center gap-2 text-xs font-medium">
-              <input type="checkbox" className="h-4 w-4 accent-[#257de0]" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Sales manager has confirmed the SQOs
+              <input type="checkbox" className="check" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Sales manager has confirmed the SQOs
             </label>
             <MathTable lines={[{ label: "Unconditional draw", formula: "paid whatever the ramp", value: draw.unconditional }, draw.math[draw.math.length - 1]]} />
           </div>

@@ -24,7 +24,7 @@ export function GlossaryList({ terms }: { terms: Term[] }) {
   const letters = [...new Set(shown.map((t) => t.term[0].toUpperCase()))];
   return (
     <>
-      <label htmlFor="glossary-filter" className="text-xs font-medium">Find a term</label>
+      <label htmlFor="glossary-filter" className="sr-only">Find a term</label>
       <div className="relative mt-1 max-w-sm">
       <Search aria-hidden size={16} className="pointer-events-none absolute left-3 top-3 text-ink-2" />
       <input

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { WaterfallChart } from "@/components/charts";
 import { AttBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, Watch, ZeroBar } from "@/components/ui";
 import { arrBridge, churnRisk, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
-import { ASSUMPTIONS } from "@/lib/assumptions";
 import { getDataset } from "@/lib/data";
 import { pct, shortDate, usd } from "@/lib/format";
 import { governanceGap, whitespace } from "@/lib/growth";
@@ -35,7 +34,6 @@ export default async function RetentionPage() {
   const avgPayback = done.reduce((a, e) => a + (e.cacPaybackMonths ?? 0), 0) / done.length;
   const topProduct = ws.byProduct.map((x) => ({ product: String(x.label), total: Number(x.SMB) + Number(x.MM) + Number(x.ENT) })).sort((x, y) => y.total - x.total)[0];
   const low = done.reduce((a, e) => ((e.magicNumber ?? 9) < (a.magicNumber ?? 9) ? e : a));
-  const planNrr = Number(ASSUMPTIONS.nrr?.value ?? 1.15);
 
   const lowest = [...renewals].slice(0, 8).sort((a, c) => (a.healthScore ?? 100) - (c.healthScore ?? 100))[0];
 
@@ -71,7 +69,7 @@ export default async function RetentionPage() {
         <Section
           id="bridge"
           title={`ARR grew from ${usd(b.start)} to ${usd(b.today)} in 12 months${weak.length ? `, but ${weak.map((r) => r.segment).join(" and ")} miss${weak.length === 1 ? "es" : ""} the 90% retention goal` : ""}`}
-          subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers customers we had on Nov 1, 2025, including those who churned since.`}
+          subtitle={`Nov 1, 2025 → ${shortDate("2026-11-13")}. Retention covers the customers we had at the start.`}
           takeaway={weak.length ? `Do: review the ${weak.reduce((a, r) => a + r.churnedCustomers, 0)} lost ${weak.map((r) => r.segment).join(" and ")} customers (listed below) for what they had in common, and agree one fix per segment. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), by the December planning review.` : undefined}
         >
           <h3 className=" text-sm font-semibold">What we kept: net dollar retention {pct(all.nrr)}, gross retention {pct(all.grr)}; {worstGrr.segment} keeps the least</h3>
@@ -100,7 +98,6 @@ export default async function RetentionPage() {
               { name: "ARR today", value: b.today, kind: "total" },
             ]}
           />
-          <SourceNote>The plan assumes {pct(planNrr)} net dollar retention because this year&apos;s expansion came on a small starting book.</SourceNote>
         </Section>
 
         <Section
@@ -110,7 +107,7 @@ export default async function RetentionPage() {
           takeaway={`Do: ${exp.ams.filter((a) => (a.attainment ?? 0) < 0.85).map((a) => `${a.repName.split(" ")[0]} brings a close plan for the ${usd(exp.bySegment.filter((s) => a.segment.includes(s.segment)).reduce((t, s) => t + s.amount, 0))} open in ${a.segment} by November 24`).join("; ") || "keep the open deals moving"}. Then offer Governance to ${gov.want} regulated customers, worth ${usd(gov.value)} of ARR. Owner: ${exp.ams.map((a) => a.repName).join(" and ")} (AMs), Governance launched with Q1 planning.`}
         >
           <div className="space-y-6">
-            <div>
+            <div className="max-w-[760px]">
               <h3 className="text-sm font-semibold">Account managers, FY2026 to date</h3>
               <SimpleTable
                 wrap
@@ -131,12 +128,12 @@ export default async function RetentionPage() {
         <Section
           id="spend"
           title={`Blended CAC pays back in ${Math.round(avgPayback)} months`}
-          subtitle={`Q1–Q3 average. Planning benchmark: payback under 18 months and a magic number above 0.75. Gross margin is assumed at ${pct(GROSS_MARGIN)}.`}
-          takeaway={`Do: release FY27 hiring spend in stages, and pause if a quarter falls below 0.75; the lowest this year was ${low.quarter.slice(0, 2)} at ${low.magicNumber?.toFixed(2)}. Owner: the CFO with RevOps, re-checked each quarter.`}
+          subtitle={`Q1–Q3 average at ${pct(GROSS_MARGIN)} gross margin. Magic number = net new ARR ÷ the prior quarter's sales and marketing spend.`}
+          takeaway={`Do: release FY27 hiring spend in stages, and pause if a quarter's magic number falls below 0.75; the lowest this year was ${low.quarter.slice(0, 2)} at ${low.magicNumber?.toFixed(2)}. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable
             phoneHide={[2, 3, 4]}
-            head={["Quarter", { label: "Payback, months (line = 18)", metric: "cacPayback" }, { label: "Magic number", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Prior-quarter spend"]}
+            head={["Quarter", { label: "Payback, months (line = 18)", metric: "cacPayback" }, { label: "Magic number (aim: 0.75)", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Prior-quarter spend"]}
             rows={done.map((e) => [
               <span key="q">{e.quarter}<span className="block text-xs text-ink-2 sm:hidden">magic number {e.magicNumber?.toFixed(2)}</span></span>,
               <CellBar key="c" value={e.cacPaybackMonths ?? 0} max={36} target={18} tone={(e.cacPaybackMonths ?? 99) <= 18 ? "neutral" : (e.cacPaybackMonths ?? 99) <= 24 ? "warn" : "bad"} text={String(Math.round(e.cacPaybackMonths ?? 0))} />,

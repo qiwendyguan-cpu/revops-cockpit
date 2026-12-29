@@ -113,6 +113,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const ask = (o: Opportunity) => (quarterOf(o.closeDate) !== CURRENT_QUARTER ? 2 : (o.amount === biggest || /^[34]/.test(o.stage)) && (moving(o) || dealQuality(o).fields.filter((x) => x.status !== "ok").length >= 2) ? 0 : moving(o) ? 1 : 3);
   const top = rep && losses ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).sort((a, b) => b.closeDate.localeCompare(a.closeDate)).slice(0, 3) : rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && !o.isClosed && o.isSqo && (closing ? quarterOf(o.closeDate) === CURRENT_QUARTER && /^[34]/.test(o.stage) : dealFlags(o, p75).length > 0)).sort((a, b) => (closing ? a.closeDate.localeCompare(b.closeDate) : ask(a) - ask(b)) || b.amount - a.amount).slice(0, 4) : [];
   const defend = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && !o.isClosed && o.forecastCategory === "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((a, b) => b.amount - a.amount).slice(0, 3) : [];
+  // The case for qualifying harder is the losses, so they open the list.
+  const harder = rep?.coach.text === "Qualify harder" ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon).sort((a, b) => b.closeDate.localeCompare(a.closeDate)).slice(0, 3) : [];
   const pushedSome = rep && losses && !defend.length ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && !o.isClosed && o.isSqo && moving(o)).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 3) : [];
   const short = rep?.coach.text === "Close late-stage deals, then build Q1";
   const q4Open = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER) : [];
@@ -135,7 +137,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
   const active = (Object.keys(LABELS) as (keyof DealFilters)[]).filter((k) => f[k] !== undefined);
   // A filter with its own button below is switched there, so it gets no chip.
-  const chips = active.filter((k) => !((k === "segment" && !f.owner) || (k === "status" && f.status === "open") || (k === "quarter" && f.quarter === "current") || (k === "forecast" && f.forecast === "commit") || k === "flag" || k === "dq"));
+  const chips = active.filter((k) => !((k === "segment" && !f.owner) || (k === "status" && f.status === "open") || (k === "quarter" && f.quarter === "current") || (k === "forecast" && f.forecast === "commit") || (k === "type" && f.type === "New Logo") || k === "flag" || k === "dq"));
   const without = (k: keyof DealFilters) => {
     const href = dealsHref({ ...f, [k]: undefined, title: (f.ids && k !== "ids") || (f.slipped && k !== "slipped") ? f.title : undefined });
     return href === "/deals" ? "/deals?all=1" : href;
@@ -188,9 +190,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
 
   const filters = (
       <div className="rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        {chips.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
           <span className="font-medium text-ink-2">Filters:</span>
-          {active.length === 0 && <span className="text-ink-2">none (all deals)</span>}
           {chips.map((k) => (
             <Link replace key={k} href={without(k)} className="rounded-full border border-black/15 px-2.5 py-1 hover:border-black/40" aria-label={`Remove filter ${LABELS[k]}`}>
               {LABELS[k]}: {valueLabel(k)} <X aria-hidden size={12} className="ml-0.5 inline" />
@@ -201,12 +202,13 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               Clear all
             </Link>
           )}
-        </div>
-        <div className="mt-3 flex items-center gap-1.5 flex-wrap whitespace-nowrap text-xs">
+        </div>}
+        <div className="flex items-center gap-1.5 flex-wrap whitespace-nowrap text-xs">
           <span className="font-medium text-ink-2">Show:</span>
           {(
             [
               ...(f.owner ? [] : SEGMENTS.map((s) => [s, { segment: s }] as [string, DealFilters])),
+              ["New logo", { type: "New Logo" }],
               ["Open", { status: "open" }],
               ["Closing Q4", { quarter: "current" }],
               ["Commit", { forecast: "commit" }],
@@ -252,7 +254,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       )}
       <PageHeader
         title={isBare ? `${flagged} of ${deals.length} open Q4 deals are stale, pushed or weakly qualified` : (drill ?? (rep && !f.ids ? `${rep.repName}: 1:1 view` : plainTitle))}
-        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? `. Commit deals before Thursday's call; the other flagged ones in this week's 1:1s. Largest first in each group` : flagged ? `; ${flagged} stale, pushed or weakly qualified` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
+        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? `. Commit deals come first, then the flagged ones by manager` : flagged ? `; ${flagged} stale, pushed or weakly qualified` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
       />
 
       {onlyForecast && !f.owner && !f.segment && (
@@ -275,8 +277,8 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       {rep && deals.length > 0 && (
         <section aria-label={`1:1 with ${rep.repName}`} className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <h2 className="lead-title font-semibold">For the 1:1 with {rep.repName.split(" ")[0]}: {rep.coach.text.charAt(0).toLowerCase() + rep.coach.text.slice(1)}</h2>
-          <p className="mt-1 text-sm">{askRep} <span className="text-ink-2">({MANAGERS[rep.segment]}, this week)</span></p>
-          <dl className="tabular mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:flex sm:flex-wrap sm:gap-x-8 sm:gap-y-2">
+          <p className="mt-1 text-sm">{askRep.split("exit criteria").map((x, k) => <Fragment key={k}>{k > 0 && <Link className="text-link hover:underline" href="/glossary#letter-E">exit criteria</Link>}{x}</Fragment>)} <span className="text-ink-2">({MANAGERS[rep.segment]}, this week)</span></p>
+          <dl className="tabular mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-fr lg:gap-x-4">
             {[
               ["FY26 attainment", pct(rep.attainment), "of quota to date"],
               ["Q4 forecast", usd(rep.score?.winRateForecast ?? 0), `${pct(rep.score?.projectedAttainment ?? null)} of quota${rep.score?.flags.includes("Loose qualification") ? `, overstated by ${usd(computeRisks(ds).find((x) => x.id === `loose-${rep.repId}`)?.impact ?? 0)}` : ""}`],
@@ -293,6 +295,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               </div>
             ))}
           </dl>
+          {harder.length > 0 && <AskList who={rep.repName.split(" ")[0]} title={`The last ${harder.length === 3 ? "three losses" : "losses"}`} deals={harder} note={(o) => `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.`} question={lossQuestion} />}
           {defend.length > 0 && <AskList who={rep.repName.split(" ")[0]} title="Commit deals to defend" deals={defend} note={(o) => `Closes ${day(o)}. ${facts(o)}`} question={topQuestion} />}
           {rest.length > 0 && (
             <AskList
@@ -378,7 +381,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                         ))}
                       </div>
                       {o.isClosed && !o.isWon && <span className="text-xs text-ink-2">{[o.lostAtStage && `Lost at ${stageShort(o.lostAtStage)}`, o.lossReason].filter(Boolean).join(": ")}</span>}
-                      {(() => {
+                      {isBare && tier(o) === 0 ? <div className="mt-0.5 max-w-[280px] text-xs text-ink">Ask: {topQuestion(o).match(/[^?]+\?/)?.[0] ?? topQuestion(o)}</div> : (() => {
                         // One line under the label: the detail behind it, then any other flags by name.
                         const detail = flags[0]?.code === "pushed" || flags[0]?.code === "slipped" || !flags[0] ? "" : flags[0].code === "fit" ? "" : flags[0].reason.replace(/^(\d+) days in .+; usually (\d+).*/, "$1 days, usually $2 or less").replace(/\.$/, "");
                         // Qualification comes first, and two facts at most: the deal page has the rest.

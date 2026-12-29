@@ -53,7 +53,7 @@ export function Tip({ label, title, body, source }: { label: string; title?: str
         onFocus={show}
         onBlur={() => setPos(null)}
         onClick={show}
-        className="group -my-1 ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full"
+        className="group -my-1 inline-flex h-6 w-6 items-center justify-center rounded-full"
       >
         <Info aria-hidden size={14} strokeWidth={1.75} className="text-[#8a909b] group-hover:text-ink group-focus-visible:text-ink" />
       </button>

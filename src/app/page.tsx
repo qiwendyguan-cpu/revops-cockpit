@@ -135,7 +135,7 @@ export default async function Home() {
         <ul className="grid gap-y-5 lg:grid-cols-3 lg:divide-x lg:divide-black/10 lg:[&>li]:px-6 lg:[&>li:first-child]:pl-0 lg:[&>li:last-child]:pr-0">
           {[...structural].sort((a, b) => rank(a.timing) - rank(b.timing)).map((r) => (
             <li key={r.id} className="flex flex-col items-start">
-              <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
+              <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In this week's 1:1s"}</p>
               <p className="mt-1 text-sm font-semibold">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
               <p className="mt-0.5 text-xs text-ink-2">{r.owner}{/forecast call/.test(r.timing) ? "" : ` · ${r.timing}`}</p>

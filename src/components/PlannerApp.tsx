@@ -49,7 +49,7 @@ const ORDER = ["met", "near", "not met"];
 /** Same order as the buttons above; all three fit on a phone. */
 const COLS: ScenarioName[] = ["Conservative", "Base", "Stretch"];
 
-export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo, winRate: pastWinRate, createdPerWeek, fy26Nrr }: { /** Net dollar retention over the last 12 months. */ fy26Nrr: number; defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace; fy26NewLogo: number; winRate: number; /** SQO pipeline created a week, last four weeks. */ createdPerWeek: number }) {
+export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo, winRate: pastWinRate, createdPerWeek, fy26Nrr, segWin }: { /** Past SQO win rate by segment. */ segWin: Record<Seg, number>; /** Net dollar retention over the last 12 months. */ fy26Nrr: number; defaults: PlannerInputs; existing: ExistingAe[]; customers: Record<Seg, number>; actuals: TriggerActuals; pace: Pace; fy26NewLogo: number; winRate: number; /** SQO pipeline created a week, last four weeks. */ createdPerWeek: number }) {
   const { sp, edit } = useLiveParams();
   const scenario = (SCENARIOS as string[]).includes(sp.get("s") ?? "") ? (sp.get("s") as ScenarioName) : "Base";
 
@@ -99,7 +99,11 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
   const monthEnd = new Date(Date.UTC(Number(SNAPSHOT.slice(0, 4)), Number(SNAPSHOT.slice(5, 7)), 0));
   const held = firm.length && gated.length ? shortDate(monthEnd.toISOString().slice(0, 10)).split(",")[0] : null;
   const winRate = Math.min(0.5, Math.max(0.15, Number(sp.get("wr") ?? pastWinRate) || pastWinRate));
-  const weeklyNeed = plan.newLogoNeeded / winRate / 52;
+  // Each segment needs pipeline at its own win rate; the slider moves all three by the same points.
+  const shift = winRate - pastWinRate;
+  const pipeNeed = (p: typeof plan) => { const q = p.segments.reduce((a, x) => a + x.quotaNeeded, 0) || 1; return p.segments.reduce((a, x) => a + ((x.quotaNeeded / q) * p.newLogoNeeded) / Math.max(0.05, segWin[x.segment] + shift), 0); };
+  const rates = SEGS.map((x) => `${x} ${pct(Math.max(0.05, segWin[x] + shift))}`).join(", ");
+  const weeklyNeed = pipeNeed(plan) / 52;
 
 
   const newArr = sum((s) => s.capacity - s.existingCapacity) * inputs.attainmentFactor;
@@ -117,7 +121,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       <Section
         title={plan.totalHires === 0 ? `Today's AEs cover the target: no AE hires${plan.seHires + plan.csmHires ? `, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}` : ""}` : `${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
         subtitle={`${plan.totalHires ? `Offers go out ${ASSUMPTIONS.offerLeadDays.value} days before each start month. ` : ""}The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
-        takeaway={`Do: ${scenario === "Base" || (firm.length && gated.length) ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE) that every scenario needs,` : `${usd(totalOte(plan))} of new OTE${plan.totalHires ? "" : ` for ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy)).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? `\nOn ${held}: decide the other ${plan.totalHires - firmCount} AEs${plan.seHires + plan.csmHires ? `, the SE${plan.seHires === 1 ? "" : "s"} and the CSM${plan.csmHires === 1 ? "" : "s"}` : ""}. Go if ${scenario === "Stretch" ? `Q4 is heading for ${pct(ASSUMPTIONS.triggers.value.projectedAttainmentAbove)} of quota or coverage reaches ${ASSUMPTIONS.triggers.value.coverageAbove}x` : `ENT win rate is at least ${pct(ASSUMPTIONS.triggers.value.entWinRateBelow)} and coverage ${ASSUMPTIONS.triggers.value.coverageBelow}x`}.` : ""} Owner: the CRO, with the CFO.`}
+        takeaway={`Do: ${scenario === "Base" || (firm.length && gated.length) ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE) that every scenario needs,` : `${usd(totalOte(plan))} of new OTE${plan.totalHires ? "" : ` for ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy)).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? `\nOn ${held}: decide the other ${plan.totalHires - firmCount === 1 ? "AE" : `${plan.totalHires - firmCount} AEs`}${plan.seHires ? ` and the SE${plan.seHires === 1 ? "" : "s"}` : ""}. Go if ${scenario === "Stretch" ? `Q4 is heading for ${pct(ASSUMPTIONS.triggers.value.projectedAttainmentAbove)} of quota or coverage reaches ${ASSUMPTIONS.triggers.value.coverageAbove}x` : `ENT win rate is at least ${pct(ASSUMPTIONS.triggers.value.entWinRateBelow)} and coverage ${ASSUMPTIONS.triggers.value.coverageBelow}x`}.${plan.csmHires ? `\nCSMs: hire each one as customers pass ${SEGS.map((x) => `${inputs.logosPerCsm[x]} ${x}`).join(", ").replace(/, ([^,]*)$/, " or $1")} per CSM.` : ""}` : ""} Owner: the CRO, with the CFO.`}
         actions={
           <div role="group" aria-label="Scenario" className="flex gap-1.5 text-xs">
             {SCENARIOS.map((n) => (
@@ -169,7 +173,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
             `${need} ${name}`,
             `${have} ${name}`,
             `${n} ${n === 1 ? name.slice(0, -1) : name}`,
-            held ? <span key="m" className="text-xs text-ink-2">after {held}</span> : <span key="m" className="text-xs text-ink-2">with this approval</span>,
+            held ? <span key="m" className="text-xs text-ink-2">{name === "CSMs" ? "as customers grow" : `after ${held}`}</span> : <span key="m" className="text-xs text-ink-2">with this approval</span>,
           ])]}
         />
         {totalOte(plan) > 0 && (
@@ -179,7 +183,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
             {newArr > 0 && (
               <>
                 <dt className="font-medium">What it buys</dt>
-                <dd>About {usd(newArr)} of new ARR, which pays the cost back in {Math.ceil((totalOte(plan) * 1.25) / ((newArr * GROSS_MARGIN) / 12))} months at {pct(GROSS_MARGIN)} gross margin{Math.ceil((totalOte(plan) * 1.25) / ((newArr * GROSS_MARGIN) / 12)) > 18 ? ", over" : ", inside"} the 18-month benchmark. It counts the pay of these hires only, not marketing.</dd>
+                <dd>About {usd(newArr)} of new ARR, which pays back these hires&apos; own cost in {Math.ceil((totalOte(plan) * 1.25) / ((newArr * GROSS_MARGIN) / 12))} months at {pct(GROSS_MARGIN)} gross margin.</dd>
               </>
             )}
             {plan.totalHires > 0 && (
@@ -191,24 +195,28 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
             {plan.totalHires > 0 && fallback && (
               <>
                 <dt className="font-medium">If the CFO says no</dt>
-                <dd>Fall back to {fallback}: {plans[fallback].totalHires} AEs, {usd(totalOte(plans[fallback]))} of OTE.</dd>
+                <dd>Fall back to {fallback}: {plans[fallback].totalHires} AEs, {usd(totalOte(plans[fallback]))} of OTE. The target drops from {usd(inputs.targetArr)} to {usd(scenarioInputs(base, fallback).targetArr)} of ARR.</dd>
               </>
             )}
           </dl>
         )}
-        <div className="mt-4 border-t border-[#e4e6ea] pt-4">
-          <h3 className="text-sm font-semibold">Fixed assumptions</h3>
-          <dl className="mt-1 divide-y divide-black/5 text-sm">
-            {[
-              ["Ramp to full quota", "month 4; ENT month 5"],
-              ["Solutions engineers", `1 per ${inputs.aesPerSe} MM and ENT AEs`],
-              ["Customers per CSM", SEGS.map((s) => `${s} ${inputs.logosPerCsm[s]}`).join(", ")],
-              ["Loaded cost and gross margin", `1.25x OTE; ${pct(GROSS_MARGIN)}`],
-            ].map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-3 py-1.5"><dt>{k}</dt><dd className="tabular text-right text-ink-2">{v}</dd></div>
-            ))}
-          </dl>
-        </div>
+            <div className="mt-4 border-t border-[#e4e6ea] pt-4">
+              <h3 className="text-sm font-semibold">What moves the plan most</h3>
+              <dl className="tabular mt-1 divide-y divide-black/5 text-sm">
+                {moves.map((m) => (
+                  <div key={m.label} className="flex justify-between gap-3 py-1.5">
+                    <dt>{m.label}</dt>
+                    <dd className="whitespace-nowrap text-right">{m.hires === 0 ? "No change" : `${signed(m.hires)} AE${Math.abs(m.hires) === 1 ? "" : "s"}`}{Math.abs(m.ote) >= 1 && <span className="text-xs text-ink-2">{m.hires === 0 ? "" : ", "}{m.ote < 0 ? "−" : "+"}{usd(Math.abs(m.ote))} OTE</span>}</dd>
+                  </div>
+                ))}
+                {lateCost > 0 && (
+                  <div className="flex justify-between gap-3 py-1.5">
+                    <dt>Hires a month late</dt>
+                    <dd className="whitespace-nowrap text-right">−{usd(lateCost)}<span className="text-xs text-ink-2"> Q1 capacity</span></dd>
+                  </div>
+                )}
+              </dl>
+            </div>
       </Section>
       </div>
         <div className="grid lg:self-start">
@@ -240,7 +248,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 <span className="tabular">{pct(winRate)}</span>
               </div>
               <input id="knob-wr" type="range" min={0.15} max={0.5} step={0.01} value={winRate} aria-valuetext={pct(winRate)} onChange={(e) => set("wr", e.target.value)} className="mt-1 w-full accent-[#257de0]" />
-              <p className="text-xs text-ink-2">Past win rate: {pct(pastWinRate)} (<Link className="text-link hover:underline" href="/analysis/funnel">source</Link>). Changes the pipeline needed, not the hires.</p>
+              <p className="text-xs text-ink-2">Past win rate: {pct(pastWinRate)} (<Link className="text-link hover:underline" href="/analysis/funnel">source</Link>). Moves every segment&apos;s rate by the same points; changes the pipeline needed, not the hires.</p>
             </div>
             </div>
             {changed && (
@@ -248,23 +256,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 Reset drivers to data defaults
               </button>
             )}
-            <div className="relative z-20 border-t border-[#e4e6ea] bg-white pt-4">
-              <h3 className="text-sm font-semibold">What moves the plan most</h3>
-              <dl className="tabular mt-1 divide-y divide-black/5 text-sm">
-                {moves.map((m) => (
-                  <div key={m.label} className="flex justify-between gap-3 py-1.5">
-                    <dt>{m.label}</dt>
-                    <dd className="whitespace-nowrap text-right">{m.hires === 0 ? "No change" : `${signed(m.hires)} AE${Math.abs(m.hires) === 1 ? "" : "s"}`}{Math.abs(m.ote) >= 1 && <span className="text-xs text-ink-2">{m.hires === 0 ? "" : ", "}{m.ote < 0 ? "−" : "+"}{usd(Math.abs(m.ote))} OTE</span>}</dd>
-                  </div>
-                ))}
-                {lateCost > 0 && (
-                  <div className="flex justify-between gap-3 py-1.5">
-                    <dt>Hires a month late</dt>
-                    <dd className="whitespace-nowrap text-right">−{usd(lateCost)}<span className="text-xs text-ink-2"> Q1 capacity</span></dd>
-                  </div>
-                )}
-              </dl>
-            </div>
+            <p className="relative z-20 border-t border-[#e4e6ea] bg-white pt-4 text-xs text-ink-2"><span className="font-medium text-ink">Fixed: </span>full quota from month 4 (ENT month 5); 1 SE per {inputs.aesPerSe} MM and ENT AEs; {SEGS.map((x) => `${inputs.logosPerCsm[x]} ${x}`).join(", ")} customers per CSM; loaded cost 1.25x OTE; {pct(GROSS_MARGIN)} gross margin.</p>
           </div>
         </Section>
         </div>
@@ -273,8 +265,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
       {/* 2. How the plan adds up */}
       <Section
         title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? plan.totalHires && capData.some((d) => d.existing + d.hires < d.needed - 1000) ? "capacity covers it once hires ramp" : plan.totalHires ? "capacity covers it all year" : "today's capacity covers it" : "hiring can't close the gap at this pace"}`}
-        subtitle={`At a ${pct(winRate)} win rate the plan needs ${usd(weeklyNeed)} of SQOs a week, against ${usd(createdPerWeek)} now.`}
-        takeaway={weeklyNeed > createdPerWeek ? `Do: agree who adds the missing ${usd(weeklyNeed - createdPerWeek)} of SQOs a week, split across AE outbound, SDRs and partners.${capData[0].existing + capData[0].hires < capData[0].needed - 1000 ? ` Move ${usd(capData[0].needed - capData[0].existing - capData[0].hires)} of Q1 target into later quarters, as new hires are still ramping.` : ""} Owner: Lena Park, Sam Ortiz and Grace Liu, with Ben Carter (SDRs) and Nadia Reyes (partners), by December 1.` : undefined}
+        subtitle={`At segment win rates (${rates}) the plan needs ${usd(weeklyNeed)} of new qualified pipeline a week, against ${usd(createdPerWeek)} now.`}
+        takeaway={weeklyNeed > createdPerWeek ? `Do: agree who adds the missing ${usd(weeklyNeed - createdPerWeek)} of qualified pipeline a week, split across AE outbound, SDRs and partners.${capData[0].existing + capData[0].hires < capData[0].needed - 1000 ? ` Move ${usd(capData[0].needed - capData[0].existing - capData[0].hires)} of Q1 target into later quarters, as new hires are still ramping.` : ""} Owner: Lena Park, Sam Ortiz and Grace Liu, with Ben Carter (SDRs) and Nadia Reyes (partners), by December 1.` : undefined}
       >
         <h3 className="text-sm font-semibold">Quota capacity by quarter vs quota needed</h3>
         <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />
@@ -304,9 +296,9 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                       ["SE hires", (n: ScenarioName) => plans[n].seHires, (v: number) => String(v)],
                       ["CSM hires", (n: ScenarioName) => plans[n].csmHires, (v: number) => String(v)],
                       ["Fully loaded cost a year", (n: ScenarioName) => totalOte(plans[n]) * 1.25, (v: number) => usd(v)],
-                      ["Payback, months (aim: 18)", (n: ScenarioName) => { const gain = plans[n].segments.reduce((a, x) => a + x.capacity - x.existingCapacity, 0) * scenarioInputs(base, n).attainmentFactor; return gain > 0 ? Math.ceil((totalOte(plans[n]) * 1.25) / ((gain * GROSS_MARGIN) / 12)) : 0; }, (v: number) => (v ? String(v) : "–")],
+                      ["Hire payback, months", (n: ScenarioName) => { const gain = plans[n].segments.reduce((a, x) => a + x.capacity - x.existingCapacity, 0) * scenarioInputs(base, n).attainmentFactor; return gain > 0 ? Math.ceil((totalOte(plans[n]) * 1.25) / ((gain * GROSS_MARGIN) / 12)) : 0; }, (v: number) => (v ? String(v) : "–")],
                       ["New-logo ARR needed", (n: ScenarioName) => plans[n].newLogoNeeded, (v: number) => usd(v)],
-                      ["Qualified pipeline needed", (n: ScenarioName) => plans[n].newLogoNeeded / winRate, (v: number) => usd(v)],
+                      ["Qualified pipeline needed", (n: ScenarioName) => pipeNeed(plans[n]), (v: number) => usd(v)],
                       ["Target ARR", (n: ScenarioName) => scenarioInputs(base, n).targetArr, (v: number) => usd(v)],
                       ["Net dollar retention", (n: ScenarioName) => scenarioInputs(base, n).nrr, (v: number) => pct(v)],
                       ["Expected attainment", (n: ScenarioName) => scenarioInputs(base, n).attainmentFactor, (v: number) => pct(v)],
@@ -333,7 +325,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                 </tbody>
               </table>
             </ScrollArea>
-            <p className="mt-2 text-xs text-ink-2">Qualified pipeline needed = new-logo ARR ÷ the win rate of {pct(winRate)}.</p>
+            <p className="mt-2 text-xs text-ink-2">Hire payback counts the new hires&apos; cost only. Qualified pipeline needed = each segment&apos;s new-logo ARR ÷ its win rate.</p>
             </div>
             <div>
             <h3 className="text-sm font-semibold">
@@ -361,7 +353,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, fy26NewLogo
                     const status = (x: typeof t) => <Pill tone={x.status === "met" ? (x.scenario === "Conservative" ? "bad" : "good") : x.status === "near" ? "warn" : "neutral"}>{x.status === "met" ? "Triggered" : x.status === "near" ? "Within 10%" : "Not triggered"}</Pill>;
                     return (
                       <tr key={t.scenario + t.label} className="border-b border-black/5">
-                        <td className="h-9 px-2 py-1 sm:px-3">{t.scenario}<span className="block text-xs text-ink-2">if {/coverage/i.test(t.label) ? <Link className="!inline text-link hover:underline" href="/pipeline#coverage">{t.label}</Link> : t.label} {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</span><span className="mt-1 block sm:hidden">{status(t)}</span></td>
+                        <td className="h-9 px-2 py-1 sm:px-3">{t.scenario}<span className="block text-xs text-ink-2">if <Link className="!inline text-link hover:underline" href={/coverage|win rate/i.test(t.label) ? "/pipeline#coverage" : /partner/i.test(t.label) ? "/analysis/funnel" : /pace|FY26/i.test(t.label) ? "/analysis/reps#attainment" : "/pipeline#forecast"}>{t.label}</Link> {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</span><span className="mt-1 block sm:hidden">{status(t)}</span></td>
                         <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={t.actual} max={t.threshold * 1.5} target={t.threshold} text={f(t.actual)} /><span className="block text-xs text-ink-2">{gap(t)}</span></td>
                         <td className="hidden h-9 px-2 py-1 text-right sm:table-cell sm:px-3">{status(t)}</td>
                       </tr>

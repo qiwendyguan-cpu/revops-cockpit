@@ -95,7 +95,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     const soon = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate <= CALL_DATE).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 2).map((o) => (twice.has(o.accountName) ? `${o.accountName} (${o.oppId})` : o.accountName));
     risks.push({
       id: `coverage-${s.segment}`,
-      action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} sign by Wednesday; bring` : "Bring"} close plans for the three largest deals Thursday` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
+      action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} sign by Wednesday; bring` : "Bring"} close plans for ${lead.join(", ").replace(/, ([^,]*)$/, " and $1")} Thursday` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
@@ -164,7 +164,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       rule: `Fires when a rep in their first 180 days holds < ${RULES.ramp.share * 100}% of their ramp SQO target.`,
       recommendation: `Tie the rest of the draw to qualified opportunities (conditional draw); route the next 4 ${r.segment} inbound leads to ${r.repName.split(" ")[0]} and pair with a tenured AE on discovery calls.`,
       owner: managerOf(r.segment),
-      timing: "Next 30 days",
+      timing: callDay(-1),
       evidenceHref: dealsHref({ owner: r.repId, type: "New Logo", sqo: "1", title: `${r.repName}: SQOs so far (ramp target ${r.ramp!.target})` }),
       evidenceLabel: `${r.repName.split(" ")[0]}'s deals`,
       cta: `See ${r.repName.split(" ")[0]}'s SQOs`,

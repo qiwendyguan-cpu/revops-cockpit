@@ -166,14 +166,20 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           </table>
         </ScrollArea>
         <h3 className="mt-6 text-sm font-semibold">Three asks for Thursday&apos;s call</h3>
-        <ul className="mt-1 list-disc space-y-1 pl-4 text-sm max-sm:leading-7">
+        <ul className="mt-1 list-disc space-y-1 pl-4 text-sm max-sm:space-y-2 max-sm:leading-6 max-sm:[&_a]:py-1">
           {w.segments.filter((x) => x.commit > x.winRateForecast * 1.05).map((x) => (
             <li key={x.segment}><span className="font-medium">{MANAGERS[x.segment]}</span> defends {joined(commitDeals(x.segment))}: {x.segment} commit is {usd(x.commit - x.winRateForecast)} above what past win rates support.</li>
           ))}
           <li><span className="font-medium">{MANAGERS[leaning]}</span> says which of {joined(bestCase)} are real.</li>
           <li><span className="font-medium">{[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}</span> fill in the fields behind <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link>.</li>
         </ul>
-        <SourceNote>Forecast = won deals plus every open deal at its segment&apos;s past win rate. It missed by {span(record.map((b) => b.winRateError))} in the last three quarters (<Link className="text-link hover:underline" href="#accuracy">track record</Link>).</SourceNote>
+        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
+        <p className="mb-3 mt-0.5 max-w-[115ch] text-sm">Every open deal gets its segment&apos;s past win rate, whatever its stage. That missed by {span(record.map((b) => b.winRateError))}; weighting by stage missed by {span(record.map((b) => b.error))}. <span className="text-ink-2">All segments, rebuilt at week 7 of each quarter. Bars run to 60% either side of actual.</span></p>
+        <SimpleTable
+          phoneHide={[2, 3, 4]}
+          head={["Quarter", { label: "Forecast error", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
+          rows={record.map((b) => [<span key="q">{b.quarter}</span>, <span key="f"><span className="mr-1 inline-block w-8 text-left text-xs text-ink-2 sm:hidden">Ours</span><ZeroBar wide value={b.winRateError} max={0.6} text={miss(b.winRateError)} /><span className="mt-1 block sm:hidden"><span className="mr-1 inline-block w-8 text-left text-xs text-ink-2">CRM</span><ZeroBar value={b.error} max={0.6} text={miss(b.error)} /></span></span>, <ZeroBar key="c" wide value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
+        />
       </Section>
 
       {/* Coverage */}
@@ -184,7 +190,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           return short.length ? short.map((x) => `${x.segment} has ${ratioX(x.coverage)} coverage and needs ${ratioX(need(x))}`).join("; ") : "Every segment has the coverage it needs";
         })()}
         subtitle={`Q4 pipeline added a week over the last month: ${byShortfall.map((s) => `${s.segment} ${usd(s.pace.runRate)}`).join(", ")}.`}
-        takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} bring a Q1 pipeline plan to the next weekly review; pipeline created now rarely closes in Q4.`}
+        takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} bring a Q1 pipeline plan by Friday, November 20; pipeline created now rarely closes in Q4.`}
       >
         <ScrollArea label="Coverage by segment">
           <table className="phone-2 tabular w-full min-w-max text-sm">
@@ -267,10 +273,10 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   <td className="px-2 py-1 font-medium sm:px-3">
                     <L strong href={oneOnOne(r.repId, r.repName)}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
-                    <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{todo.get(r.repId)}{r.flags.includes("Loose qualification") ? `; overstated, nearer ${pct(nearer(r.repId, r.projectedAttainment, r.winRateForecast))}` : ""}. Forecast {usd(r.winRateForecast)}</span>
+                    <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{todo.get(r.repId)}{r.flags.includes("Loose qualification") ? `; !\u00a0overstated, nearer ${pct(nearer(r.repId, r.projectedAttainment, r.winRateForecast))}` : ""}. Forecast {usd(r.winRateForecast)}</span>
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3">
-                    <AttBar value={r.projectedAttainment} tone={r.flags.includes("Loose qualification") ? "warn" : undefined} />
+                    <AttBar value={r.projectedAttainment} tone={r.flags.includes("Loose qualification") ? "good" : undefined} />
                   </td>
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
                     {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">{todo.get(r.repId)}</span> : <L href={nextDeal.get(r.repId) ? `/deals/${nextDeal.get(r.repId)!.oppId}` : coach.get(r.repId)?.text === "Review recent losses" ? dealsHref({ owner: r.repId, status: "lost", type: "New Logo", title: `${r.repName}: lost deals` }) : oneOnOne(r.repId, r.repName)}>{todo.get(r.repId)}</L>}
@@ -339,13 +345,6 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         )}
         {seg && wf.steps.some((x) => !x.amount) && <p className="mt-2 text-xs text-ink-2">No change from: {wf.steps.filter((x) => !x.amount).map((x) => x.step.toLowerCase()).join(", ")}.</p>}
         {stayed > 0 && <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{stayed} more {stayed === 1 ? "deal" : "deals"} pushed the date but {stayed === 1 ? "stays" : "stay"} in Q4.</p>}
-        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
-        <p className="mb-3 mt-0.5 max-w-[115ch] text-sm">That is why the forecast leaves deal stage out: stage weights missed by {span(record.map((b) => b.error))}, past win rates by {span(record.map((b) => b.winRateError))}. <span className="text-ink-2">All segments, rebuilt at week 7 of each quarter. Bars run to 60% either side of actual.</span></p>
-        <SimpleTable
-          phoneHide={[2, 3, 4]}
-          head={["Quarter", { label: "Forecast error", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
-          rows={record.map((b) => [<span key="q">{b.quarter}</span>, <span key="f"><span className="mr-2 text-xs text-ink-2 sm:hidden">Ours</span><ZeroBar value={b.winRateError} max={0.6} text={miss(b.winRateError)} /><span className="mt-1 block sm:hidden"><span className="mr-2 text-xs text-ink-2">CRM</span><ZeroBar value={b.error} max={0.6} text={miss(b.error)} /></span></span>, <ZeroBar key="c" value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
-        />
       </Section>
     </div>
   );

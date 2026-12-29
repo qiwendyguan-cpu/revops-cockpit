@@ -75,10 +75,10 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
 
       <ol aria-label={`${g.key} funnel: ${stages.map((s) => `${s.label} ${s.value}`).join(", ")}`} className="mt-3 flex flex-col items-stretch md:flex-row md:items-center">
         {stages.map((s, k) => (
-          <li key={s.label} className={`flex flex-col items-stretch md:flex-row md:items-center ${k === stages.length - 1 ? "md:flex-[0.68]" : "md:flex-1"}`}>
+          <li key={s.label} className={`flex flex-col items-stretch md:flex-row md:items-center ${k === stages.length - 1 ? "md:w-[calc((100%-324px)/4)]" : "md:w-[calc((100%-324px)/4+108px)]"}`}>
             {/* The arrow: a chevron pointing right on desktop, down on phones */}
             <div
-              className={`relative flex min-h-[84px] flex-1 flex-col items-center justify-center px-6 py-3 text-center text-white
+              className={`relative flex min-h-[84px] min-w-0 flex-1 flex-col items-center justify-center px-6 py-3 text-center text-white
                 [clip-path:polygon(0_0,100%_0,100%_78%,50%_100%,0_78%)]
                 md:min-h-[84px] md:py-0 ${k > 0 ? "pt-7" : ""} ${k === 0 ? "md:[clip-path:polygon(0_0,88%_0,100%_50%,88%_100%,0_100%)] md:rounded-l-lg" : "md:[clip-path:polygon(0_0,88%_0,100%_50%,88%_100%,0_100%,12%_50%)] md:pl-[9%]"}`}
               style={{ background: FILL[k] }}
@@ -90,8 +90,8 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
             {/* Conversion badge between this arrow and the next */}
             {k < rates.length && (
               <div className="z-10 -my-3 flex justify-center md:mx-1.5 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
-                <span className={`rounded-xl border border-black/10 bg-white px-2.5 py-1.5 text-center md:min-w-[92px] text-xs`}>
-                  <span className="tabular block text-[16px] font-semibold leading-tight text-ink">{pct(rates[k].value)}</span>
+                <span className={`rounded-xl border border-black/10 bg-white px-2.5 py-1.5 text-center md:w-24 md:px-1 text-xs`}>
+                  <span className="tabular block text-[18px] font-semibold leading-tight text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
                   <span className="block text-ink-2">{g.key === "All" ? best : "all"} {pct([ref.leadToSql, ref.sqlToSqo, ref.winRate][k])}</span>
                 </span>
