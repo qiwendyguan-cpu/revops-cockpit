@@ -187,8 +187,8 @@ export interface Guardrail {
 export function guardrails(c: CompInputs, costOfSales: number): Guardrail[] {
   const { baseRate, accelRate } = planBasics(c);
   return [
-    { label: "Quota ÷ OTE between 4x and 6x", ok: c.quotaMultiple >= 4 && c.quotaMultiple <= 6, detail: `${+c.quotaMultiple.toFixed(2)}x` },
-    { label: "Accelerator ≤ 3x base rate", ok: c.acceleratorMultiple <= 3, detail: `${(accelRate * 100).toFixed(1)}% vs ${(baseRate * 100).toFixed(1)}% base` },
+    { label: "Quota-to-OTE ratio between 4x and 6x", ok: c.quotaMultiple >= 4 && c.quotaMultiple <= 6, detail: `${+c.quotaMultiple.toFixed(2)}x` },
+    { label: "Accelerator ≤ 3x base rate", ok: c.acceleratorMultiple <= 3, detail: `${+(accelRate / baseRate).toFixed(2)}x` },
     { label: "Variable cost of sales ≤ 15% of new ARR", ok: costOfSales <= 0.15, detail: `${(costOfSales * 100).toFixed(1)}%` },
     { label: "Pay mix between 40/60 and 60/40", ok: c.baseShare >= 0.4 && c.baseShare <= 0.6, detail: `${Math.round(c.baseShare * 100)}/${Math.round((1 - c.baseShare) * 100)}` },
   ];

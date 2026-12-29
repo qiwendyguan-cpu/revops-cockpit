@@ -77,6 +77,7 @@ export default async function DataQualityPage() {
                       const role = ds.reps.find((x) => x.repId === r.ownerId)?.role;
                       return role && role !== "AE" ? <span className="ml-1 hidden text-xs font-normal text-ink-2 sm:inline">{role}</span> : null;
                     })()}
+                    {r.openAtRisk > 0 && <span className="block text-xs font-normal text-ink-2 sm:hidden">{usd(r.openAtRisk)} late-stage</span>}
                   </td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} lowerIsBetter tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="num-link" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
@@ -84,8 +85,8 @@ export default async function DataQualityPage() {
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
                 {i === worst.length - 1 && worst.length > 1 && (
-                  <tr className="band border-b border-black/10 bg-[#f1f3f6] font-medium [--band:#f1f3f6]">
-                    <td className="h-9 px-2 py-1 sm:px-3">These {worst.length}</td>
+                  <tr className="border-b border-black/10 bg-[#f1f3f6] font-medium">
+                    <td className="h-9 px-2 py-1 sm:px-3">These {worst.length}<span className="block text-xs font-normal text-ink-2 sm:hidden">{usd(atRisk)} late-stage</span></td>
                     <td className="h-9 px-2 py-1" />
                     <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(atRisk)}</td>
                     <td className="h-9 px-2 py-1 text-right sm:px-3">{worst.reduce((a, x) => a + gaps(x.ownerId), 0)}</td>
@@ -125,8 +126,8 @@ export default async function DataQualityPage() {
       {/* 3. AI second opinion */}
       <Section
         id="ai-review"
-        title="Second opinion: fields that pass the rule but contradict the deal"
-        subtitle="The placeholder rule can't tell whether a filled field is believable. This review proposes flags with a reason; a person accepts or rejects each one."
+        title="Deal fields that don't add up"
+        subtitle="A second opinion on fields that pass the placeholder rule but contradict the deal. A person accepts or rejects each flag."
         takeaway="Do: run this before each forecast call and ask the owner about every flag you accept. Owner: RevOps, every Wednesday."
       >
         <DqReview />

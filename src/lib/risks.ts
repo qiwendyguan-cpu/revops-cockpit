@@ -93,7 +93,7 @@ export function computeRisks(ds: Dataset): Risk[] {
     const soon = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate <= CALL_DATE).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 2).map((o) => o.accountName);
     risks.push({
       id: `coverage-${s.segment}`,
-      action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} will sign before the call, then put a` : "Put a"} close plan and an executive sponsor on ${lead[0]}, ${lead[1]} and ${lead[2]}` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
+      action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} will sign before the call, then put a` : "Put a"} close plan and an executive sponsor on the three largest deals` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",

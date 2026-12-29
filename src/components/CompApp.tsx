@@ -19,7 +19,7 @@ export interface CompRep {
 
 const KNOBS: { key: string; field: keyof CompInputs; label: string; min: number; max: number; step: number; fmt: (v: number) => string }[] = [
   { key: "mix", field: "baseShare", label: "Base share of OTE", min: 0.3, max: 0.7, step: 0.05, fmt: (v) => `${Math.round(v * 100)}/${Math.round((1 - v) * 100)}` },
-  { key: "qm", field: "quotaMultiple", label: "Quota ÷ OTE", min: 3, max: 7, step: 0.25, fmt: (v) => `${v.toFixed(2)}x` },
+  { key: "qm", field: "quotaMultiple", label: "Quota-to-OTE ratio", min: 3, max: 7, step: 0.25, fmt: (v) => `${v.toFixed(2)}x` },
   { key: "acc", field: "acceleratorMultiple", label: "Accelerator above 100%", min: 1, max: 3, step: 0.25, fmt: (v) => `${v.toFixed(2)}x` },
   { key: "racc", field: "rollingAcceleratorMultiple", label: "In-year accelerator", min: 1, max: 2.5, step: 0.25, fmt: (v) => `${v.toFixed(2)}x` },
 ];
@@ -123,7 +123,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         <SimpleTable
           rightFrom={1}
           phoneHide={[2, 4]}
-          head={["Quota ÷ OTE", "At quota", "Commission", "Change", "% of ARR"]}
+          head={["Quota to OTE", "At quota", "Commission", "Change", "% of ARR"]}
           highlight={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).indexOf(c.quotaMultiple)}
           rows={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).map((m) => {
             const t = teamOn({ ...c, quotaMultiple: m });
@@ -133,11 +133,11 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
           })}
         />
         <h3 className="mt-6 text-sm font-semibold">Plan checks</h3>
-        <dl className="mt-2 grid gap-x-10 gap-y-3 text-sm sm:grid-cols-2">
+        <dl className="mt-1 divide-y divide-black/5 text-sm">
           {rails.map((g) => (
-            <div key={g.label}>
-              <dt className="text-xs text-ink-2">{g.label}</dt>
-              <dd className="tabular mt-0.5 font-medium">
+            <div key={g.label} className="flex items-center justify-between gap-3 py-1.5">
+              <dt>{g.label}</dt>
+              <dd className="tabular whitespace-nowrap font-medium">
                 <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
               </dd>
             </div>
@@ -146,7 +146,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
         </div>
           <div>
             <h3 className="text-sm font-semibold">By AE on this design</h3>
-            <SimpleTable rightFrom={1} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment} max={1.2}  />, usd(t.commission), usd(t.booked)])} />
+            <SimpleTable rightFrom={1} head={["AE", "Attainment (line = quota)", { label: "Commission", metric: "commission" }, { label: "Bookings", metric: "bookings" }]} rows={[...team].sort((x, y) => y.attainment - x.attainment).map((t) => [<span key="n">{t.r.repName}<span className="block text-xs text-ink-2 sm:hidden">{usd(t.commission)} commission</span></span>, <AttBar key="a" value={t.attainment}  />, usd(t.commission), usd(t.booked)])} />
           </div>
         </div>
         <SourceNote>✕ is under 75% of quota, ! is under 97%. If every AE hit 100%, commission would be {usd(atPlan.commission)}, or {pct(atPlan.commission / atPlan.quota, 1)} of new ARR. Attainment uses a full-year quota; Rep performance uses ramped quota to date, so AEs hired this year read higher there.</SourceNote>

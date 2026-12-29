@@ -63,7 +63,7 @@ export default async function Home() {
           );
         })()}
         {w.commit.now < w.forecast.value && (
-          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? `Even the high end, ${usd(w.forecast.high)}, misses quota. ` : ""}<span className="text-ink-2">Your call before Thursday&apos;s forecast call.</span></p>
+          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end of the range misses quota. " : ""}<span className="text-ink-2">Your call before Thursday&apos;s forecast call.</span></p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
@@ -79,7 +79,7 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
-              <Pill tone={k === 0 ? "bad" : "neutral"} title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.id.startsWith("coverage-") ? "Biggest gap" : r.impactLabel.split(" (")[0]}</Pill>
+              <Pill tone={k === 0 ? "bad" : "neutral"} title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.id.startsWith("coverage-") ? `${usd(r.impact)} short` : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
             <p className="mt-0.5 text-sm text-ink-2">{r.why}</p>

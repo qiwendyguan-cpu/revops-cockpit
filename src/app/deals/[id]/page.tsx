@@ -104,6 +104,12 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
               </div>
             ))}
           </dl>
+          {nextStep && (
+            <p className="mt-3 border-t border-[#e4e6ea] pt-3 text-sm">
+              <span className="font-medium">Leave the call with: </span>
+              {(() => { const gap = q.fields.find((x) => x.status !== "ok")?.field; return gap ? `${gap} confirmed and a dated next step` : "a dated next step"; })()} by Thursday, or move the close date.
+            </p>
+          )}
         </div>
       )}
 

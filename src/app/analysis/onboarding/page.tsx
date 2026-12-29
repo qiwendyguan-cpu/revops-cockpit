@@ -31,7 +31,7 @@ export default async function OnboardingPage() {
         <Section
           id="open"
           title={`${open.length} customers aren't live yet; ${stalled.length} are stalled with ${usd(stalledArr)} of ARR`}
-          subtitle="Days since close ÷ the segment target; the line marks the target. Stalled = more than 1.5x."
+          subtitle="Days since close ÷ the segment target; the line marks the target. Red = stalled, more than 1.5x."
           takeaway={`Do: the AE and AM call each stalled customer this week and agree a go-live date. Owner: ${[...new Set(stalled.map((o) => repName(o.amId)))].join(" and ")} (AM), reported at the next weekly review.`}
         >
           <SimpleTable
@@ -40,7 +40,7 @@ export default async function OnboardingPage() {
             phoneHide={[2, 3]}
             rows={late.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[o.status, o.blocker].filter(Boolean).join(" · ")}</span></span>,
-              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} lowerIsBetter text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
+              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} lowerIsBetter={o.status === "Stalled" || "amber"} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
               o.status === "Stalled" ? <Pill key="s" tone="bad">{o.status}</Pill> : o.status,
               o.blocker ?? "–",
               `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
@@ -56,23 +56,22 @@ export default async function OnboardingPage() {
           subtitle="Median days to go-live as a multiple of the segment target (SMB 14, MM 30, ENT 60 days). Handoff complete = the AE filled the handoff note at Closed Won."
           takeaway={`Do: make the handoff note a required step for Closed Won, accepted by the AM within two days. Owner: RevOps, live by December 1. ${withNotes.stalled === 0 ? `All ${without.stalled} stalled onboardings` : `${without.stalled} of ${without.stalled + withNotes.stalled} stalled onboardings`} had an incomplete handoff.`}
         >
-          <div className="grid gap-y-6">
+          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
           <div>
           <h3 className="text-sm font-semibold">Go-live by handoff</h3>
           <SimpleTable
-            head={["Handoff", "Median vs target", "Live on time", "Deals", "Stalled now"]}
+            head={["Handoff", "Median vs target", "Live on time", "Stalled now"]}
             rows={[withNotes, without].map((r) => [
-              r.complete ? "Complete" : "Incomplete",
+              <span key="n">{r.complete ? "Complete" : "Incomplete"}<span className="block text-xs text-ink-2">{r.deals} deals</span></span>,
               <CellBar key="m" value={r.medianDaysVsTarget ?? 0} max={2.5} target={1} lowerIsBetter text={`${(r.medianDaysVsTarget ?? 0).toFixed(2)}x`} />,
               <Pill key="o" tone={(r.onTime ?? 0) >= 0.6 ? "good" : (r.onTime ?? 0) >= 0.3 ? "warn" : "bad"}>{pct(r.onTime)}</Pill>,
-              r.deals,
               r.stalled,
             ])}
           />
           </div>
           <div>
           <h3 className="text-sm font-semibold">Handoff completion by AE</h3>
-          <div className="max-w-[720px]"><SimpleTable
+          <SimpleTable
             head={["AE", "Complete handoffs", "Missing notes", "Deals"]}
             rows={byAe.map((a) => [
               <Link key="n" className="text-link hover:underline" href={oneOnOne(ds.reps.find((r) => r.repName === a.repName)!.repId, a.repName)}>{a.repName}</Link>,
@@ -80,7 +79,7 @@ export default async function OnboardingPage() {
               a.missing.length ? <Link key="m" className="num-link" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.missing.length}</Link> : 0,
               a.deals,
             ])}
-          /></div>
+          />
           <SourceNote>The line marks the 85% goal. Red = under 50%, amber = under the goal.</SourceNote>
           </div>
           </div>

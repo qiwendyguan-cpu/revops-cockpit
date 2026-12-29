@@ -68,20 +68,21 @@ export default async function RepsPage() {
               <h3 className="text-sm font-semibold">AEs by FY2026 attainment</h3>
               <CountBars label="Number of AEs in each attainment band" name="AEs" data={dist.bands.map((b) => ({ label: b.label, value: b.reps.length, names: b.reps }))} highlight="100%+" target={{ value: Math.ceil(dist.measured * 0.6), text: `Healthy: ${Math.ceil(dist.measured * 0.6)}+` }} />
             </div>
-            <p className="mt-3 text-sm">
-              <span className="font-medium">Hired this year: </span>
-              {ramp.newHires.map((h) => `${h.repName} (${shortDate(h.hireDate)}) took ${h.daysToFirstSqo ?? "–"} days to a first SQO and ${h.daysToFirstWin ? `${h.daysToFirstWin} to a first win` : "has no win yet"}`).join("; ")}.
-            </p>
+            <h3 className="mt-5 text-sm font-semibold">Hired this year</h3>
+            <SimpleTable
+              head={["AE", "Started", "Days to first SQO", "Days to first win"]}
+              rows={ramp.newHires.map((h) => [h.repName, shortDate(h.hireDate).split(",")[0], h.daysToFirstSqo ?? "–", h.daysToFirstWin ?? "No win yet"])}
+            />
           </div>
         </Section>
 
         <Section
           id="sdrs"
-          title={(low.heldRate ?? 1) < 0.7 ? `One SDR's meetings are held only ${pct(low.heldRate)} of the time, against ${pct(othersRate)} for the rest` : `SDR meetings are held ${pct(othersRate)} of the time`}
+          title={(low.heldRate ?? 1) < 0.7 ? `${low.repName}'s meetings are held only ${pct(low.heldRate)} of the time, against ${pct(othersRate)} for the rest` : `SDR meetings are held ${pct(othersRate)} of the time`}
           subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks. The line marks the 75% goal; red is under 65%.`}
           takeaway={`Do: pay SDRs on meetings held, not booked, and confirm each meeting the day before. Owner: ${MANAGERS.SDR} (SDR manager), from next month's plan.`}
         >
-          <div className="max-w-[720px]"><SimpleTable
+          <SimpleTable
             head={["SDR", "Held rate", "Booked", "Held"]}
             rows={sdrs.map((s) => [
               <span key="n" className="sm:inline-block sm:min-w-[200px]">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
@@ -89,7 +90,7 @@ export default async function RepsPage() {
               s.booked,
               s.held,
             ])}
-          /></div>
+          />
         </Section>
       </div>
     </>

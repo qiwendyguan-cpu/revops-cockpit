@@ -130,16 +130,16 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={generate} disabled={loading} className="rounded-md border border-ink px-3 py-1.5 text-xs font-medium disabled:opacity-50">
+        <button type="button" onClick={generate} disabled={loading} className="rounded-md border border-ink inline-flex h-7 items-center px-3 text-xs font-medium disabled:opacity-50">
           {loading ? "Writing…" : result.source === "claude" ? "Regenerate with Claude" : "Write with Claude"}
         </button>
-        <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
+        <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 inline-flex h-7 items-center px-3 text-xs font-medium">
           Approve summary
         </button>
-        <button type="button" onClick={() => decide("rejected")} className="rounded-md border border-black/15 px-3 py-1.5 text-xs font-medium">
+        <button type="button" onClick={() => decide("rejected")} className="rounded-md border border-black/15 inline-flex h-7 items-center px-3 text-xs font-medium">
           Reject summary
         </button>
-        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md px-2 py-1.5 text-xs font-medium text-link">
+        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md inline-flex h-7 items-center px-2 text-xs font-medium text-link">
           {showInputs ? "Hide inputs" : "View inputs"}
         </button>
       </div>

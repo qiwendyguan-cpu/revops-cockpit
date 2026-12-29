@@ -255,7 +255,7 @@ export function sensitivity(i: PlannerInputs, existing: ExistingAe[], customers:
     { driver: "Target ARR", apply: (x, f) => ({ ...x, targetArr: x.targetArr * f }) },
     { driver: "Net dollar retention", apply: (x, f) => ({ ...x, nrr: x.nrr * f }) },
     { driver: "Attainment factor", apply: (x, f) => ({ ...x, attainmentFactor: x.attainmentFactor * f }) },
-    { driver: "Quota ÷ OTE", apply: (x, f) => ({ ...x, quotaMultiple: x.quotaMultiple * f }) },
+    { driver: "Quota-to-OTE ratio", apply: (x, f) => ({ ...x, quotaMultiple: x.quotaMultiple * f }) },
     { driver: "AE attrition", apply: (x, f) => ({ ...x, attritionAnnual: x.attritionAnnual * f }) },
   ];
   return drivers

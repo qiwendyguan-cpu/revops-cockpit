@@ -44,7 +44,7 @@ export function DqReview() {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="order-last rounded-full bg-black/5 px-2 py-0.5 text-xs font-medium text-ink-2"><span aria-hidden>• </span>Proposed, not applied</span>
+        <span className="order-last rounded-full bg-black/5 px-2 py-0.5 text-xs font-medium text-ink-2"><span aria-hidden>• </span>Shown on deals; not in the CRM</span>
         <button type="button" onClick={run} disabled={loading} className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
           {loading ? "Reviewing…" : result ? "Run again" : "Review late-stage deals"}
         </button>
@@ -92,7 +92,7 @@ export function DqReview() {
         </ul>
       )}
       <p className="mt-3 text-xs text-ink-2">
-        Scope: open deals at stage 3–4 whose fields all pass the placeholder rule. Decisions stay in this browser; nothing edits the CRM.
+        Scope: open deals in POC or Proposal whose fields all pass the placeholder rule. Decisions stay in this browser; nothing edits the CRM.
       </p>
     </div>
   );

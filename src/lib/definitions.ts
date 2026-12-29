@@ -171,7 +171,7 @@ export const METRICS = {
     source: "planner.ts",
   },
   quotaMultiple: {
-    label: "Quota ÷ OTE",
+    label: "Quota-to-OTE ratio",
     definition: "Annual quota as a multiple of on-target earnings. 4–6x is typical: closer to 4 early-stage, 6 once product-market fit is proven.",
     source: "comp.ts",
   },

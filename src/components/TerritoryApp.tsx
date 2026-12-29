@@ -25,7 +25,7 @@ function Diverge({ value }: { value: number }) {
   const half = Math.min(50, (Math.abs(value) / 0.5) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-28">
+      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-24">
         <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
@@ -130,7 +130,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             </thead>
             <tbody>
               {prospects.slice(0, 8).map(({ a, s }) => (
-                <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "band bg-[#e9f2fc]" : "hover:bg-black/[.02]"}`}>
+                <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#e9f2fc]" : "hover:bg-black/[.02]"}`}>
                   <td className="h-9 px-2 py-1 sm:px-3">
                     <button type="button" aria-pressed={sel?.a.accountId === a.accountId} onClick={() => { setSelected(a.accountId); if (window.matchMedia("(max-width: 1023px)").matches) document.getElementById("why-score")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="hit w-full justify-between gap-2 whitespace-nowrap text-left font-medium text-ink">{a.accountName}<span aria-hidden className="text-ink-2">›</span></button>
                   </td>

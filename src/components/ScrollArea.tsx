@@ -32,5 +32,5 @@ export function ScrollArea({ label = "Table", className = "", children }: { labe
       el.removeEventListener("scroll", update);
     };
   }, [label]);
-  return <div ref={ref} className={`bleed overflow-x-auto ${className}`}>{children}</div>;
+  return <div ref={ref} className={`overflow-x-auto ${className}`}>{children}</div>;
 }

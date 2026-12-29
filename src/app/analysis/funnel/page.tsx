@@ -153,8 +153,8 @@ export default async function FunnelPage() {
             <div>
               <h3 className="text-sm font-semibold">Days per step and deal size (won deals)</h3>
               <SimpleTable
-                head={["Segment", "Lead → close, days", "Lead → SQO, days", { label: "SQO → close, days", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }]}
-                rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql !== null && v.sqlToSqo !== null ? v.leadToSql + v.sqlToSqo : "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null)])}
+                head={["Segment", "Lead → close, days", "Lead → SQO, days", { label: "SQO → close, days", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }, "Stale now"]}
+                rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql !== null && v.sqlToSqo !== null ? v.leadToSql + v.sqlToSqo : "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null), (() => { const n = applyDealFilters(ds, { flag: "stale", status: "open", segment: v.segment }).length; return n ? <Link key="st" className="num-link" href={dealsHref({ flag: "stale", status: "open", segment: v.segment, title: `Stale ${v.segment} deals` })}>{n}</Link> : 0; })()])}
               />
             </div>
           </div>

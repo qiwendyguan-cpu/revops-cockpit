@@ -115,7 +115,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 <Th right metric="quota">Quota</Th>
                 <Th right metric="won">Won</Th>
                 <Th right metric="commit">Commit (incl. won)</Th>
-                <Th right metric="bestCase">Best Case</Th>
+                <Th right metric="bestCase">Best Case (incl. Commit)</Th>
               </tr>
             </thead>
             <tbody>
@@ -164,7 +164,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           {loose.map((x) => <li key={x.id}><Link className="text-link hover:underline" href={x.evidenceHref}>{x.title.split("'s ")[0]}</Link>&apos;s forecast is about {usd(x.impact)} too high. {x.owner.split(" ")[0]}: re-qualify the open deals.</li>)}
           <li><Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> has placeholder or blank fields. {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}: fill them in before the call.</li>
         </ul>
-        <SourceNote>{`Won deals plus open deals at each segment's past win rate; ${delta(w.forecast.change)} vs last week. The range is this method's misses in Q1–Q3.`}</SourceNote>
+        <SourceNote>{`Won deals plus every open deal at its segment's past win rate, whatever its stage: weighting by stage missed by more (track record below). ${delta(w.forecast.change)} vs last week. The range is this method's misses in Q1–Q3.`}</SourceNote>
       </Section>
 
       {/* Coverage */}
@@ -174,7 +174,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           const short = byShortfall.filter((x) => (x.coverage ?? 0) < need(x));
           return short.length ? short.map((x) => `${x.segment} has ${ratioX(x.coverage)} coverage and needs ${ratioX(need(x))}`).join("; ") : "Every segment has the coverage it needs";
         })()}
-        takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} work the late-stage deals this quarter and bring a Q1 pipeline plan to the next weekly review. Pipeline created now rarely closes in Q4.`}
+        takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} bring a Q1 pipeline plan to the next weekly review; pipeline created now rarely closes in Q4.`}
       >
         <ScrollArea label="Coverage by segment">
           <table className="tabular w-full min-w-max text-sm">
@@ -295,7 +295,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         id="waterfall"
         title={`${seg ?? "Q4"} pipeline ${moved < 0 ? "fell" : "grew"} ${usd(Math.abs(moved))} this week${pushedOut?.amount ? `; ${usd(pushedOut.amount)} slipped out of Q4` : ""}`}
         subtitle={`Open Q4 new-logo pipeline, ${shortDate("2026-11-06")} to ${shortDate(w.asOf)}. Click a bar for its deals.${axisFrom ? ` The axis starts at ${usd(axisFrom)}.` : ""}`}
-        takeaway={left.length || lostSegs.length ? `Do: ${[left.length ? "get a reason and a dated next step on each slipped deal" : "", lostSegs.length ? "log a loss reason on each lost one" : ""].filter(Boolean).join(", and ")}. Owner: ${[left.length ? `${names(leftSegs)} for slipped deals` : "", lostSegs.length ? `${names(lostSegs)} for losses` : ""].filter(Boolean).join("; ")}, on Thursday's forecast call.` : undefined}
+        takeaway={left.length || lostSegs.length ? `Do: ${[left.length ? "get a reason and a dated next step on each slipped deal" : "", lostSegs.length ? "log a loss reason on each lost one" : ""].filter(Boolean).join(", and ")}. Owner: ${left.length && lostSegs.length && names(leftSegs) === names(lostSegs) ? names(leftSegs) : [left.length ? `${names(leftSegs)} for slipped deals` : "", lostSegs.length ? `${names(lostSegs)} for losses` : ""].filter(Boolean).join("; ")}, on Thursday's forecast call.` : undefined}
         actions={
           <nav aria-label="Segment filter" className="flex gap-1 text-xs">
             {[undefined, ...SEGMENTS].map((s) => (

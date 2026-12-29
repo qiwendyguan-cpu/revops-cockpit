@@ -4,10 +4,11 @@
  * revenue retention (ARR bridge, NRR/GRR, expansion pipeline, churn risk).
  * Everything is computed from the workbook; the only planning input used is gross margin.
  */
+import { GROSS_MARGIN } from "./assumptions";
 import type { Dataset, Opportunity, Segment } from "./dataset";
 import { CURRENT_QUARTER, daysBetween, NEW_LOGO_SOURCES, quarterOf, SEGMENTS, SNAPSHOT } from "./metrics";
 
-export const GROSS_MARGIN = 0.78; // Assumptions sheet: subscription gross margin
+export { GROSS_MARGIN };
 export const WINDOW_START = "2025-11-01"; // trailing-12-month window used by the Retention sheet
 export const FY26_QUARTERS = ["Q1 FY2026", "Q2 FY2026", "Q3 FY2026", "Q4 FY2026"] as const;
 

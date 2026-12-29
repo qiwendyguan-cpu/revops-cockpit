@@ -33,7 +33,7 @@ export function GlossaryList({ terms }: { terms: Term[] }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder={`Search ${terms.length} terms`}
-        className="block h-10 w-full rounded-lg border border-black/15 pl-9 pr-10 text-base sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+        className="block h-10 w-full rounded-md border border-black/15 pl-9 pr-10 text-base sm:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
       {q && <button type="button" aria-label="Clear the search" onClick={() => setQ("")} className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-2 hover:bg-black/5"><X aria-hidden size={16} /></button>}
       </div>

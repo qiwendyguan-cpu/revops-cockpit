@@ -242,7 +242,7 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
             return (
               <g>
                 <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{label2(total)}{!small && short === 0 && d.hires > 0 && <tspan fontWeight={400}>{`, ${label2(d.hires)} from hires`}</tspan>}</text>
-                {short > 1000 && <text x={x + width / 2} y={line - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{small ? `−${money(short)}` : `${money(short)} short`}</text>}
+                {short > 1000 && <text x={x + width / 2} y={line - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{`${money(short)} short`}</text>}
               </g>
             );
           }}

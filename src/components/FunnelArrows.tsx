@@ -82,7 +82,7 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
             {k < rates.length && (
               <div className="z-10 -my-3 flex justify-center md:-mx-3 md:my-0" aria-label={`${rates[k].label}: ${pct(rates[k].value)}`}>
                 <span className={`rounded-full border border-black/10 bg-white px-3 py-1 text-center md:min-w-[92px] text-xs shadow-sm`}>
-                  <span className="tabular block text-sm font-semibold text-ink">{pct(rates[k].value)}</span>
+                  <span className="tabular block text-[16px] font-semibold leading-tight text-ink">{pct(rates[k].value)}</span>
                   <span className="block text-ink-2">{rates[k].label}</span>
                   {g.key !== "All" && <span className="block text-ink-2">all {pct([groups[0].leadToSql, groups[0].sqlToSqo, groups[0].winRate][k])}</span>}
                 </span>
@@ -92,9 +92,9 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
         ))}
       </ol>
 
-      <p className="mt-4 text-sm" aria-live="polite">
-        <span className="font-medium">{pct(g.leadToWon, 1)}</span> of {g.key === "All" ? "all" : g.key} leads become a win.{" "}
-        <Link href={g.href} className="hit font-medium text-link hover:underline">
+      <p className="mt-4 text-[16px]" aria-live="polite">
+        <span className="font-semibold">{pct(g.leadToWon, 1)}</span> of {g.key === "All" ? "all" : g.key} leads become a win.{" "}
+        <Link href={g.href} className="hit text-sm font-medium text-link hover:underline">
           See the deals →
         </Link>
       </p>

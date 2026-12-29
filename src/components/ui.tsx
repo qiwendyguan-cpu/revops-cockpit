@@ -51,11 +51,11 @@ export function Watch({ children }: { children: ReactNode }) {
 export const attTone = (v: number | null | undefined): Tone => ((v ?? 0) >= 0.965 ? "good" : (v ?? 0) >= 0.75 ? "warn" : "bad");
 
 /** A bar left or right of zero, for a miss that can go either way. */
-export function ZeroBar({ value, max, text, strong }: { value: number; max: number; text: string; strong?: boolean }) {
+export function ZeroBar({ value, max, text, strong }: { value: number; max: number; text: ReactNode; strong?: boolean }) {
   const half = Math.min(50, (Math.abs(value) / max) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-28">
+      <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-24">
         <span className="absolute inset-y-0" style={{ background: strong ? "#3f4d63" : "#8b9bb0", width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
@@ -88,14 +88,14 @@ export function AttBar({ value, max = 1.6, strong, tone, phoneBar = true }: { va
 }
 
 /** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
-export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert, reference, lowerIsBetter }: { /** Past the line is bad: that part of the bar turns red. */ lowerIsBetter?: boolean; /** The line is an average or alarm level, not a goal: dashed grey. */ reference?: boolean; /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
+export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert, reference, lowerIsBetter }: { /** Past the line is bad: that part of the bar turns red. */ lowerIsBetter?: boolean | "amber"; /** The line is an average or alarm level, not a goal: dashed grey. */ reference?: boolean; /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
   // The bar shows the amount; a pill on the figure carries the status, as on the AE tables.
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden className={`relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : "#8b9bb0" }} />
-        {lowerIsBetter && target != null && value > target && <span className="absolute inset-y-0 rounded-r-sm bg-[#cf6a6b]" style={{ left: w(target), width: `${Math.min(100, (value / max) * 100) - (target / max) * 100}%` }} />}
+        {lowerIsBetter && target != null && value > target && <span className="absolute inset-y-0 rounded-r-sm" style={{ background: lowerIsBetter === "amber" ? "#d9a441" : "#cf6a6b", left: w(target), width: `${Math.min(100, (value / max) * 100) - (target / max) * 100}%` }} />}
         {target != null && <span className={reference ? "absolute -inset-y-1 border-l-2 border-dashed border-[#5b6675]" : "absolute -inset-y-1 w-0.5 bg-ink"} style={{ left: w(target) }} />}
       </span>
       <span className={`inline-block min-w-[58px] text-right ${alert ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{tone === "bad" ? <Pill tone={tone}>{text}</Pill> : tone === "warn" ? <Watch>{text}</Watch> : text}</span>
@@ -238,7 +238,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "band bg-[#e9f2fc]" : "hover:bg-[#f6f7f9]"}`}>
+            <tr key={i} aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "bg-[#e9f2fc]" : "hover:bg-[#f6f7f9]"}`}>
               {r.map((c, k) => (
                 <td key={k} className={`h-9 px-2 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
                   {c}
@@ -254,7 +254,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
 
 /** Small grey label above a card or a row of cards, as in the reference product UI. */
 export function GroupLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <h2 className={`mb-2 text-sm font-semibold text-ink ${className}`}>{children}</h2>;
+  return <h2 className={`mb-2.5 text-[16px] font-semibold text-ink ${className}`}>{children}</h2>;
 }
 
 export function SourceNote({ children }: { children: ReactNode }) {
