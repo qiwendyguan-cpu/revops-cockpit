@@ -231,10 +231,10 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
           })}
           <Link className={segment(false)} href="/deals?all=1">All deals</Link>
         </div>
-        {f.flag === "pushed" && (
+        {f.flag === "pushed" && !f.owner && deals.length > 1 && (
           <div id="repeat-pushers" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <span className="font-medium text-ink-2">By owner:</span>
-            {repeatPushers(ds).slice(0, 8).map((p) => (
+            {repeatPushers({ ...ds, opportunities: deals }).slice(0, 8).map((p) => (
               <Link key={p.owner} className="hit text-link hover:underline" href={dealsHref({ ids: p.ids, title: `${p.owner}: deals pushed 2+ times` })}>
                 {p.owner} ({p.deals})
               </Link>
