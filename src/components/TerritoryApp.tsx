@@ -28,7 +28,7 @@ function Diverge({ value, after }: { value: number; after?: number }) {
       <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-24">
         <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
-        {after !== undefined && <span className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-ink bg-white" style={{ left: `${50 + Math.max(-50, Math.min(50, (after / 0.5) * 50))}%` }} />}
+        {after !== undefined && <span className="absolute top-1/2 hidden h-2 w-2 sm:block -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-ink bg-white" style={{ left: `${50 + Math.max(-50, Math.min(50, (after / 0.5) * 50))}%` }} />}
       </span>
       <span className="inline-block min-w-[62px] text-right">{Math.abs(value) > 0.15 ? <Watch>{signedPct(value)}</Watch> : signedPct(value)}</span>
     </span>
@@ -71,7 +71,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         takeaway={moves.length ? `Do: have each manager confirm these moves, as scores only partly predict wins. Accounts with an open deal stay where they are. Owner: ${managerOf(segment)}, by December 1.` : undefined}
         subtitle={`Each AE's prospects, scored for account quality, against the ${segment} average.${moves.length ? ` After the moves, books are ${after.cv < 0.05 ? "nearly even" : "closer to even"}.` : ""}`}
         actions={
-          <div role="group" aria-label="Segment" className="flex gap-1 text-xs">
+          <div role="group" aria-label="Segment" className="flex gap-1.5 text-xs">
             {(["SMB", "MM", "ENT"] as Seg[]).map((s) => (
               <button key={s} type="button" aria-pressed={segment === s} onClick={() => set("segment", s === "MM" ? null : s)} className={segmentButton(segment === s)}>
                 {s}
@@ -98,7 +98,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
                 ])}
             />
             <div className="mt-2">
-            <SourceNote>Amber = more than 15% from the average; bars run to 50% either side.{moves.length > 0 && " ○ = after the moves."} Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
+            <SourceNote>Amber = more than 15% from the average; bars run to 50% either side.{moves.length > 0 && <span className="hidden sm:inline"> ○ = after the moves.</span>} Each move takes a prospect from the richest book to the poorest; customers stay with their owner.</SourceNote>
             </div>
           </div>
           <div>
@@ -121,7 +121,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
         <h3 className="mb-2 text-sm font-semibold">Prospects</h3>
-        <ScrollArea label="Prospects">
+        <ScrollArea label="Prospects" className="sm:-mx-3">
           <table data-pad className="phone-2 tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
+import { Crumb } from "@/components/Crumb";
 import { PageHeader, Pill, Th, type Tone } from "@/components/ui";
 import { segment } from "@/lib/controls";
 import { getDataset } from "@/lib/data";
@@ -16,11 +17,15 @@ import type { Opportunity } from "@/lib/dataset";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref, type DealFilters } from "@/lib/links";
 import { winRateForecast } from "@/lib/history";
-import { CURRENT_QUARTER, quarterOf, segmentCoverage, SEGMENTS, stageShort } from "@/lib/metrics";
+import { CURRENT_QUARTER, daysBetween, quarterOf, segmentCoverage, SEGMENTS, SNAPSHOT, stageShort } from "@/lib/metrics";
 import { CALL_DATE, computeRisks, dealFlags, stageAgeP75 } from "@/lib/risks";
 import { MANAGERS } from "@/lib/team";
 
-export const metadata: Metadata = { title: "Deal inspection" };
+export async function generateMetadata({ searchParams }: PageProps<"/deals">): Promise<Metadata> {
+  const { owner, ids } = await searchParams;
+  const rep = owner && !ids ? (await getDataset()).reps.find((r) => r.repId === owner) : undefined;
+  return { title: rep ? `${rep.repName}: 1:1` : "Deal inspection" };
+}
 const PAGE = 150;
 
 export default function DealsPage({ searchParams }: PageProps<"/deals">) {
@@ -134,7 +139,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
     return href === "/deals" ? "/deals?all=1" : href;
   };
   // A quick filter inside a drill narrows it: the title counts what is left and names the filter.
-  const quick = f.ids || f.slipped ? [f.segment, f.status === "open" ? "open" : undefined, f.quarter ? "closing Q4" : undefined, f.forecast, f.flag === "stale" ? "stale" : f.flag === "pushed" ? "pushed 2+ times" : undefined, f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
+  const quick = f.ids || f.slipped ? [f.segment, f.status === "open" ? "open" : undefined, f.quarter && !/quarter|Q4/.test(f.title ?? "") ? "closing Q4" : undefined, f.forecast, f.flag === "stale" ? "stale" : f.flag === "pushed" ? "pushed 2+ times" : undefined, f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
   // The count in a preset title is only true until it is narrowed.
   const drill = f.title && quick.length ? `${f.title.replace(/^The \d+ /, "The ").replace(/^\d+ (\w)/, (_, c: string) => c.toUpperCase())}: ${quick.join(", ")}` : f.title;
   const valueLabel = (k: keyof DealFilters) =>
@@ -161,11 +166,11 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   for (const o of [...defend, ...rest, ...pushedSome]) {
     if (o.isClosed) continue;
     const gap = dealQuality(o).fields.find((x) => x.status !== "ok")?.field;
-    const out = o.forecastCategory === "Commit" ? " by Thursday, or move it out of Commit" : " by the next 1:1";
+    const out = o.forecastCategory === "Commit" ? " by Thursday, or move it out of Commit" : daysBetween(SNAPSHOT, o.closeDate) <= 14 ? " by Thursday, or move the close date" : " by the next 1:1";
     const what = `${o.closeDatePushes > 1 || !gap ? "a dated next step" : `${gap} confirmed`}${out}`;
     outcomes.set(what, [...(outcomes.get(what) ?? []), `${o.accountName} (${usd(o.amount)})`]);
   }
-  const takeaways = [...outcomes].map(([what, names]) => `${names.join(", ").replace(/, ([^,]*)$/, " and $1")}: ${names.length > 1 ? what.replace("move it", "move them") : what}`);
+  const takeaways = [...outcomes].map(([what, names]) => `${names.join(", ").replace(/, ([^,]*)$/, " and $1")}: ${names.length > 1 ? what.replace("move it", "move them").replace("close date", "close dates") : what}`);
   // The headline's own action always comes first.
   const promise = !rep ? "" : ({
     "Agree a 30-day ramp plan": "A 30-day ramp plan with a weekly SQO target, agreed this week",
@@ -193,7 +198,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             </Link>
           )}
         </div>
-        <div className="mt-3 flex items-center gap-x-2 gap-y-1.5 flex-wrap whitespace-nowrap text-xs">
+        <div className="mt-3 flex items-center gap-1.5 flex-wrap whitespace-nowrap text-xs">
           <span className="font-medium text-ink-2">Show:</span>
           {(
             [
@@ -238,12 +243,12 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       {(f.owner || f.ids || f.title) && !isBare && (
         <nav aria-label="Breadcrumb" className="mb-2 text-xs text-ink-2">
           <BackLink fallback="/pipeline" />
-          {rep && !f.ids && <span className="ml-3"><Link className="text-link hover:underline" href="/analysis/reps">Rep performance</Link> › {rep.repName}</span>}
+          {rep && !f.ids && <Crumb name={rep.repName} />}
         </nav>
       )}
       <PageHeader
         title={isBare ? `${flagged} of ${deals.length} open Q4 deals are stale, pushed or weakly qualified` : (drill ?? (rep && !f.ids ? `${rep.repName}: 1:1 view` : plainTitle))}
-        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? `. Commit deals before Thursday's call; the other flagged ones in this week's 1:1s` : flagged ? `; ${flagged} stale, pushed or weakly qualified` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
+        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? `. Commit deals before Thursday's call; the other flagged ones in this week's 1:1s. Largest first in each group` : flagged ? `; ${flagged} stale, pushed or weakly qualified` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
       />
 
       {onlyForecast && !f.owner && !f.segment && (
@@ -345,7 +350,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
                       <div className="min-w-[150px] text-xs text-ink-2 sm:whitespace-nowrap"><span className="hidden sm:inline">{o.oppId} · </span>{o.segment}<span className="hidden sm:inline"> · {o.source}</span><span className="sm:hidden">{f.owner ? "" : ` · ${o.ownerName}`} · {o.isWon ? "Won" : o.isClosed ? "Lost" : stageShort(o.stage)} · <span className="whitespace-nowrap">{o.isClosed ? "closed" : "closes"} {shortDate(o.closeDate).split(",")[0]}</span></span></div>
-                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden"><span className={tone(flags[0]) === "bad" ? "text-[#a32020]" : tone(flags[0]) === "warn" ? "text-[#7a5300]" : "text-ink-2"}>{flags[0].label}</span>{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
+                      {flags.length > 0 && <div className="mt-1 text-xs sm:hidden">{tone(flags[0]) === "neutral" ? <span className="text-ink-2">{flags[0].label}</span> : <Pill tone={tone(flags[0]) as Tone}>{flags[0].label}</Pill>}{flags.length > 1 && <span className="text-ink-2"> +{flags.length - 1}</span>}</div>}
                     </td>
                     <td className="h-9 px-2 py-1 sm:px-3 text-right">
                       {usd(o.amount, { exact: true })}

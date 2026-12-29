@@ -39,8 +39,8 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
   const by = (b?: string) => groups.filter((x) => x.by === b);
   const rows: (FunnelGroup | string)[] = ["By source", ...by("source").sort((x, y) => (y.leadToWon ?? 0) - (x.leadToWon ?? 0)), "By segment", ...by("segment"), ...by()];
   const stages = [
-    { label: "Leads", value: g.leads.toLocaleString("en-US"), sub: "raised a hand or replied" },
-    { label: "SQLs", value: g.sqls.toLocaleString("en-US"), sub: "commercial conversation" },
+    { label: "Leads", value: g.leads.toLocaleString("en-US"), sub: "showed interest" },
+    { label: "SQLs", value: g.sqls.toLocaleString("en-US"), sub: "sales conversation" },
     { label: "SQOs", value: g.sqos.toLocaleString("en-US"), sub: "qualified opportunity" },
     { label: "Won", value: g.won.toLocaleString("en-US"), sub: `${usd(g.wonAmount)} new ARR` },
   ];
@@ -66,7 +66,14 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
         ))}
       </div>
 
-      <ol aria-label={`${g.key} funnel: ${stages.map((s) => `${s.label} ${s.value}`).join(", ")}`} className="mt-4 flex flex-col items-stretch md:flex-row md:items-center">
+      <p className="mt-4 text-sm" aria-live="polite">
+        {g.key === "All" ? <><span className="font-semibold">{pct(g.leadToWon, 1)}</span> of all leads become a win.</> : <>Showing {g.key}: <span className="font-semibold">{pct(g.leadToWon, 1)}</span> of leads become a win, against {pct(groups[0].leadToWon, 1)} overall.</>}{" "}
+        <Link href={g.href} className="hit font-medium text-link hover:underline">
+          See the deals →
+        </Link>
+      </p>
+
+      <ol aria-label={`${g.key} funnel: ${stages.map((s) => `${s.label} ${s.value}`).join(", ")}`} className="mt-3 flex flex-col items-stretch md:flex-row md:items-center">
         {stages.map((s, k) => (
           <li key={s.label} className={`flex flex-col items-stretch md:flex-row md:items-center ${k === stages.length - 1 ? "md:flex-[0.68]" : "md:flex-1"}`}>
             {/* The arrow: a chevron pointing right on desktop, down on phones */}
@@ -77,7 +84,7 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
               style={{ background: FILL[k] }}
             >
               <span className="text-xs font-medium text-white/90">{s.label}</span>
-              <span className="tabular text-[22px] font-semibold leading-tight">{s.value}</span>
+              <span className="tabular text-[24px] font-semibold leading-tight">{s.value}</span>
               <span className="pb-3 text-xs text-white/90 md:pb-0">{s.sub}</span>
             </div>
             {/* Conversion badge between this arrow and the next */}
@@ -93,13 +100,6 @@ export function FunnelArrows({ groups, best }: { groups: FunnelGroup[]; best: st
           </li>
         ))}
       </ol>
-
-      <p className="mt-4 text-[16px]" aria-live="polite">
-        <span className="font-semibold">{pct(g.leadToWon, 1)}</span> of {g.key === "All" ? "all" : g.key} leads become a win.{" "}
-        <Link href={g.href} className="hit text-sm font-medium text-link hover:underline">
-          See the deals →
-        </Link>
-      </p>
 
       <h3 className="mt-6 text-sm font-semibold">Conversion by source and by segment</h3>
       <SimpleTable

@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Narrative } from "@/components/Narrative";
 import { GroupLabel, PageHeader, Pill, Section, type Tone } from "@/components/ui";
@@ -58,7 +58,7 @@ export default async function Home() {
               {/* The names sit under the bar, so the gap is named above it */}
               {w.shortfall > 0 && (
                 <div aria-hidden className="relative h-5 text-xs text-[#a32020]">
-                  {w.forecast.high < w.quota && <span className="absolute right-9 whitespace-nowrap text-ink-2 sm:right-auto sm:left-[var(--low)]" style={{ "--low": at(w.forecast.low) } as CSSProperties}>Forecast range</span>}
+                  {w.forecast.high < w.quota && <span className="absolute right-9 whitespace-nowrap text-ink-2 sm:right-auto sm:left-[var(--high)] sm:-translate-x-full" style={{ "--high": at(w.forecast.high) } as CSSProperties}>Forecast range, high {usd(w.forecast.high)}</span>}
                   <span className="absolute right-0">Gap</span>
                 </div>
               )}
@@ -69,13 +69,13 @@ export default async function Home() {
                 {showCommit && <span className="absolute inset-y-0 bg-[#8b9bb0]" style={{ left: at(w.won.now), width: at(w.commit.now - w.won.now) }} />}
                 {showCommit && <span className="absolute inset-y-0 w-0.5 bg-white" style={{ left: at(w.commit.now) }} />}
                 {/* The range the forecast could land in, so a high end short of quota shows. */}
-                <span className="absolute top-1/2 h-2 -translate-y-1/2 border-x border-ink" style={{ left: at(w.forecast.low), width: at(w.forecast.high - w.forecast.low) }}><span className="absolute inset-x-0 top-1/2 h-px bg-ink" /></span>
+                <span className="absolute top-1/2 h-2 -translate-y-1/2 border-x-2 border-ink" style={{ left: at(w.forecast.low), width: at(w.forecast.high - w.forecast.low) }}><span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-ink" /></span>
                 <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(w.quota) }} />
               </div>
               {/* Each mark is named where it ends; the headline already gives the amounts */}
               <div aria-hidden className="relative mt-2 h-8 text-xs text-ink-2 sm:h-4">
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.won.now) }}>Won<span className="block text-right sm:inline"> {usd(w.won.now)}</span></span>
-                {showCommit && <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.commit.now) }}>Commit<span className="block text-right sm:inline"> {usd(w.commit.now)}</span></span>}
+                {showCommit && <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.commit.now) }}>Commit</span>}
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast<span className="block text-right sm:inline"> {usd(w.forecast.value)}</span></span>
                 <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota<span className="block text-right sm:inline"> {usd(w.quota)}</span></span>
               </div>
@@ -86,9 +86,21 @@ export default async function Home() {
           <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end of the range misses quota. " : ""}<span className="text-ink-2">Your call before Thursday&apos;s forecast call.</span></p>
         )}
         {closers.length > 0 && (
-          <p className="mt-1.5 text-sm">
-            <span className="font-medium">To close the gap: </span>also win {closers.map((o, k) => <Fragment key={o.oppId}>{k ? (k === closers.length - 1 ? " and " : ", ") : ""}<Link href={`/deals/${o.oppId}`} className="text-link hover:underline">{o.accountName}</Link> ({o.ownerName.split(" ")[0]}, {shortDate(o.closeDate).split(",")[0]})</Fragment>)}, the largest deals outside Commit.{unready.length > 0 && ` Qualify ${unready.map((o) => o.accountName).join(" and ")} first.`}
-          </p>
+          <div className="mt-3 text-sm">
+            <p><span className="font-medium">To close the gap: </span>also win these, the largest deals outside Commit.</p>
+            <ul className="mt-1 grid gap-x-10 sm:grid-cols-2">
+              {closers.map((o) => {
+                const gap = dealQuality(o).fields.find((x) => x.status !== "ok")?.field;
+                return (
+                  <li key={o.oppId} className="flex flex-wrap items-center gap-x-2 border-b border-black/5 py-1.5">
+                    <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
+                    <span className="text-ink-2">{o.ownerName.split(" ")[0]}, closes {shortDate(o.closeDate).split(",")[0]}</span>
+                    <span className="ml-auto text-xs">{unready.includes(o) ? <Pill tone="warn">Qualify first</Pill> : <span className="text-ink-2">{gap ? `Confirm ${gap}` : "Get a dated next step"}</span>}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
@@ -129,7 +141,7 @@ export default async function Home() {
           {[...structural].sort((a, b) => rank(a.timing) - rank(b.timing)).map((r) => (
             <li key={r.id} className="flex flex-col items-start">
               <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
-              <p className="mt-1 text-sm font-medium">{r.title}</p>
+              <p className="mt-1 text-sm font-semibold">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
               <p className="mt-0.5 text-xs text-ink-2">{r.owner}{/forecast call/.test(r.timing) ? "" : ` · ${r.timing}`}</p>
               <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit mt-auto pt-1 text-sm font-medium text-link hover:underline">{r.cta} →</Link>

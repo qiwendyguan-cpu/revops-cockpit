@@ -171,15 +171,14 @@ export function computeRisks(ds: Dataset): Risk[] {
 
   // 4. Slipped deals
   const slipped = slippedDeals(ds).filter((s) => s.leftQuarter);
-  // A customer already named in the coverage risk has another deal there; name the others here.
-  const named = risks.find((r) => r.id.startsWith("coverage-"))?.action ?? "";
-  const biggest = [...new Set([...slipped].filter((s) => !named.includes(s.opp.accountName)).sort((a, b) => b.opp.amount - a.opp.amount).map((s) => s.opp.accountName))];
+  // An account can have another deal in play this quarter, so the deal ID says which one slipped.
+  const biggest = [...slipped].sort((a, b) => b.opp.amount - a.opp.amount).map((s) => `${s.opp.accountName} (${s.opp.oppId})`);
   const slippedPrev = sum(slipped.map((s) => s.opp.prev!.amount)); // last week's amounts, same basis as the waterfall
   const slippedEv = sum(slipped.map((s) => s.opp.prev!.amount * (STAGE_PROB[s.opp.prev!.stage] ?? 0)));
   if (slippedPrev >= RULES.slip.minTotal) {
     risks.push({
       id: "slipped",
-      action: `Get a reason and a dated next step on each slipped deal${biggest.length > 1 ? `, starting with ${biggest[0]} and ${biggest[1]}` : ""}`,
+      action: `Get a reason and a dated next step on each slipped deal${biggest.length > 1 ? `, starting with the two largest: ${biggest[0]} and ${biggest[1]}` : ""}`,
       title: "Deals slipped out of Q4 this week",
       scope: "All segments",
       horizon: "quarter",

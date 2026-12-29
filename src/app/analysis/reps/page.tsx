@@ -57,8 +57,8 @@ export default async function RepsPage() {
         <Section
           id="attainment"
           title={`A healthy team has 60–70% of AEs at quota; this one has ${pct(dist.atOrAbove / Math.max(1, dist.measured))}`}
-          subtitle="60–70% is a planning benchmark. FY2026 bookings ÷ quota to date, using each AE's ramped quota. Then how quickly this year's hires got going."
-          takeaway={`Do: raise win rates and pipeline before touching quota; the comp plan modeler shows how few AEs a lower quota helps. Ramped AEs book about ${usd(ramp.avgAnnualized)} a year each, ${ramp.productivity?.toFixed(1)}x their OTE. Owner: ${MANAGERS.RevOps} with the CRO, in the FY27 plan.`}
+          subtitle="60–70% is a planning benchmark. FY2026 bookings ÷ quota to date, using each AE's ramped quota."
+          takeaway={`Do: raise win rates and pipeline before touching quota; the comp plan modeler shows how few AEs a lower quota helps. Owner: ${MANAGERS.RevOps} with the CRO, in the FY27 plan.`}
         >
           <div>
             <div>
@@ -76,13 +76,14 @@ export default async function RepsPage() {
                           <span key={n} className={`h-6 truncate rounded-sm px-1 leading-6 ${top ? "bg-[#3f4d63] font-medium text-white" : "bg-[#dfe4eb]"}`}><span className="sm:hidden">{n.split(" ")[0]}</span><span className="hidden sm:inline">{n}</span></span>
                         ))}
                       </div>
-                      <p className="mt-1"><span className="font-semibold">{b.reps.length}</span> <span className="text-ink-2">at {b.label.replace("Under", "under")}</span></p>
+                      <p className="mt-1 min-h-8 sm:min-h-0"><span className="font-semibold">{b.reps.length}</span> <span className="text-ink-2">at {b.label.replace("Under", "under")}</span></p>
                     </div>
                   );
                 })}
               </div>
             </div>
-            <h3 className="mt-5 text-sm font-semibold">Hired this year</h3>
+            <p className="mt-4 text-sm"><span className="font-medium">Productivity: </span>ramped AEs book about {usd(ramp.avgAnnualized)} a year each, {ramp.productivity?.toFixed(1)}x their OTE.</p>
+            <h3 className="mt-6 text-sm font-semibold">Hired this year</h3>
             <ul className="mt-1 space-y-1 text-sm">
               {ramp.newHires.map((h) => (
                 <li key={h.repName}><span className="font-medium">{h.repName}</span> started {shortDate(h.hireDate).split(",")[0]}: {h.daysToFirstSqo ? `first SQO in ${h.daysToFirstSqo} days` : "no SQO yet"}, {h.daysToFirstWin ? `first win in ${h.daysToFirstWin}` : "no win yet"}.</li>
@@ -102,7 +103,7 @@ export default async function RepsPage() {
             head={["SDR", "Held rate (line = 75% goal)", "Booked", "Held"]}
             rows={sdrs.map((s) => [
               <span key="n" className="sm:inline-block sm:min-w-[200px]">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span><span className="block text-xs text-ink-2 sm:hidden">{s.held} of {s.booked} held</span></span>,
-              <CellBar key="h" value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
+              <CellBar key="h" wide value={s.heldRate ?? 0} max={1} target={0.75} tone={(s.heldRate ?? 0) < 0.65 ? "bad" : "neutral"} text={pct(s.heldRate)} />,
               s.booked,
               s.held,
             ])}

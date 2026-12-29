@@ -115,10 +115,10 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       {/* 1. What one AE earns: the design on the left, the pay on the right */}
       <Section
         title={`At ${pct(att)} of quota, ${rep.repName.split(" ")[0]} earns ${usd(b.base + at.commission)}`}
-        subtitle="Change the plan design or the attainment slider; this pay and the team results below update."
+        subtitle={`At the same attainment: ${(["SMB", "MM", "ENT"] as const).flatMap((s) => { const r = reps.find((x) => x.segment === s); if (!r) return []; const rc = { ...c, ote: r.ote }; return [`${s} ${usd(planBasics(rc).base + payoutAt(rc, att).commission)}`]; }).join(", ")}. Every figure on this page follows the sliders.`}
       >
         <div className="grid gap-x-8 gap-y-6 lg:grid-cols-3">
-          <div className="order-2 lg:order-1">
+          <div className="order-2 lg:order-1 lg:border-r lg:border-black/10 lg:pr-8">
             <h3 className="mb-3 text-sm font-semibold">Plan design</h3>
           <label htmlFor="rep" className="text-xs font-medium">AE (sets OTE and bookings)</label>
           <select id="rep" value={rep.repId} onChange={(e) => set("rep", e.target.value)} className="mt-1 w-full rounded-md border border-black/15 bg-white px-2 py-1.5 text-sm">
@@ -196,7 +196,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <div key={g.label} className="flex items-center justify-between gap-3 py-1.5">
               <dt className="min-w-0 flex-1">{g.label}</dt>
               <dd className="tabular shrink-0 whitespace-nowrap font-medium">
-                <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the limit: " : "Over the limit: "}</span></span> {g.detail}
+                <span className={g.ok ? "text-good-text" : "text-[#a32020]"}><span aria-hidden>{g.ok ? "✓" : "✕"}</span><span className="sr-only">{g.ok ? "Within the range: " : "Outside the range: "}</span></span> {g.detail}
               </dd>
             </div>
           ))}

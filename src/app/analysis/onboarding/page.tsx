@@ -31,23 +31,23 @@ export default async function OnboardingPage() {
         <Section
           id="open"
           title={`${open.length} customers aren't live yet; ${stalled.length} are stalled with ${usd(stalledArr)} of ARR`}
-          subtitle="Days since close ÷ the segment target; the line marks the target. Red = stalled, over 1.5x; amber = past target."
+          subtitle="Days since close as a multiple of the segment target."
           takeaway={`Do: the AE and AM call each stalled customer this week and agree a go-live date. Owner: ${[...new Set(stalled.map((o) => repName(o.amId)))].join(" and ")} (AM), reported at the next weekly review.`}
         >
           <SimpleTable
-            head={["Account", "Time vs target", "Status", "Blocker", "AE → AM", "ARR"]}
+            head={["Account", "Time vs target (line = target)", "Status", "Blocker", "AE → AM", "ARR"]}
             leftCols={[2, 3, 4]}
             phoneHide={[2, 3, 4, 5]}
             rows={late.map((o) => [
-              <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[o.status, o.blocker, usd(o.arr)].filter(Boolean).join(" · ")}</span></span>,
+              <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[`${o.status}, ${o.daysSinceClose - o.targetDays} days late`, o.blocker, usd(o.arr)].filter(Boolean).join(" · ")}</span></span>,
               <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : o.daysSinceClose > o.targetDays ? "warn" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
-              o.status,
+              `${o.status}, ${o.daysSinceClose - o.targetDays} days late`,
               o.blocker ?? "–",
               `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
               usd(o.arr),
             ])}
           />
-          {open.length > late.length && <SourceNote>The other {open.length - late.length} are still inside their target.</SourceNote>}
+          {open.length > late.length && <SourceNote>Red = stalled, over 1.5x; amber = past target. The other {open.length - late.length} are still inside their target.</SourceNote>}
         </Section>
 
         <Section
@@ -90,8 +90,8 @@ export default async function OnboardingPage() {
         <Section
           id="segments"
           title={`${worstSeg.segment} goes live on time least often (${pct(worstSeg.onTime)}); the median ${worstSeg.segment} customer is live in ${Math.round(worstSeg.medianDays ?? 0)} days vs a ${worstSeg.target}-day target`}
-          subtitle="Live customers only. On time = live within the segment target; red is under 30%."
-          takeaway={`Do: book the ${worstSeg.segment} kickoff before signature, and start the security questionnaire at Proposal. Owner: ${[...new Set(open.filter((o) => o.segment === worstSeg.segment).map((o) => repName(o.amId)))].join(" and ") || "the AM"} (AM) with the AE, from the next close.`}
+          subtitle="Live customers only. On time = live within the segment target."
+          takeaway={`Do: book the ${worstSeg.segment} kickoff before signature, and start the security questionnaire at Proposal. Owner: ${[...new Set(open.filter((o) => o.segment === worstSeg.segment).map((o) => repName(o.amId)))].join(" and ") || "the AM"} (AM) with the AE, for every close from December 1.`}
         >
           <SimpleTable
             phoneHide={[2, 3, 4]}

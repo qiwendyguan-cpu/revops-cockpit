@@ -115,7 +115,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
   const rows = waterfallRows(data, axisFrom);
   const ticks = niceTicks(Math.max(...rows.map((r) => r.base + r.bar)), axisFrom, phone ? 3 : 5);
   const scale = { domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks, allowDataOverflow: true };
-  const color = (k: string) => (k === "total" ? (axisFrom > 0 ? C.muted : C.slate) : k === "won" ? C.won : k === "in" ? C.up : C.down);
+  const color = (k: string) => (k === "total" ? C.slate : k === "won" ? C.won : k === "in" ? C.up : C.down);
   const text = (r: (typeof rows)[number]) => (r.value === 0 ? "$0" : r.kind === "total" ? label2(r.value) : `${r.value >= 0 ? "+" : "−"}${money(Math.abs(r.value))}`);
   const barLabel = (props: unknown) => {
     const { x, y, width, height: h, index } = props as { x: number; y: number; width: number; height: number; index: number };
@@ -165,7 +165,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
           label={barLabel}
         >
           {rows.map((r) => (
-            <Cell key={r.name} fill={color(r.kind)} fillOpacity={emphasis && r.kind === "out" && r.name !== emphasis ? 0.5 : 1} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
+            <Cell key={r.name} fill={emphasis && r.kind === "out" && r.name !== emphasis ? "#dd9c9c" : color(r.kind)} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
           ))}
         </Bar>
       </BarChart>
@@ -244,7 +244,7 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
             const ty = short > 0 ? (h > 20 || d.hires === 0 ? y + 15 : y + h + 15) : y - 6;
             return (
               <g>
-                <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{label2(total)}{!small && short === 0 && d.hires > 0 && <tspan fontWeight={400}>{`, ${label2(d.hires)} from hires`}</tspan>}</text>
+                <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{small ? `$${(total / 1e6).toFixed(1)}M` : label2(total)}{!small && short === 0 && d.hires > 0 && <tspan fontWeight={400}>{`, ${label2(d.hires)} from hires`}</tspan>}</text>
                 {short > 1000 && <text x={x + width / 2} y={line - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{small ? `−${money(short)}` : `${money(short)} short`}</text>}
               </g>
             );
@@ -323,37 +323,6 @@ export function StackedBars({
         {averages.map((r) => (
           <ReferenceLine key={r.from} segment={[{ x: r.from, y: r.y }, { x: r.to, y: r.y }]} stroke={C.ink} strokeWidth={1.5} strokeDasharray="5 3" />
         ))}
-      </BarChart>
-    </Frame>
-  );
-}
-
-// ---------- count histogram (e.g. reps per attainment band) ----------
-export function CountBars({ data, label, name, color = C.muted, highlight, target }: { data: { label: string; value: number; names?: string[] }[]; label: string; name: string; color?: string; highlight?: string; /** Dashed outline showing where the highlighted bar should reach. */ target?: { value: number; text: string } }) {
-  const rows = data.map((d) => ({ ...d, gap: target && d.label === highlight ? Math.max(0, target.value - d.value) : 0 }));
-  return (
-    <Frame label={label} height={160}>
-      <BarChart data={rows} margin={{ top: 20, right: 8, left: 8, bottom: 0 }}>
-        <XAxis dataKey="label" {...axisProps} />
-        <Tooltip {...tooltipStyle} {...below(160)} formatter={(v, _n, item) => {
-            const names = (item.payload as { names?: string[] }).names;
-            return [names?.length ? names.join(", ") : "none", `${v} ${Number(v) === 1 ? name.replace(/s$/, "") : name}`];
-          }} />
-        <Bar dataKey="value" stackId="n" name={name} maxBarSize={120} isAnimationActive={false} label={{ position: "top", fontSize: 14, fontWeight: 600, fill: C.ink }}>
-          {data.map((d) => (
-            <Cell key={d.label} fill={d.label === highlight ? C.strong : color} />
-          ))}
-        </Bar>
-        {target && (
-          <Bar dataKey="gap" stackId="n" maxBarSize={120} fill="transparent" stroke={C.ink2} strokeDasharray="4 3" isAnimationActive={false} tooltipType="none"
-            label={(props: unknown) => {
-              const { x, y, width, index } = props as { x: number; y: number; width: number; index: number };
-              return rows[index]?.gap ? <text x={x + width / 2} y={y - 6} fontSize={12} fill={C.ink} textAnchor="middle">{target.text}</text> : <g />;
-            }}
-          >
-            {rows.map((d) => <Cell key={d.label} strokeOpacity={d.gap ? 1 : 0} />)}
-          </Bar>
-        )}
       </BarChart>
     </Frame>
   );

@@ -52,9 +52,9 @@ export default async function DataQualityPage() {
       <div className="space-y-4">
       {/* 1. Who: placeholder-heavy reps */}
       <Section
-        title={`${worst.map((r) => r.ownerName.split(" ")[0]).join(", ").replace(/, ([^,]*)$/, " and $1")} fill ${pct(Math.min(...worst.map((r) => r.junkShare)))}–${pct(Math.max(...worst.map((r) => r.junkShare)))} of fields with placeholders; ${usd(atRisk)} of late-stage pipeline rests on them`}
+        title={`${usd(atRisk)} of late-stage pipeline rests on placeholder fields; ${worst.length} people own it`}
         subtitle={`Placeholders: the share of filled-in fields that say TBD, N/A or similar. Everyone else is at or under ${pct(Math.max(...reps.filter((r) => r.junkShare <= 0.25).map((r) => r.junkShare)))}.`}
-        takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save. Owner: RevOps for the block, each rep's manager for the coaching.`}
+        takeaway={`Do: inspect the ${atRiskIds.length} late-stage deals (${usd(atRisk)}) by hand in the next forecast call, and block placeholders at save by December 1. Owner: RevOps for the block, each rep's manager for the coaching.`}
       >
         <ScrollArea label="Data quality by owner">
           <table className="phone-2 tabular w-full min-w-max text-sm">
@@ -108,7 +108,7 @@ export default async function DataQualityPage() {
               )}
               <tr className="font-medium">
                 <td className="h-9 px-2 py-1 sm:px-3">All owners</td>
-                <td className="h-9 px-2 py-1 text-right sm:px-3">{pct(allJunk)}</td>
+                <td className="h-9 px-2 py-1 text-right sm:px-3"><CellBar value={allJunk} max={1} target={0.25} text={pct(allJunk)} /></td>
                 <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(reps.reduce((a, r) => a + r.openAtRisk, 0))}</td>
                 <td className="h-9 px-2 py-1 text-right sm:px-3">{reps.reduce((a, r) => a + gaps(r.ownerId), 0)}</td>
                 <td className="h-9 px-2 py-1 text-right sm:px-3">{pct(allDone)}</td>

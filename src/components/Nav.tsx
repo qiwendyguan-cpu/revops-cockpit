@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
+import { useCrumb } from "./Crumb";
 import {
   Activity,
   Rocket,
@@ -62,6 +63,8 @@ const GROUPS: Group[] = [
 const GLOSSARY: Item = { href: "/glossary", label: "Glossary", short: "Glossary", icon: BookOpen };
 
 export const NAV: Item[] = [WBR, ...GROUPS.flatMap((g) => g.items), GLOSSARY];
+/** An AE's 1:1 view sits under this page. */
+const REPS = "/analysis/reps";
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 /** Where the current page sits: folder and page, for the breadcrumb. */
@@ -93,7 +96,8 @@ function Logo() {
 }
 
 function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path: string; indent?: boolean; onNavigate?: () => void }) {
-  const on = isActive(path, item.href);
+  const crumb = useCrumb();
+  const on = crumb ? item.href === REPS : isActive(path, item.href);
   const I = item.icon;
   return (
     <Link
@@ -244,9 +248,10 @@ export function MobileNav() {
 /** Top bar breadcrumb: workspace tile · folder › page. */
 export function Breadcrumb() {
   const path = usePathname();
-  const { folder, item } = locate(path);
+  const crumb = useCrumb();
+  const { folder, item } = locate(crumb ? REPS : path);
   const first = GROUPS.find((g) => g.folder === folder)?.items[0].href;
-  const deal = /^\/deals\/([^/]+)$/.exec(path)?.[1];
+  const deal = crumb ?? /^\/deals\/([^/]+)$/.exec(path)?.[1];
   return (
     <div className="flex min-w-0 items-center gap-2 text-[16px]">
       <WorkspaceTile size={26} />

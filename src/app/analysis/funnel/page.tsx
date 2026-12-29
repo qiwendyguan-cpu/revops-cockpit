@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { FunnelArrows, type FunnelGroup } from "@/components/FunnelArrows";
-import { CellBar, PageHeader, Pill, Section, SimpleTable, ZeroBar } from "@/components/ui";
+import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, ZeroBar } from "@/components/ui";
 import { StackedBars } from "@/components/charts";
 import { dealSizeAndCycle, fullFunnel, lossReasons, pipelineCreatedByWeek, stageAge, velocity } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
@@ -52,6 +52,11 @@ export default async function FunnelPage() {
   const stuckLink = (stage: string) => {
     const a = ages.find((x) => x.stage === stage);
     return a?.stuck ? <Link key="s" className="num-link" href={dealsHref({ flag: "stale", status: "open", stage: a.stage, title: `${a.stuck} stale deals in ${stageShort(a.stage)}` })}>{a.stuck}</Link> : "0";
+  };
+  // Linked only when the list opens on exactly the deals counted.
+  const lostLink = (stage: string, n: number) => {
+    const f = { lostAt: stage, status: "lost" as const, type: "New Logo" as const, sqo: "1" as const };
+    return n && applyDealFilters(ds, f).length === n ? <Link className="num-link" href={dealsHref({ ...f, title: `${n} deals lost at ${stageShort(stage)}` })}>{n}</Link> : n;
   };
   const managers = SEGMENTS.map((s) => `${MANAGERS[s]} (${s})`).join(", ");
 
@@ -117,7 +122,7 @@ export default async function FunnelPage() {
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`${all.deals} closed new-logo SQOs. Shaded = lowest in its segment. Bars run to 8 points either side of the average.`}
+          subtitle={`${all.deals} closed new-logo SQOs.`}
           takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
@@ -134,10 +139,11 @@ export default async function FunnelPage() {
               </span>,
               <ZeroBar key="b" value={(st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0))} max={0.08} text={<>{pct(st.rate)} <span className="text-xs font-normal text-ink-2">({signedPts((st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0)))})</span></>} strong={st === worst} />,
               ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
-              st.lostHere,
+              lostLink(st.stage, st.lostHere),
               stuckLink(st.stage),
             ])}
           />
+          <SourceNote>Shaded = lowest in its segment. Bars run to 8 points either side of the average.</SourceNote>
           <h3 className="mt-6 text-sm font-semibold">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
           <ul className="mt-1 flex flex-wrap gap-x-5 text-sm">
             {reasons.map((r) => (

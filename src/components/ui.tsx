@@ -103,7 +103,7 @@ export function CellBar({ value, max, target, tone = "neutral", text, strong, wi
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : "#8b9bb0" }} />
         {target != null && <span className={reference ? "absolute -inset-y-1 border-l-2 border-dashed border-[#5b6675]" : "absolute -inset-y-1 w-0.5 bg-ink"} style={{ left: w(target) }} />}
       </span>
-      <span className={`inline-block min-w-[58px] text-right ${alert ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{tone === "bad" ? <Pill tone={tone}>{text}</Pill> : tone === "warn" ? <Watch>{text}</Watch> : text}</span>
+      <span className={`inline-block min-w-[60px] text-right sm:min-w-[72px] ${alert ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{tone === "bad" ? <Pill tone={tone}>{text}</Pill> : tone === "warn" ? <Watch>{text}</Watch> : text}</span>
     </span>
   );
 }
@@ -194,7 +194,7 @@ export function Section({
           {owner && <p className="mt-0.5 text-xs text-ink-2">Owner: {owner[1].replace(/\.$/, "")}</p>}
         </div>
       )}
-      <div className="mt-4">{children}</div>
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
