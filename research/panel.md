@@ -1,8 +1,12 @@
-# RevOps Cockpit: Three-judge panel
+# RevOps Cockpit: Five-judge panel
 
 Replaces the single feature-checklist grader (`rubric.md`). That rubric rewarded every added table, drill and caveat and never penalised clutter, which made the app dense. This panel scores **usefulness per unit of attention**.
 
 Each judge scores 0–100 on their own rubric. A change is kept only if **no judge's score drops** and the data checks (`npm run check`) still pass. The panel score is the average.
+
+Judges 4 and 5 joined on 2026-12-28. Their first scores set their baseline, so the keep rule applies to them from the round after. Don't compare a five-judge average with earlier three-judge averages.
+
+**Who owns what**, so a problem is scored once: Judge 2 (UX) covers tasks, navigation, wording and accessibility; Judge 4 (data visualization) covers charts, tables and how numbers are shown; Judge 5 (visual) covers type, colour, spacing and polish.
 
 Every judge must return a **cut list** (what to remove, merge, or move behind "Show detail") as well as fixes.
 
@@ -63,20 +67,50 @@ Persona: CRO who runs the Monday forecast call and the QBR. Has 2 minutes before
 | Credibility | 15 | Nothing a sales leader would immediately dispute; language they use, not analyst jargon. |
 | Planning conversations | 10 | Hiring, quota and comp pages answer the questions a CRO brings to the CFO. |
 
+## Judge 4: Data-visualization designer (charts and tables)
+
+Persona: designs charts for analytics products and business reporting. Asks of every chart: what question does it answer, and would a table or one sentence answer it faster? Hovers, reads the axes and checks each chart at 375px. Judges how data is shown, not whether the values are plausible.
+
+| Criterion | Points | What earns full marks |
+|---|---|---|
+| Right form for the question | 25 | Each chart type fits its question (trend, comparison, part of a whole, flow, spread). No chart where a sentence would do, and no table where a chart would show the pattern faster. |
+| Honest and readable encoding | 25 | Bars start at zero or mark the break; labels show the value the mark represents (a waterfall step shows its change, not the running total); units and time periods are stated; nothing overlaps or is cut off. |
+| The point is visible | 20 | The finding in the title can be seen in the chart within 5 seconds: sorted by what matters, key item highlighted, target or average shown for reference. |
+| Colour with meaning | 15 | One colour means one thing across pages (source, segment, status); works for colour-blind readers; never the only signal. |
+| Tables, interaction and small screens | 15 | Numbers right-aligned with consistent precision; sensible default sort; tooltips add detail rather than hold the message; charts and key columns still work at 375px. |
+
+Also returns `charts`: one row for every chart and data table, with a verdict of keep, fix, replace or cut, and the exact change.
+
+## Judge 5: Visual designer (look and polish)
+
+Persona: product visual designer at a B2B SaaS company. The reference is Vitally's product UI: light-grey sidebar, breadcrumb bar, white rounded cards, Inter. The colour scheme does not have to match it. Judges from screenshots at 1440x900 and 375px, before reading any copy.
+
+| Criterion | Points | What earns full marks |
+|---|---|---|
+| First impression | 20 | Looks like a finished, current SaaS product within 5 seconds, and fits the reference without copying its brand. |
+| Typography | 20 | A small, consistent type scale; clear steps between page title, card title, label and body; comfortable line length and height. |
+| Spacing and alignment | 20 | One spacing scale; card gaps, padding and column edges line up within and across pages; no cramped cards or large empty areas. |
+| Colour and emphasis | 20 | A restrained palette; one emphasis per view; status colours used sparingly; borders and shadows consistent. |
+| Component consistency and finish | 20 | Pills, buttons, links, icons, tables and empty states look the same everywhere, with hover, focus and selected states; nothing clipped, misaligned or left at a browser default. |
+
+Also returns `screens`: for each page, the weakest visual area and the exact change (element, property, from, to).
+
 ---
 
 ## Judge output (JSON)
 
 ```json
 {
-  "judge": "revops | ux | sales",
+  "judge": "revops | ux | sales | dataviz | visual",
   "score": 0,
   "density_breaches": ["limit # and where"],
   "criteria": [{"name": "", "points": 0, "max": 0, "evidence": "", "gap": ""}],
   "tasks": [{"id": "T1", "seconds": 0, "clicks": 0, "passed": true, "notes": ""}],
   "cut_list": [{"where": "route + section", "action": "remove | merge | move behind disclosure | shorten", "why": ""}],
-  "top_fixes": ["fix and expected gain"]
+  "top_fixes": ["fix and expected gain"],
+  "charts": [{"where": "route + chart or table", "question": "", "verdict": "keep | fix | replace | cut", "change": ""}],
+  "screens": [{"route": "", "weakest": "", "change": "element, property, from, to"}]
 }
 ```
 
-`tasks` is required from the UX judge only.
+`tasks` is required from the UX judge only, `charts` from the data-visualization designer only, and `screens` from the visual designer only.
