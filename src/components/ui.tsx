@@ -2,13 +2,13 @@
 import { ScrollArea } from "./ScrollArea";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { METRICS, type MetricKey } from "@/lib/definitions";
+import { METRICS, sourceOf, type MetricKey } from "@/lib/definitions";
 import { Tip } from "./Tip";
 
 export function InfoTip({ metric, text, label }: { metric?: MetricKey; text?: string; label?: string }) {
   const def = metric ? METRICS[metric] : null;
   const body = text ?? def?.definition ?? "";
-  return <Tip label={label ?? def?.label ?? "info"} title={def?.label} body={body} />;
+  return <Tip label={label ?? def?.label ?? "info"} title={def?.label} body={body} source={def ? sourceOf(def) : undefined} />;
 }
 
 /** Column header with a definition tooltip. */
@@ -66,14 +66,14 @@ export function Attainment({ value, text }: { value: number | null | undefined; 
 }
 
 /** Attainment against quota, the same on every page: a neutral bar, a line at 100%, and a pill when it needs a look. */
-export function AttBar({ value, max = 1.6, strong, tone }: { value: number | null | undefined; max?: number; strong?: boolean; /** When the figure itself is in doubt. */ tone?: Tone }) {
+export function AttBar({ value, max = 1.6, strong, tone, phoneBar = true }: { value: number | null | undefined; max?: number; strong?: boolean; /** Drop the bar on phones where the column has no room. */ phoneBar?: boolean; /** When the figure itself is in doubt. */ tone?: Tone }) {
   const v = value ?? 0;
   const t = tone ?? attTone(v);
   const text = value == null ? "–" : `${Math.round(v * 100)}%`;
   const w = (x: number) => `${Math.min(100, Math.max(0, (x / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-20">
+      <span aria-hidden className={`relative ${phoneBar ? "inline-block" : "hidden sm:inline-block"} h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-20`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(v), background: strong ? "#3f4d63" : "#8b9bb0" }} />
         <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(1) }} />
       </span>
@@ -84,15 +84,15 @@ export function AttBar({ value, max = 1.6, strong, tone }: { value: number | nul
 
 /** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
 export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert }: { /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
-  const fill = { good: "#0aac23", warn: "#d99400", bad: "#dc3c3d", neutral: "#8b9bb0" }[tone];
+  // The bar shows the amount; a pill on the figure carries the status, as on the AE tables.
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden className={`relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
-        <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : fill }} />
+        <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : "#8b9bb0" }} />
         {target != null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(target) }} />}
       </span>
-      <span className={`inline-block min-w-12 text-right ${alert || (tone === "bad" && value === 0) ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{text}</span>
+      <span className={`inline-block min-w-[58px] text-right ${alert ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{tone === "bad" || tone === "warn" ? <Pill tone={tone}>{text}</Pill> : text}</span>
     </span>
   );
 }
@@ -176,7 +176,7 @@ export function Section({
       </div>
       {takeaway && (
         <div className="mt-3 border-l-2 border-series-1 pl-3 text-sm text-ink">
-          <p className="text-pretty">
+          <p className="whitespace-pre-line text-pretty">
             <span className="font-medium">{isAction ? "Do: " : "Takeaway: "}</span>
             {isAction && typeof text === "string" ? text.charAt(0).toUpperCase() + text.slice(1) : text}
           </p>
@@ -191,7 +191,7 @@ export function Section({
 export function PageHeader({ title, lead, children }: { title: string; lead: ReactNode; children?: ReactNode }) {
   return (
     <header className="mb-6">
-      <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
+      <h1 className="text-[22px] font-semibold leading-snug tracking-tight sm:text-[24px]">{title}</h1>
       {lead && <p className="mt-1 max-w-3xl text-[14px] text-ink-2">{lead}</p>}
       {children}
     </header>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StackedBars, WaterfallChart } from "@/components/charts";
 import { SEGMENT } from "@/lib/palette";
-import { Attainment, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { AttBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
 import { arrBridge, churnRisk, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
 import { ASSUMPTIONS } from "@/lib/assumptions";
 import { getDataset } from "@/lib/data";
@@ -48,7 +48,7 @@ export default async function RetentionPage() {
           id="churn-risk"
           title={`${risk.accounts.length} low-health customers renew in the next 180 days: ${usd(riskTotal)} of ARR, mostly ${[...risk.bySegment].sort((a, c) => c.arrAtRisk - a.arrAtRisk)[0].segment}`}
           subtitle="Active customers who renew in the next 180 days with a health score under 50 (the line)."
-          takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first and ${worstGrr.segment} above all, since it keeps the least ARR. Owner: ${[...new Set(risk.accounts.map((r) => amOf(r.accountId)))].join(" and ")} (AMs), first calls by November 27.`}
+          takeaway={`Do: open the renewal conversation on these ${risk.accounts.length} accounts, soonest first. Owner: ${[...new Set(risk.accounts.map((r) => amOf(r.accountId)))].join(" and ")} (AMs), ${renewals[0].accountName} (renews ${shortDate(renewals[0].renewalDate!).split(",")[0]}) by November 17, the rest by November 27.`}
         >
           <SimpleTable
             leftCols={[4]}
@@ -112,17 +112,17 @@ export default async function RetentionPage() {
               <h3 className="text-sm font-semibold">Account managers, FY2026 to date</h3>
               <SimpleTable
                 wrap
-                head={["AM", "Attainment", "Won", "Quota"]}
+                head={["AM", "Attainment (line = quota)", "Won", "Quota"]}
                 rows={exp.ams.map((a) => [
                   <span key="n">{a.repName} <span className="text-xs text-ink-2">{a.segment}</span></span>,
-                  <Attainment key="t" value={a.attainment} text={pct(a.attainment)} />,
+                  <AttBar key="t" phoneBar={false} value={a.attainment} />,
                   usd(a.won),
                   usd(a.quota),
                 ])}
               />
             </div>
             <div>
-          <h3 className="text-sm font-semibold">{topProduct.product} is the largest cross-sell: {usd(topProduct.total)} of {usd(ws.total)}</h3>
+          <h3 className="mt-8 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">{topProduct.product} is the largest cross-sell: {usd(topProduct.total)} of {usd(ws.total)}</h3>
           <StackedBars
             label="Cross-sell opportunity by product and segment"
             data={[...ws.byProduct].sort((x, y) => Number(y.SMB) + Number(y.MM) + Number(y.ENT) - (Number(x.SMB) + Number(x.MM) + Number(x.ENT)))}
@@ -143,11 +143,11 @@ export default async function RetentionPage() {
         <Section
           id="spend"
           title={`Blended CAC pays back in ${Math.round(avgPayback)} months`}
-          subtitle={`Q1–Q3 average; each $1 of spend bought $${avgMagic.toFixed(2)} of net new ARR. Magic number = net new ARR ÷ prior-quarter spend; above 0.75 is healthy. Payback = that spend ÷ gross new ARR (new logo + expansion) at ${pct(GROSS_MARGIN)} margin; under 18 months is healthy.`}
+          subtitle={`Q1–Q3 average. Healthy: payback under 18 months (the line) and a magic number above 0.75. Gross margin is assumed at ${pct(GROSS_MARGIN)}.`}
           takeaway={`Do: hold spend per quarter steady until the FY27 hires are approved: ${low.quarter.slice(0, 2)} returned only ${low.magicNumber?.toFixed(2)}, ${(low.magicNumber ?? 0) < 0.75 ? "under" : "close to"} the 0.75 line. Owner: the CFO with RevOps, re-checked each quarter.`}
         >
           <SimpleTable
-            head={["Quarter", { label: "CAC payback, months (line = 18)", metric: "cacPayback" }, { label: "Magic number", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Gross new ARR", "Prior-quarter spend"]}
+            head={["Quarter", { label: "Payback (mo)", metric: "cacPayback" }, { label: "Magic number", metric: "magicNumber" }, { label: "Net new ARR", metric: "netNewArr" }, "Gross new ARR", "Prior-quarter spend"]}
             rows={done.map((e) => [
               e.quarter,
               <CellBar key="c" value={e.cacPaybackMonths ?? 0} max={36} target={18} tone={(e.cacPaybackMonths ?? 99) <= 18 ? "neutral" : (e.cacPaybackMonths ?? 99) <= 24 ? "warn" : "bad"} text={String(Math.round(e.cacPaybackMonths ?? 0))} />,

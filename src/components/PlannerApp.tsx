@@ -1,5 +1,6 @@
 "use client";
 import { ScrollArea } from "./ScrollArea";
+import Link from "next/link";
 import { useMemo } from "react";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import {
@@ -19,7 +20,7 @@ import { useLiveParams } from "@/lib/useLiveParams";
 import { CapacityChart } from "./charts";
 import { ASSUMPTIONS } from "@/lib/assumptions";
 import { daysBetween, SNAPSHOT } from "@/lib/metrics";
-import { InfoTip, Pill, Section, SimpleTable, SourceNote } from "./ui";
+import { CellBar, InfoTip, Pill, Section, SimpleTable, SourceNote } from "./ui";
 
 interface Pace {
   pace: number;
@@ -76,10 +77,13 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
   const safe = (seg: string) => Math.min(plans.Conservative.segments.find((x) => x.segment === seg)?.hires ?? 0, plan.segments.find((x) => x.segment === seg)?.hires ?? 0);
   const firm = scenario === "Conservative" ? [] : plan.segments.filter((x) => safe(x.segment) > 0).map((x) => `${safe(x.segment)} ${x.segment}`);
   const gated = scenario === "Conservative" ? [] : plan.segments.filter((x) => x.hires > safe(x.segment)).map((x) => `${x.hires - safe(x.segment)} ${x.segment}`);
+  const firmCount = firm.length ? plan.segments.reduce((a, x) => a + safe(x.segment), 0) : 0;
+  const firmOte = firm.length ? plan.segments.reduce((a, x) => a + safe(x.segment) * inputs.ote[x.segment], 0) : 0;
+  // AE pay that lands in FY27: each hire counts from its start month; gated offers start about half a month later.
+  const inYear = plan.hireBy.reduce((a, h) => a + h.count * inputs.ote[h.segment] * ((12 - (Number(h.startDate.slice(5, 7)) - 1)) / 12), 0);
   // Offers that wait for the month-end signal check start later than the plan's month.
   const monthEnd = new Date(Date.UTC(Number(SNAPSHOT.slice(0, 4)), Number(SNAPSHOT.slice(5, 7)), 0));
   const held = firm.length && gated.length ? shortDate(monthEnd.toISOString().slice(0, 10)).split(",")[0] : null;
-  const heldStart = shortDate(new Date(monthEnd.getTime() + ASSUMPTIONS.offerLeadDays.value * 864e5).toISOString().slice(0, 10)).split(",")[0];
   const winRate = Math.min(0.5, Math.max(0.15, Number(sp.get("wr") ?? pastWinRate) || pastWinRate));
   const weeklyNeed = plan.newLogoNeeded / winRate / 52;
 
@@ -98,7 +102,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       <Section
         title={plan.totalHires === 0 ? "Today's AEs cover the target; no AE hires needed" : `${scenario} plan: hire ${plan.totalHires} AE${plan.totalHires === 1 ? "" : "s"}, ${plan.seHires} SE${plan.seHires === 1 ? "" : "s"} and ${plan.csmHires} CSM${plan.csmHires === 1 ? "" : "s"}`}
         subtitle={`Each AE starts in the month shown; offers go out ${ASSUMPTIONS.offerLeadDays.value} days earlier. The plan needs ${usd(plan.newLogoNeeded)} of new-logo ARR, ${ratioX(plan.newLogoNeeded / Math.max(1, fy26NewLogo), 1)} FY26's annualized ${usd(fy26NewLogo)}.`}
-        takeaway={`Do: ${scenario === "Base" ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${usd(totalOte(plan))} of new OTE${plan.hireBy.length && !late ? ` by ${shortDate(new Date(Date.parse(plan.hireBy[0].offerBy) - 864e5).toISOString().slice(0, 10)).split(",")[0]}` : ""}.${firm.length && gated.length ? ` Send the offers both plans need first (${firm.join(", ")}); check the switch signals on ${held} before sending the rest (${gated.join(", ")}), who would then start around ${heldStart}.` : ""} Owner: the CRO, with the CFO.`}
+        takeaway={`Do: ${scenario === "Base" ? "" : `only if we switch to ${scenario}, `}${late ? "plan on a February start, as the first offer date has passed, and get" : "get"} CFO approval for ${firm.length && gated.length ? `the first ${firmCount} AE offers (${firm.join(", ")}; ${usd(firmOte)} of OTE)` : `${usd(totalOte(plan))} of new OTE`}${plan.hireBy.length && !late ? ` by ${new Date(Date.parse(plan.hireBy[0].offerBy) - 864e5).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}` : ""}.${firm.length && gated.length ? ` Decide the other ${plan.totalHires - firmCount} on ${held}, after the signal check.` : ""} Owner: the CRO, with the CFO.`}
         actions={
           <div role="group" aria-label="Scenario" className="flex gap-1 text-xs">
             {SCENARIOS.map((n) => (
@@ -145,15 +149,15 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
           ]]}
         />
         {plan.totalHires > 0 && (
-          <dl className="mt-3 grid gap-x-4 gap-y-3 text-sm sm:grid-cols-[180px_1fr]">
+          <dl className="mt-3 grid gap-x-4 text-sm sm:grid-cols-[180px_1fr] sm:gap-y-3 max-sm:[&>dd]:mt-0.5 max-sm:[&>dt:not(:first-child)]:mt-4">
             <dt className="font-medium">Without these hires</dt>
             <dd>Today&apos;s AEs cover {usd(sum((s) => s.existingCapacity))} of the {usd(sum((s) => s.quotaNeeded))} quota, putting about {usd(sum((s) => Math.max(0, s.quotaNeeded - s.existingCapacity)) * inputs.attainmentFactor)} of new-logo ARR at risk.</dd>
             <dt className="font-medium">What it costs and buys</dt>
-            <dd>{usd(totalOte(plan))} of OTE a year ({usd(plan.hireCostOte)} for AEs) for {usd(sum((s) => s.capacity - s.existingCapacity))} of FY27 quota capacity.</dd>
+            <dd>{usd(totalOte(plan))} of OTE a year ({usd(plan.hireCostOte)} for AEs) for {usd(sum((s) => s.capacity - s.existingCapacity))} of FY27 quota capacity.{inYear < plan.hireCostOte * 0.99 ? ` Counted from their start months, the AEs cost ${usd(inYear)} in FY27.` : " All AEs start in January, so FY27 carries close to the full cost."}</dd>
             {plan.seHires + plan.csmHires > 0 && (
               <>
                 <dt className="font-medium">Why SEs and CSMs</dt>
-                <dd>One SE covers {inputs.aesPerSe} MM and ENT AEs, and one CSM covers {SEGS.map((s) => `${inputs.logosPerCsm[s]} ${s}`).join(", ")} customers. SEs start with their AEs; CSMs as customers are added.</dd>
+                <dd>One SE covers {inputs.aesPerSe} MM and ENT AEs, and one CSM covers {SEGS.map((s) => `${inputs.logosPerCsm[s]} ${s}`).join(", ")} customers. OTE is assumed at {usd(ASSUMPTIONS.seOte.value)} per SE and {usd(ASSUMPTIONS.csmOte.value)} per CSM.</dd>
               </>
             )}
             {scenario === "Base" && (
@@ -165,7 +169,7 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
           </dl>
         )}
         <div className="mt-4"><SourceNote>
-          OTE assumed at {usd(ASSUMPTIONS.seOte.value)} per SE and {usd(ASSUMPTIONS.csmOte.value)} per CSM. Driver defaults come from the data (ARR, ACV, OTE, expected attainment {pct(defaults.attainmentFactor)} from {pace.rows.length} ramped AEs). The rest are planning assumptions.
+          Driver defaults come from the data (ARR, ACV, OTE, expected attainment {pct(defaults.attainmentFactor)} from {pace.rows.length} ramped AEs). The rest are planning assumptions.
         </SourceNote></div>
       </Section>
       </div>
@@ -209,7 +213,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       {/* 2. How the plan adds up */}
       <Section
         title={`${usd(plan.newLogoNeeded)} must come from new logos; ${plan.feasible ? plan.totalHires ? "capacity covers it once hires ramp" : "today's capacity covers it" : "hiring can't close the gap at this pace"}`}
-        subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} NRR. We assign ${ratioX(plan.overallocation, 2)} the target because reps typically land at ${pct(inputs.attainmentFactor)}. New hires carry no quota for two months (three in ENT). The plan needs ${usd(plan.newLogoNeeded / winRate)} of SQOs at a ${pct(winRate)} win rate: ${usd(weeklyNeed)} a week, against ${usd(createdPerWeek)} now.`}
+        subtitle={`Existing customers carry ${usd(inputs.startArr)} to ${usd(plan.fromExisting)} at ${pct(inputs.nrr)} NRR. We assign ${ratioX(plan.overallocation, 2)} the target because reps typically land at ${pct(inputs.attainmentFactor)}. The plan needs ${usd(plan.newLogoNeeded / winRate)} of SQOs at a ${pct(winRate)} win rate: ${usd(weeklyNeed)} a week, against ${usd(createdPerWeek)} now.`}
+        takeaway={weeklyNeed > createdPerWeek ? `Do: agree who adds the missing ${usd(weeklyNeed - createdPerWeek)} of SQOs a week, split across AE outbound, SDRs and partners. Owner: Lena Park, Sam Ortiz and Grace Liu, with Ben Carter (SDRs) and Nadia Reyes (partners), by December 1.` : undefined}
       >
         <h3 className="text-sm font-semibold">Quota capacity by quarter vs quota needed</h3>
         <CapacityChart label="Quota capacity by quarter against quota needed" data={capData} />
@@ -218,7 +223,9 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
       {/* 3. Scenarios and drivers */}
       <div>
         <div>
-          <Section title="Base, Conservative and Stretch, and when to switch">
+          <Section title={`Stretch needs ${plans.Stretch.totalHires} AEs, Base ${plans.Base.totalHires} and Conservative ${plans.Conservative.totalHires}`}>
+            <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+            <div>
             <ScrollArea label="Scenarios">
               <table data-pad className="tabular w-full text-[13px] sm:text-sm">
                 <thead className="border-b border-black/10">
@@ -234,21 +241,21 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                 <tbody>
                   {(
                     [
+                      ["AE hires", (n: ScenarioName) => plans[n].totalHires, (v: number) => String(v)],
+                      ["Total new OTE", (n: ScenarioName) => totalOte(plans[n]), (v: number) => usd(v)],
                       ["Target ARR", (n: ScenarioName) => scenarioInputs(base, n).targetArr, (v: number) => usd(v)],
                       ["Net dollar retention", (n: ScenarioName) => scenarioInputs(base, n).nrr, (v: number) => pct(v)],
                       ["Expected attainment", (n: ScenarioName) => scenarioInputs(base, n).attainmentFactor, (v: number) => pct(v)],
                       ["AE attrition", (n: ScenarioName) => scenarioInputs(base, n).attritionAnnual, (v: number) => pct(v)],
                       ["New-logo ARR needed", (n: ScenarioName) => plans[n].newLogoNeeded, (v: number) => usd(v)],
                       ["SQO pipeline needed", (n: ScenarioName) => plans[n].newLogoNeeded / winRate, (v: number) => usd(v)],
-                      ["AE hires", (n: ScenarioName) => plans[n].totalHires, (v: number) => String(v)],
                       ["SE hires", (n: ScenarioName) => plans[n].seHires, (v: number) => String(v)],
                       ["CSM hires", (n: ScenarioName) => plans[n].csmHires, (v: number) => String(v)],
                       ["New AE OTE", (n: ScenarioName) => plans[n].hireCostOte, (v: number) => usd(v)],
                       ["New SE + CSM OTE", (n: ScenarioName) => supportOte(plans[n]), (v: number) => usd(v)],
-                      ["Total new OTE", (n: ScenarioName) => totalOte(plans[n]), (v: number) => usd(v)],
                     ] as [string, (n: ScenarioName) => number, (v: number) => string][]
                   ).map(([label, f, fmt], k) => (
-                    <tr key={label} className={`border-b border-black/5 ${k === 4 ? "border-t border-black/15" : ""}`}>
+                    <tr key={label} className={`border-b border-black/5 ${k === 2 ? "border-t border-black/15" : ""}`}>
                       <td className="h-9 py-1 pr-1 sm:pr-3">{label}</td>
                       {COLS.map((n) => (
                         <td key={n} className={`h-9 px-1 py-1 sm:px-3 text-right ${n === scenario ? "bg-[#257de0]/10 font-semibold" : ""}`}>
@@ -261,14 +268,16 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
               </table>
             </ScrollArea>
             <p className="mt-2 text-xs text-ink-2">SQO pipeline needed = new-logo ARR ÷ the win rate of {pct(winRate)}.</p>
-            <h3 className="mt-6 text-sm font-semibold">
+            </div>
+            <div>
+            <h3 className="text-sm font-semibold">
               {(() => {
                 const met = triggers.filter((t) => t.status === "met");
                 const near = triggers.filter((t) => t.status === "near");
                 return met.length ? `Switch signal fired: ${met.map((t) => t.label).join(", ")}` : near.length ? `Stay on Base for now; ${near.length} switch signal${near.length === 1 ? " is" : "s are"} close` : "Stay on Base: no switch signal is close";
               })()}
             </h3>
-            <p className="mt-0.5 text-xs text-ink-2">Every signal, closest first. Owner: RevOps with the CFO, checked at each month-end.</p>
+            <p className="mt-0.5 text-xs text-ink-2">Every signal, closest first; the line marks where it fires. Owner: RevOps with the CFO, checked at each month-end.</p>
             <ScrollArea label="Switch signals" className="mt-2">
               <table className="tabular w-full text-sm">
                 <thead className="border-b border-black/10">
@@ -283,8 +292,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                     const f = (v: number) => (t.format === "pct" ? pct(v) : ratioX(v));
                     return (
                       <tr key={t.scenario + t.label} className="border-b border-black/5">
-                        <td className="h-9 px-2 py-1 sm:px-3">{t.scenario}<span className="block text-xs text-ink-2">if {t.label} {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</span></td>
-                        <td className="h-9 px-2 py-1 sm:px-3 text-right">{f(t.actual)}</td>
+                        <td className="h-9 px-2 py-1 sm:px-3">{t.scenario}<span className="block text-xs text-ink-2">if {/coverage/i.test(t.label) ? <Link className="!inline text-link hover:underline" href="/pipeline#coverage">{t.label}</Link> : t.label} {t.direction === "below" ? "<" : "≥"} {f(t.threshold)}</span></td>
+                        <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={t.actual} max={Math.max(t.actual, t.threshold) * 1.25} target={t.threshold} text={f(t.actual)} /></td>
                         <td className="h-9 px-2 py-1 sm:px-3 text-right">
                           <Pill tone={t.status === "met" ? (t.scenario === "Conservative" ? "bad" : "good") : t.status === "near" ? "warn" : "neutral"}>{t.status === "met" ? "Triggered" : t.status === "near" ? "Within 10%" : "Not triggered"}</Pill>
                         </td>
@@ -294,6 +303,8 @@ export function PlannerApp({ defaults, existing, customers, actuals, pace, fy26N
                 </tbody>
               </table>
             </ScrollArea>
+            </div>
+            </div>
           </Section>
         </div>
       </div>

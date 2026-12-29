@@ -11,7 +11,7 @@ let closeOther: (() => void) | null = null;
  * Definition tooltip, shown on hover, focus or tap. It is fixed to the viewport because most tips sit in
  * table headers, whose scroll wrapper would clip an absolutely positioned one.
  */
-export function Tip({ label, title, body }: { label: string; title?: string; body: string }) {
+export function Tip({ label, title, body, source }: { label: string; title?: string; body: string; source?: string }) {
   const id = useId();
   const btn = useRef<HTMLButtonElement>(null);
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null);
@@ -66,6 +66,7 @@ export function Tip({ label, title, body }: { label: string; title?: string; bod
         >
           {title && <span className="mb-1 block font-semibold">{title}</span>}
           {body}
+          {source && <span className="mt-1 block text-ink-2">Source: {source}</span>}
         </span>
       )}
     </span>

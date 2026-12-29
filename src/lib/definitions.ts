@@ -398,3 +398,17 @@ export const METRICS = {
 } satisfies Record<string, MetricDef>;
 
 export type MetricKey = keyof typeof METRICS;
+
+/** The same source in plain words, for the Glossary and the tooltips. */
+const SOURCES: [RegExp, string][] = [
+  [/funnelBySource|fullFunnel|Leads/, "CRM leads and opportunities"],
+  [/slippedDeals|waterfall|prev_/, "CRM opportunities, this week and last week"],
+  [/retentionSummary|churnRisk|Customer ARR/, "Customer ARR records"],
+  [/efficiencyByQuarter/, "Customer ARR records and sales and marketing spend"],
+  [/dataQuality/, "Fields on CRM deals"],
+  [/territory/, "CRM accounts"],
+  [/planner|assumptions/, "Capacity plan drivers and assumptions"],
+  [/comp\.ts/, "Comp plan design"],
+  [/repScorecard|segmentCoverage|attainment|rampAnd|companyForecast|Quotas|coach|history|rollup/i, "CRM opportunities and quotas"],
+];
+export const sourceOf = (m: MetricDef) => SOURCES.find(([re]) => re.test(m.source))?.[1] ?? "CRM opportunities";

@@ -94,12 +94,13 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       {flags.length > 0 && (
         <div className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <h2 className="lead-title font-semibold">{nextStep && doubts.length ? `${shortDate(o.closeDate).split(",")[0]} is at risk: ${doubts.join(", ")}` : nextStep ? `Ask ${first} before Thursday's forecast call` : "Why this deal is flagged"}</h2>
-          {nextStep && <p className="mt-0.5 text-xs text-ink-2">{MANAGERS[o.segment] ?? "The manager"} asks {first} before Thursday&apos;s forecast call.</p>}
-          <dl className="mt-3 divide-y divide-black/5 text-sm">
+          {nextStep && <p className="mt-1 text-[13px] text-ink-2">{MANAGERS[o.segment] ?? "The manager"} asks {first} before Thursday&apos;s forecast call.</p>}
+          <div aria-hidden className="mt-3 hidden gap-x-6 text-xs font-medium text-ink-2 sm:grid sm:grid-cols-2"><span>What we see</span><span>{nextStep ? `Ask ${first}` : "Question"}</span></div>
+          <dl className="mt-3 divide-y divide-black/5 text-sm sm:mt-1.5">
             {flags.map((f) => (
-              <div key={f.code} className="grid gap-x-6 gap-y-0.5 py-2 first:pt-0 last:pb-0 sm:grid-cols-2">
-                <dt><span className="font-medium">{f.label}:</span> <span className="text-ink-2">{f.reason}</span></dt>
-                <dd>{ask(f.code)}</dd>
+              <div key={f.code} className="grid gap-x-6 gap-y-0.5 py-2 last:pb-0 sm:grid-cols-2">
+                <dt><Pill tone={f.code === "slipped" ? "bad" : f.code === "stale" || f.code === "pushed" ? "warn" : "neutral"}>{f.label}</Pill> <span className="ml-1 text-ink-2">{f.reason}</span></dt>
+                <dd><span className="font-medium sm:hidden">Ask: </span>{ask(f.code)}</dd>
               </div>
             ))}
           </dl>
@@ -109,7 +110,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Section
           title={`MEDDPICC: ${q.ok} of ${q.required.length} required fields usable`}
-          subtitle="Required fields depend on stage. Placeholders like “TBD” or “n/a” count as junk."
+          subtitle="Required fields depend on stage. Placeholders like “TBD” or “n/a” don&apos;t count."
         >
           {q.required.length === 0 ? (
             <p className="text-sm text-ink-2">No MEDDPICC fields are required at this stage.</p>
@@ -146,7 +147,7 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <dt className="text-ink-2">
               Days in stage <InfoTip metric="stageAge" />
             </dt>
-            <dd>{age !== null ? `${age} (most are under ${p75[o.stage] === undefined ? "–" : p75[o.stage] + 1})` : "–"}</dd>
+            <dd>{age !== null ? `${age} (3 in 4 are at ${p75[o.stage] ?? "–"} or less)` : "–"}</dd>
             <dt className="text-ink-2">Close date pushes</dt>
             <dd>{o.closeDatePushes}</dd>
             <dt className="text-ink-2">Weight in the forecast</dt>

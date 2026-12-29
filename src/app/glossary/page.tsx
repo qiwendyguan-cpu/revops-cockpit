@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { GlossaryList } from "@/components/GlossaryList";
 import { PageHeader, Section } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { METRICS } from "@/lib/definitions";
+import { METRICS, sourceOf } from "@/lib/definitions";
 
 export const metadata: Metadata = { title: "Glossary" };
 
 export default async function GlossaryPage() {
   const ds = await getDataset();
-  const metrics = Object.values(METRICS).map((m) => ({ term: m.label, definition: m.definition }));
+  const metrics = Object.values(METRICS).map((m) => ({ term: m.label, definition: m.definition, source: sourceOf(m) })).filter((m, i, all) => all.findIndex((x) => x.term === m.term) === i);
   // The dataset's own glossary repeats some metrics under another name; the metric's entry wins.
   const known = new Set([...metrics.map((m) => m.term.toLowerCase()), "forecast categories", "pipeline", "icp tier", "required fields by stage", "discount approval", "junk value"]);
   const terms = [...metrics.filter((m) => !["ICP tier", "Usable", "Win-rate forecast", "Expected value", "Share of opps", "Quota over-allocation", "Average deal size", "Data quality score"].includes(m.term)), ...ds.glossary.filter((g) => !known.has(g.term.toLowerCase())).map((g) => (/^ramp/i.test(g.term) ? { ...g, definition: "The months before a new AE carries full quota: SMB and MM carry none in months 1–2 and half in month 3; ENT none in months 1–3 and half in month 4." } : g))].sort((a, b) => a.term.localeCompare(b.term));

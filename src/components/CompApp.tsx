@@ -73,7 +73,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
   const options = [
     { name: "Your design", design: c },
     { name: "Default plan (4x, 50/50, 2x accel.)", design: { ...DEFAULT_COMP, ote: c.ote } },
-    { name: "Lower: 3.75x quota", design: { ...DEFAULT_COMP, ote: c.ote, quotaMultiple: 3.75 } },
+    { name: "Lower: 3x quota", design: { ...DEFAULT_COMP, ote: c.ote, quotaMultiple: 3 } },
     { name: "Tighter: 5x quota, 1.5x accel.", design: { ...DEFAULT_COMP, ote: c.ote, quotaMultiple: 5, acceleratorMultiple: 1.5 } },
   ].map((o) => {
     const t = teamOn(o.design);
@@ -102,9 +102,9 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
     <div className="space-y-4">
       {/* 1. What it costs: the CFO view */}
       <Section
-        title={isDefault && options[2].above - options[1].above <= 1 ? `Hold quota at 4x OTE: a lower quota gets ${options[2].above === options[1].above ? "no more AEs" : "only one more AE"} to 100%` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
+        title={isDefault && options[2].above <= team.length / 2 ? `Hold quota at 4x OTE: even at 3x, only ${options[2].above} of ${team.length} AEs reach 100%` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
         subtitle={`${reached} of ${team.length} AEs reach quota on this design, and commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR. Based on FY26 bookings scaled to a full year.`}
-        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above - options[1].above <= 1 ? `keep quota at 4x, and fix win rate and pipeline first` : `move to a 3.75x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
+        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : options[2].above <= team.length / 2 ? `keep quota at 4x. A 3x quota costs ${pct(options[2].cos, 1)} of new ARR and most AEs still miss, so fix win rate and pipeline first` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         <div>
@@ -113,7 +113,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
           rightFrom={1}
           phoneHide={[3]}
           head={["Quota ÷ OTE", "AEs at quota", "Commission", "Share of new ARR"]}
-          rows={[...new Set([3.75, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).map((m) => {
+          rows={[...new Set([3, 3.5, 4, 5, 6, c.quotaMultiple])].sort((x, y) => x - y).map((m) => {
             const t = teamOn({ ...c, quotaMultiple: m });
             const comm = t.reduce((a, x) => a + x.commission, 0);
             const cells = [`${m}x${m === c.quotaMultiple ? " (this design)" : ""}`, `${t.filter((x) => x.attainment >= 0.995).length} of ${t.length}`, usd(comm), pct(comm / Math.max(1, t.reduce((a, x) => a + x.booked, 0)), 1)];
@@ -167,7 +167,14 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             ))}
           </div>
           <p aria-live="polite" className="tabular mt-4 rounded-md bg-[#f6f7f9] px-3 py-2 text-sm"><span className="font-medium">Team on this design: </span>{reached} of {team.length} AEs reach quota, {usd(team.reduce((a, t) => a + t.commission, 0))} commission, {pct(costOfSales, 1)} of new ARR.</p>
-          <dl className="tabular mt-4 grid grid-cols-2 gap-y-1 border-t border-black/10 pt-3 text-sm">
+          </div>
+          <div className="order-1 lg:order-2 lg:col-span-2">
+            <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />
+            <label htmlFor="att" className="mb-2 mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
+            {/* Inset to the plot area, so the thumb sits under the marker */}
+            <div className="pl-14 pr-[76px]"><input id="att" type="range" min={0} max={2} step={0.05} value={att} aria-valuetext={pct(att)} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" /></div>
+            <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base`, value: b.base + at.commission }]} />
+          <dl className="tabular mt-5 grid grid-cols-2 gap-x-10 gap-y-1 border-t border-black/10 pt-4 sm:grid-cols-4 text-sm">
             <dt className="text-ink-2">OTE</dt>
             <dd className="text-right">{usd(c.ote)}</dd>
             <dt className="text-ink-2">Base / variable</dt>
@@ -179,13 +186,6 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <dt className="text-ink-2">Rate above quota</dt>
             <dd className="text-right">{pct(b.accelRate, 2)}</dd>
           </dl>
-          </div>
-          <div className="order-1 lg:order-2 lg:col-span-2">
-            <PayoutChart label="Payout curve from 0 to 200 percent attainment" data={curve} marker={att} />
-            <label htmlFor="att" className="mb-2 mt-2 block text-xs font-medium">Attainment: {pct(att)}</label>
-            {/* Inset to the plot area, so the thumb sits under the marker */}
-            <div className="pl-14 pr-[76px]"><input id="att" type="range" min={0} max={2} step={0.05} value={att} aria-valuetext={pct(att)} onChange={(e) => set("att", e.target.value)} className="w-full accent-[#257de0]" /></div>
-            <MathTable lines={[...at.math, { label: "Total pay (base + commission)", formula: `${usd(b.base)} base`, value: b.base + at.commission }]} />
           </div>
         </div>
       </Section>
@@ -214,7 +214,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <label className="mt-2 flex items-center gap-2 text-xs font-medium">
               <input type="checkbox" className="h-4 w-4 accent-[#257de0]" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
             </label>
-            <MathTable lines={[{ label: "Unconditional draw", formula: "paid whatever the ramp", value: draw.unconditional }, ...draw.math]} />
+            <MathTable lines={[{ label: "Unconditional draw", formula: "paid whatever the ramp", value: draw.unconditional }, draw.math[draw.math.length - 1]]} />
           </div>
         </div>
       </Section>

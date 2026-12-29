@@ -40,7 +40,7 @@ export default async function OnboardingPage() {
             phoneHide={[2, 3]}
             rows={late.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[o.status, o.blocker].filter(Boolean).join(" · ")}</span></span>,
-              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone={o.status === "Stalled" ? "bad" : "neutral"} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
+              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
               o.status === "Stalled" ? <Pill key="s" tone="bad">{o.status}</Pill> : o.status,
               o.blocker ?? "–",
               `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
@@ -63,7 +63,7 @@ export default async function OnboardingPage() {
             head={["Handoff", "Median vs target", "Live on time", "Deals", "Stalled now"]}
             rows={[withNotes, without].map((r) => [
               r.complete ? "Complete" : "Incomplete",
-              <CellBar key="m" value={r.medianDaysVsTarget ?? 0} max={2.5} target={1} tone={(r.medianDaysVsTarget ?? 0) > 1 ? "bad" : "neutral"} text={`${(r.medianDaysVsTarget ?? 0).toFixed(2)}x`} />,
+              <CellBar key="m" value={r.medianDaysVsTarget ?? 0} max={2.5} target={1} text={`${(r.medianDaysVsTarget ?? 0).toFixed(2)}x`} />,
               <Pill key="o" tone={(r.onTime ?? 0) >= 0.6 ? "good" : (r.onTime ?? 0) >= 0.3 ? "warn" : "bad"}>{pct(r.onTime)}</Pill>,
               r.deals,
               r.stalled,
@@ -94,7 +94,7 @@ export default async function OnboardingPage() {
         >
           <SimpleTable
             head={["Segment", "On time", "Median days to live", "Target (days)", "Deals won", "Live", "Not live yet"]}
-            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} tone={(s.onTime ?? 0) < 0.3 ? "bad" : "neutral"} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
+            rows={segs.map((s) => [s.segment, <CellBar key="o" value={s.onTime ?? 0} max={1} target={0.3} tone={(s.onTime ?? 0) < 0.3 ? "bad" : "neutral"} text={pct(s.onTime)} />, s.medianDays === null ? "–" : Math.round(s.medianDays), s.target, s.deals, s.live, s.open])}
           />
         </Section>
       </div>

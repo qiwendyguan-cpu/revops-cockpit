@@ -72,7 +72,7 @@ export default async function DataQualityPage() {
                       return role && role !== "AE" ? <span className="ml-1 hidden text-xs font-normal text-ink-2 sm:inline">{role}</span> : null;
                     })()}
                   </td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="text-link hover:underline" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="text-link hover:underline" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{r.deals}</Link></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
@@ -97,10 +97,12 @@ export default async function DataQualityPage() {
         subtitle="Usable required fields ÷ required fields, by stage. The line marks the average."
         takeaway={`Do: require usable fields before a deal enters ${stageShort(thinnest.stage)}. Owner: RevOps, live by December 1 with the placeholder block.`}
       >
+        <div className="max-w-[760px]">
         <SimpleTable
           head={["Stage", { label: "Completeness", metric: "completeness" }, { label: "Deals", metric: "dqDeals" }]}
           rows={dq.byStage.map((s) => [stageShort(s.stage), <CellBar key="b" wide value={s.completeness ?? 0} max={1} strong={s === thinnest} target={avgStage} text={pct(s.completeness)} />, s.deals])}
         />
+        </div>
         <p className="mt-3 text-sm">
           The score {avg(lastQ) < avg(firstQ) - 0.02 ? "is slipping" : avg(lastQ) > avg(firstQ) + 0.02 ? "is improving" : "is flat"} over the year ({pct(avg(firstQ))} → {pct(avg(lastQ))}). No single field is the problem: every one is {pct(Math.min(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))}–{pct(Math.max(...dq.byField.map((f) => f.ok / Math.max(1, f.required))))} usable.
         </p>

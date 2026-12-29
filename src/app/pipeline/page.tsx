@@ -78,6 +78,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const coach = new Map(coached.map((r) => [r.repId, r.coach]));
   const rank = new Map(coached.map((r, k) => [r.repId, k]));
   const aes = [...repScorecard(ds)].sort((a, b) => (rank.get(a.repId) ?? 99) - (rank.get(b.repId) ?? 99));
+  // The full team is on Rep performance; this page lists who needs a conversation.
+  const focus = aes.filter((r) => attTone(r.projectedAttainment) !== "good" || r.flags.length > 0);
   const pushedOut = wf.steps.find((s) => s.step === "Slipped out");
   const moved = wf.end - wf.start;
   const low = Math.min(...waterfallLevels(wfData));
@@ -159,10 +161,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
           {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
           <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> from {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} rests on placeholder fields.
         </p>
-        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">How far each method missed the actual in past quarters</h3>
-        <p className="mb-3 mt-0.5 text-xs text-ink-2">
-          Rebuilt at week 7 of each quarter with the win rates known by then. It can&apos;t see deals that slipped, so real misses would likely be larger. Past manager commits weren&apos;t stored.
-        </p>
+        <h3 id="accuracy" className="mt-6 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM default</h3>
+        <p className="mb-3 mt-0.5 text-xs text-ink-2">Rebuilt at week 7 of each past quarter. It can&apos;t see deals that slipped, so real misses would likely be larger.</p>
         <SimpleTable
           phoneHide={[2, 3, 4]}
           head={["Quarter", { label: "Our forecast, error", metric: "forecastAccuracy" }, { label: "CRM default, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
@@ -215,6 +215,20 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   </tr>
                 );
               })}
+              {(() => {
+                const next = ds.opportunities.filter((o) => o.type === "New Logo" && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === "Q1 FY2027");
+                return (
+                  <tr className="h-9 font-semibold">
+                    <td className="px-2 py-1 sm:px-3">Total</td>
+                    <td className="px-2 py-1 text-right sm:px-3">{ratioX(w.coverage.now)}</td>
+                    <td className="px-2 py-1 text-right sm:px-3">–</td>
+                    <td className="px-2 py-1 text-right sm:px-3">–</td>
+                    <td className="px-2 py-1 text-right sm:px-3"><L href={openQ4()}>{usd(w.openPipeline.now)}</L></td>
+                    <td className="px-2 py-1 text-right sm:px-3">{usd(next.reduce((x, o) => x + o.amount, 0))}</td>
+                    <td className="px-2 py-1 text-right sm:px-3">{usd(w.segments.reduce((x, y) => x + y.pace.runRate, 0))}</td>
+                  </tr>
+                );
+              })()}
             </tbody>
           </table>
         </ScrollArea>
@@ -245,19 +259,19 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               </tr>
             </thead>
             <tbody>
-              {aes.map((r) => (
+              {focus.map((r) => (
                 <tr key={r.repId} className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
                   <td className="px-2 py-1 font-medium sm:px-3">
                     <L strong href={oneOnOne(r.repId, r.repName)}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
-                    <span className="block text-xs font-normal text-ink-2 sm:hidden">{coach.get(r.repId)?.text}</span>
+                    <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{coach.get(r.repId)?.text}</span>
                   </td>
                   <td className="px-2 py-1 text-right sm:px-3">
                     {r.flags.includes("Loose qualification") ? (
                       // The forecast applies the segment win rate; this AE wins far less, so the % is overstated.
-                      <span title="Uses the segment win rate; this AE wins far less, so the real figure is lower."><AttBar value={r.projectedAttainment} tone="warn" /><span className="block text-xs text-ink-2">overstated</span></span>
+                      <span title="Uses the segment win rate; this AE wins far less, so the real figure is lower."><AttBar value={r.projectedAttainment} tone="warn" phoneBar={false} /><span className="block text-xs text-ink-2">overstated</span></span>
                     ) : (
-                      <AttBar value={r.projectedAttainment} />
+                      <AttBar value={r.projectedAttainment} phoneBar={false} />
                     )}
                   </td>
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
@@ -275,6 +289,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </ScrollArea>
+        {focus.length < aes.length && <p className="mt-3 text-sm"><L href="/analysis/reps">See all {aes.length} AEs →</L></p>}
       </Section>
 
       <ScrollToHash />

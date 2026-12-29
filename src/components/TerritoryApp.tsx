@@ -19,15 +19,17 @@ const W: { key: keyof Weights; label: string }[] = [
 ];
 
 /** Bar left or right of the segment average. Amber = more than 15% off. */
+const signedPct = (v: number) => (Math.abs(v) < 0.005 ? "0%" : `${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`);
+
 function Diverge({ value }: { value: number }) {
   const half = Math.min(50, (Math.abs(value) / 0.5) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
-      <span aria-hidden className="relative inline-block h-2.5 w-10 rounded-sm bg-black/[.06] sm:w-16">
-        <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: Math.abs(value) > 0.15 ? "#cf9a2e" : "#8b9bb0" }} />
+      <span aria-hidden className="relative inline-block h-2.5 w-7 rounded-sm bg-black/[.06] sm:w-16">
+        <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
-      <span className="min-w-11">{value >= 0 ? "+" : "−"}{pct(Math.abs(value))}</span>
+      <span className="inline-block min-w-[62px] text-right">{Math.abs(value) > 0.15 ? <Pill tone="warn">{signedPct(value)}</Pill> : signedPct(value)}</span>
     </span>
   );
 }
@@ -53,17 +55,18 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
   const tiers = winRateByTier(accounts.filter((a) => a.closedSqos > 0), w);
   const prospects = accounts.filter((a) => a.type === "Prospect" && a.segment === segment && !a.hasOpenDeal).map((a) => ({ a, s: scoreAccount(a, w) })).sort((x, y) => Math.round(y.s.total) - Math.round(x.s.total) || y.a.employees - x.a.employees);
   const sel = prospects.find((p) => p.a.accountId === selected) ?? prospects[0];
-  const segCv = balance.bySeg.find((b) => b.segment === segment)!;
   const after = rebalance.after.find((b) => b.segment === segment)!;
   const richest = balance.rows.filter((r) => r.segment === segment).sort((x, y) => y.deviation - x.deviation)[0];
-  const moves = rebalance.moves.filter((m) => m.segment === segment);
+  // Within 15% of the average counts as balanced, so small gaps don't trigger moves.
+  const balanced = balance.rows.filter((r) => r.segment === segment).every((r) => Math.abs(r.deviation) <= 0.15);
+  const moves = balanced ? [] : rebalance.moves.filter((m) => m.segment === segment);
 
   const moveTo = new Map(moves.map((m) => [m.accountId, m.to]));
 
   return (
     <div className="space-y-4">
       <Section
-        title={moves.length ? `${name(richest.ownerId).split(" ")[0]}'s book is ${pct(richest.deviation)} richer than average; move ${moves.length} account${moves.length === 1 ? "" : "s"} to even it out` : `${segment} books are already even (${pct(segCv.cv)} spread)`}
+        title={moves.length ? `${name(richest.ownerId).split(" ")[0]}'s book is ${pct(richest.deviation)} richer than average; move ${moves.length} account${moves.length === 1 ? "" : "s"} to even it out` : `${segment} books are balanced; no moves needed`}
         takeaway={moves.length ? `Do: approve these moves before Q1 planning. Accounts with an open deal stay where they are. Owner: ${managerOf(segment)}, by December 1.` : undefined}
         subtitle={`Each AE's prospects, scored for account quality, against the ${segment} average.${moves.length ? ` After the moves, books are ${after.cv < 0.05 ? "nearly even" : "closer to even"}.` : ""}`}
         actions={
@@ -81,14 +84,14 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             <h3 className="text-sm font-semibold">Books today</h3>
             <SimpleTable
               rightFrom={1}
-              head={["AE", { label: "vs average", metric: "vsAvg" }, "After moves", { label: "A / B / C", metric: "icpTier" }]}
+              head={["AE", { label: "vs average", metric: "vsAvg" }, ...(moves.length ? ["After moves"] : []), { label: "A / B / C", metric: "icpTier" }]}
               rows={balance.rows
                 .filter((r) => r.segment === segment)
                 .sort((x, y) => y.deviation - x.deviation)
                 .map((r) => [
                   <Link key={r.ownerId} className="text-link hover:underline" href={oneOnOne(r.ownerId, name(r.ownerId))}>{name(r.ownerId)}<span className="block text-xs text-ink-2">{r.accounts} prospects</span></Link>,
                   <Diverge key="d" value={r.deviation} />,
-                  <Diverge key="e" value={rebalance.afterRows.find((x) => x.ownerId === r.ownerId)?.deviation ?? 0} />,
+                  ...(moves.length ? [signedPct(rebalance.afterRows.find((x) => x.ownerId === r.ownerId)?.deviation ?? 0)] : []),
                   `${r.tiers.A} / ${r.tiers.B} / ${r.tiers.C}`,
                 ])}
             />
@@ -96,7 +99,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
           <div>
             <h3 className="text-sm font-semibold">Suggested moves</h3>
             {moves.length === 0 ? (
-              <p className="mt-2 text-sm text-ink-2">Books are already within 20 points of each other.</p>
+              <p className="mt-2 text-sm text-ink-2">Every book is within 15% of the average.</p>
             ) : (
               <SimpleTable
                 rightFrom={2}

@@ -3,7 +3,7 @@ import { Search, X } from "lucide-react";
 import { useState } from "react";
 
 /** One A–Z list with a filter box. */
-export function GlossaryList({ terms }: { terms: { term: string; definition: string }[] }) {
+export function GlossaryList({ terms }: { terms: { term: string; definition: string; source?: string }[] }) {
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
   const shown = terms.filter((t) => !needle || t.term.toLowerCase().includes(needle) || t.definition.toLowerCase().includes(needle));
@@ -23,7 +23,7 @@ export function GlossaryList({ terms }: { terms: { term: string; definition: str
       />
       {q && <button type="button" aria-label="Clear the search" onClick={() => setQ("")} className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-2 hover:bg-black/5"><X aria-hidden size={16} /></button>}
       </div>
-      <nav aria-label="Jump to a letter" className="-ml-[9px] mt-3 flex flex-wrap gap-1 bg-white py-1 text-sm lg:sticky lg:top-14 lg:z-10">
+      <nav aria-label="Jump to a letter" className="-ml-[9px] mt-3 flex flex-wrap gap-1 border-b border-black/[.08] bg-white py-2 text-sm lg:sticky lg:top-14 lg:z-10">
         {letters.map((l) => (
           <a key={l} href={`#letter-${l}`} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-link hover:bg-black/5">{l}</a>
         ))}
@@ -36,7 +36,7 @@ export function GlossaryList({ terms }: { terms: { term: string; definition: str
             {shown.filter((t) => t.term[0].toUpperCase() === l).map((t) => (
               <div key={t.term} className="grid gap-1 py-2.5 sm:grid-cols-[220px_1fr]">
                 <dt className="text-sm font-medium">{t.term}</dt>
-                <dd className="max-w-[640px] text-sm">{t.definition}</dd>
+                <dd className="max-w-[640px] text-sm">{t.definition}{t.source && <span className="mt-0.5 block text-xs text-ink-2">Source: {t.source}</span>}</dd>
               </div>
             ))}
           </dl>

@@ -50,6 +50,14 @@ export function openingQuestion(o: Opportunity, codes: string[]): string {
   return [first, second].filter(Boolean).join(" ") || "What is the next dated step, and who owns it?";
 }
 
+/** The facts behind openingQuestion(), in the same order, so each question follows from what is shown. */
+export function openingFacts(o: Opportunity, flags: { code: string; reason: string }[]): string {
+  const date = flags.find((x) => x.code === "slipped" || x.code === "pushed") ?? flags.find((x) => x.code === "stale");
+  const gap = flags.find((x) => x.code === "meddpicc" || x.code === "fit");
+  const field = dealQuality(o).fields.find((x) => x.status !== "ok")?.field;
+  return [date?.reason, gap?.code === "meddpicc" && field ? `${field} not confirmed.` : gap?.reason].filter(Boolean).join(" ") || "No open flags.";
+}
+
 /** For a lost deal: what to learn from it. */
 export function lossQuestion(o: Opportunity): string {
   const r = (o.lossReason ?? "").toLowerCase();

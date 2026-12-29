@@ -48,16 +48,16 @@ export default async function Home() {
                 <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(w.quota) }} />
               </div>
               {/* Each mark is named where it ends; the headline already gives the amounts */}
-              <div aria-hidden className="relative mt-2 h-4 text-xs text-ink-2">
-                <span className="absolute left-0 whitespace-nowrap">Won {usd(w.won.now)}</span>
-                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast<span className="hidden sm:inline"> {usd(w.forecast.value)}</span></span>
-                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota<span className="hidden sm:inline"> {usd(w.quota)}</span></span>
+              <div aria-hidden className="relative mt-2 h-8 text-xs text-ink-2 sm:h-4">
+                <span className="absolute left-0 whitespace-nowrap">Won<span className="block sm:inline"> {usd(w.won.now)}</span></span>
+                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.forecast.value) }}>Forecast<span className="block text-right sm:inline"> {usd(w.forecast.value)}</span></span>
+                <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: at(w.quota) }}>Quota<span className="block text-right sm:inline"> {usd(w.quota)}</span></span>
               </div>
             </div>
           );
         })()}
         {w.commit.now < w.forecast.value && (
-          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast, and treat the managers&apos; {usd(w.commit.now)} commit as the floor. <span className="text-ink-2">The CRO decides before Thursday&apos;s forecast call.</span></p>
+          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. The range is {usd(w.forecast.low)}–{usd(w.forecast.high)}{w.forecast.high < w.quota ? ", so even the high end misses quota" : ""}. <span className="text-ink-2">The CRO decides before Thursday&apos;s forecast call.</span></p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
@@ -73,7 +73,7 @@ export default async function Home() {
           <article key={r.id} className="flex flex-col rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-2">Risk {k + 1}</span>
-              <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.impactLabel.split(" (")[0]}</Pill>
+              <Pill tone="bad" title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.id === "slipped" ? "Left the quarter" : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
             <p className="mt-0.5 text-xs text-ink-2">{r.why}</p>
@@ -94,10 +94,10 @@ export default async function Home() {
       {/* 3. Not a Q4 fix, but owned and dated */}
       <div className="mt-4" />
       <Section title="Also on the list">
-        <ul className="grid gap-x-14 gap-y-5 lg:grid-cols-3">
+        <ul className="grid gap-y-5 lg:grid-cols-3 lg:divide-x lg:divide-black/10 lg:[&>li]:px-6 lg:[&>li:first-child]:pl-0 lg:[&>li:last-child]:pr-0">
           {[...structural].sort((a, b) => rank(a.timing) - rank(b.timing)).map((r) => (
             <li key={r.id} className="flex flex-col items-start">
-              <p className="text-xs font-medium text-ink-2">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
+              <p className="text-xs font-semibold text-ink">{/FY27/.test(r.timing) ? "In next year's plan" : /forecast call/.test(r.timing) ? "Before Thursday's call" : "In the next 30 days"}</p>
               <p className="mt-1 text-sm font-medium">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
               <p className="mt-0.5 text-xs text-ink-2">{r.owner} · {r.timing}</p>

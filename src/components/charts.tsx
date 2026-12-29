@@ -66,8 +66,8 @@ const tooltipStyle = {
   wrapperStyle: { zIndex: 20 },
 } as const;
 
-/** Below the plot, so the bars and their labels stay readable. */
-const below = (height: number) => ({ position: { y: height - 24 } });
+/** Below the axis labels, so the bars, values and labels all stay readable. */
+const below = (height: number) => ({ position: { y: height - 2 } });
 
 function Frame({ height = 260, label, children }: { height?: number; label: string; children: React.ReactElement }) {
   return (

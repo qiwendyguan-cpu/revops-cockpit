@@ -30,7 +30,7 @@ export default async function RepsPage() {
         <Section
           id="aes"
           title={`Start with ${first[0]}, ${first[1]} and ${first[2]}; ${dist.atOrAbove} of ${dist.measured} AEs ${dist.atOrAbove === 1 ? "is" : "are"} at quota for the year`}
-          subtitle={`Overstated forecasts first, then the AEs furthest from Q4 quota, which sets the order. FY2026 to date, new logo; activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
+          subtitle={`Furthest from Q4 quota first, after any overstated forecast. Activity is the last ${ACTIVITY_WEEKS} weeks against same-segment peers.`}
           takeaway={`Do: ${rows.slice(0, 3).map((r) => `${r.repName.split(" ")[0]}, ${r.coach.text.charAt(0).toLowerCase() + r.coach.text.slice(1)}`).join("; ")}, in this week's 1:1s. Owner: ${[...new Set(rows.slice(0, 3).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")}.`}
         >
           <SimpleTable
@@ -41,10 +41,10 @@ export default async function RepsPage() {
               <span key="n">
                 <Link className="text-link hover:underline" href={oneOnOne(r.repId, r.repName)}>{r.repName}</Link>{" "}
                 <span className="text-xs text-ink-2">{r.segment}</span>
-                <span className="block text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
+                <span className="block w-[150px] text-xs text-ink-2 sm:hidden">{r.coach.text}</span>
               </span>,
               <span key="q">
-                <AttBar value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
+                <AttBar phoneBar={false} value={r.score?.projectedAttainment} tone={r.score?.flags.includes("Loose qualification") ? "warn" : undefined} />
                 {r.score?.flags.includes("Loose qualification") && <span className="block text-xs text-ink-2">overstated</span>}
               </span>,
               pct(r.attainment),

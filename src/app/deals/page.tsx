@@ -2,7 +2,7 @@ import { ArrowUpDown, X } from "lucide-react";
 import { ScrollArea } from "@/components/ScrollArea";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader, Pill, Th } from "@/components/ui";
 import { segment } from "@/lib/controls";
@@ -10,13 +10,13 @@ import { getDataset } from "@/lib/data";
 import { repeatPushers, winRates } from "@/lib/analysis";
 import { applyDealFilters, parseDealFilters } from "@/lib/dealQuery";
 import { repCoaching } from "@/lib/coach";
-import { lossQuestion, openingQuestion } from "@/lib/dealQuestions";
+import { lossQuestion, openingFacts, openingQuestion } from "@/lib/dealQuestions";
 import type { Opportunity } from "@/lib/dataset";
 import { pct, ratioX, shortDate, usd } from "@/lib/format";
 import { dealsHref, type DealFilters } from "@/lib/links";
 import { winRateForecast } from "@/lib/history";
 import { CURRENT_QUARTER, quarterOf, segmentCoverage, SEGMENTS, stageShort } from "@/lib/metrics";
-import { dealFlags, stageAgeP75 } from "@/lib/risks";
+import { computeRisks, dealFlags, stageAgeP75 } from "@/lib/risks";
 import { MANAGERS } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Deal inspection" };
@@ -99,9 +99,10 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const q4Open = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER) : [];
   const q4Sum = q4Open.reduce((a, o) => a + o.amount, 0);
   const q4Lost = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isSqo && o.isClosed && !o.isWon && quarterOf(o.closeDate) === CURRENT_QUARTER) : [];
+  const q4AllLost = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isClosed && !o.isWon && quarterOf(o.closeDate) === CURRENT_QUARTER).length : 0;
   const q4Won = rep ? ds.opportunities.filter((o) => o.ownerId === rep.repId && o.type === "New Logo" && o.isWon && quarterOf(o.closeDate) === CURRENT_QUARTER).length : 0;
   const why = [...new Set(q4Lost.map((o) => o.lossReason).filter(Boolean))].map((r) => ({ r: r!, n: q4Lost.filter((o) => o.lossReason === r).length })).sort((a, b) => b.n - a.n)[0];
-  const record = q4Lost.length ? ` This quarter: ${q4Won} won, ${q4Lost.length} lost after qualifying${why ? `, most often "${why.r.toLowerCase()}" (${why.n})` : ""}.` : "";
+  const record = q4Lost.length ? ` This quarter: ${q4Won} won, ${q4AllLost} lost (${q4Lost.length} after qualifying, ${q4AllLost - q4Lost.length} disqualified)${why ? `, most often "${why.r.toLowerCase()}" (${why.n})` : ""}.` : "";
   const askRep = !rep ? "" : rep.coach.text === "Qualify harder" && top[0] ? `Re-qualify the ${q4Open.length} open Q4 deals (${usd(q4Sum)}) against the exit criteria, starting with ${top[0].accountName} (${top[0].oppId}).${record}` : short ? `Work the late-stage deals for Q4, and agree a weekly SQO goal to build Q1 pipeline.` : closing && top.length ? `Set a dated next step on ${top.map((o) => o.accountName).join(", ")}.` : rep.coach.ask;
   // Opened from a forecast number: show how the listed deals turn into it.
   const onlyForecast = !isBare && f.status === "open" && f.type === "New Logo" && f.quarter === "current" && !f.ids && !f.flag && !f.dq && !f.source && !f.stage;
@@ -114,12 +115,12 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
   const active = (Object.keys(LABELS) as (keyof DealFilters)[]).filter((k) => f[k] !== undefined);
   const without = (k: keyof DealFilters) => {
-    const href = dealsHref({ ...f, [k]: undefined, title: f.ids && k !== "ids" ? f.title : undefined });
+    const href = dealsHref({ ...f, [k]: undefined, title: (f.ids && k !== "ids") || (f.slipped && k !== "slipped") ? f.title : undefined });
     return href === "/deals" ? "/deals?all=1" : href;
   };
   // A quick filter inside a drill narrows it: the title counts what is left and names the filter.
-  const quick = f.ids ? [f.segment, f.status === "open" ? "open" : undefined, f.quarter ? "closing Q4" : undefined, f.forecast, f.flag === "stale" ? "stale" : f.flag === "pushed" ? "pushed 2+ times" : undefined, f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
-  const drill = f.title && quick.length ? `${deals.length} of ${f.ids!.length} deals: ${quick.join(", ")}` : f.title;
+  const quick = f.ids || f.slipped ? [f.segment, f.status === "open" ? "open" : undefined, f.quarter ? "closing Q4" : undefined, f.forecast, f.flag === "stale" ? "stale" : f.flag === "pushed" ? "pushed 2+ times" : undefined, f.dq ? "MEDDPICC gaps" : undefined].filter(Boolean) : [];
+  const drill = f.title && quick.length ? `${f.title}: ${quick.join(", ")}` : f.title;
   const valueLabel = (k: keyof DealFilters) =>
     k === "owner" ? repName(f.owner!) : k === "quarter" ? "Q4 FY2026" : k === "ids" ? `${f.ids!.length} selected` : k === "slipped" ? "yes" : String(f[k]);
 
@@ -136,7 +137,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
 
   const rest = top.filter((o) => !defend.includes(o));
   const day = (o: Opportunity) => shortDate(o.closeDate).split(",")[0];
-  const reasons = (o: Opportunity, n: number) => dealFlags(o, p75).slice(0, n).map((x) => (x.code === "meddpicc" ? `${x.label}.` : x.reason)).join(" ");
+  const facts = (o: Opportunity) => openingFacts(o, dealFlags(o, p75));
   const topQuestion = (o: Opportunity) => openingQuestion(o, dealFlags(o, p75).map((x) => x.code));
 
   const filters = (
@@ -155,7 +156,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
             </Link>
           )}
         </div>
-        <div className="mt-3 flex items-center gap-x-2 gap-y-1.5 overflow-x-auto whitespace-nowrap text-xs sm:flex-wrap [&>*]:shrink-0">
+        <div className="mt-3 flex items-center gap-x-2 gap-y-1.5 flex-wrap whitespace-nowrap text-xs">
           <span className="font-medium text-ink-2">Show:</span>
           {(
             [
@@ -170,7 +171,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
           ).map(([label, patch]) => {
             const k = Object.keys(patch)[0] as keyof DealFilters;
             const on = f[k] === patch[k];
-            const next = { ...f, title: f.ids ? f.title : undefined, ...(k === "forecast" ? { status: undefined } : {}), ...(on ? { [k]: undefined } : patch) };
+            const next = { ...f, title: f.ids || f.slipped ? f.title : undefined, ...(k === "forecast" ? { status: undefined } : {}), ...(on ? { [k]: undefined } : patch) };
             const href = dealsHref(next);
             return (
               <Link key={label} aria-current={on ? "true" : undefined} href={href === "/deals" ? "/deals?all=1" : href} className={segment(on)}>
@@ -202,7 +203,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
       )}
       <PageHeader
         title={isBare ? `${flagged} of ${deals.length} open Q4 deals are stale, pushed or slipped` : (drill ?? (rep && !f.ids ? `${rep.repName}: 1:1 view` : plainTitle))}
-        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first. Managers: get a dated next step on each before Thursday's forecast call" : flagged ? `; ${flagged} stale, pushed or slipped` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}${f.title && quick.length ? ` Narrowed from: ${f.title}.` : ""}`}
+        lead={rep && deals.some((o) => o.isClosed) ? split : `${usd(total)} across ${deals.length} deal${deals.length === 1 ? "" : "s"}${isBare ? "; the flagged ones come first. Managers: get a dated next step on each before Thursday's forecast call" : flagged ? `; ${flagged} stale, pushed or slipped` : ""}.${f.slipped ? ` Amounts are today's; last week these deals were ${usd(deals.reduce((x, o) => x + (o.prev?.amount ?? o.amount), 0))}.` : ""}`}
       />
 
       {onlyForecast && !f.owner && !f.segment && (
@@ -224,12 +225,12 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
 
       {rep && deals.length > 0 && (
         <section aria-label={`1:1 with ${rep.repName}`} className="mb-4 rounded-xl border border-[#e4e6ea] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <h2 className="text-[16px] font-semibold">For the 1:1 with {rep.repName.split(" ")[0]}: {rep.coach.text.charAt(0).toLowerCase() + rep.coach.text.slice(1)}</h2>
+          <h2 className="lead-title font-semibold">For the 1:1 with {rep.repName.split(" ")[0]}: {rep.coach.text.charAt(0).toLowerCase() + rep.coach.text.slice(1)}</h2>
           <p className="mt-1 text-sm">{askRep} <span className="text-ink-2">({MANAGERS[rep.segment]}, this week)</span></p>
           <dl className="tabular mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
             {[
               ["FY26 attainment", pct(rep.attainment), "of quota to date"],
-              ["Q4 forecast", usd(rep.score?.winRateForecast ?? 0), `${pct(rep.score?.projectedAttainment ?? null)} of quota${rep.score?.flags.includes("Loose qualification") ? ", overstated" : ""}`],
+              ["Q4 forecast", usd(rep.score?.winRateForecast ?? 0), `${pct(rep.score?.projectedAttainment ?? null)} of quota${rep.score?.flags.includes("Loose qualification") ? `, overstated by ${usd(computeRisks(ds).find((x) => x.id === `loose-${rep.repId}`)?.impact ?? 0)}` : ""}`],
               ["Q4 won", usd(rep.score?.won ?? 0), `commit ${usd(rep.score?.commit ?? 0)}`],
               ["Coverage", ratioX(rep.score?.coverage ?? null), `needs ${ratioX(needed(rep.segment))}`],
               ["Win rate", rep.win?.closed ? pct(rep.win.winRate) : "–", `team ${pct(team)}`],
@@ -243,22 +244,22 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               </div>
             ))}
           </dl>
-          {defend.length > 0 && <AskList title="Commit deals to defend" deals={defend} note={(o) => `Closes ${day(o)}. ${reasons(o, 2)}`} question={topQuestion} />}
+          {defend.length > 0 && <AskList title="Commit deals to defend" deals={defend} note={(o) => `Closes ${day(o)}. ${facts(o)}`} question={topQuestion} />}
           {rest.length > 0 && (
             <AskList
               title={losses ? "The last three losses" : "Deals to ask about first"}
               deals={rest}
-              note={(o) => losses ? `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.` : `${closing ? `${stageShort(o.stage)}, closes ${day(o)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? "Slipped to next quarter, so not in the table below. " : ""}${reasons(o, 1)}`}
+              note={(o) => losses ? `Lost ${day(o)}${o.lostAtStage ? ` at ${stageShort(o.lostAtStage)}` : ""}: ${(o.lossReason ?? "no reason logged").toLowerCase()}.` : `${closing ? `${stageShort(o.stage)}, closes ${day(o)}. ` : quarterOf(o.closeDate) !== CURRENT_QUARTER ? "Slipped to next quarter, so not in the table below. " : ""}${facts(o)}`}
               question={losses ? lossQuestion : topQuestion}
             />
           )}
-          {pushedSome.length > 0 && <AskList title="Open deals to ask about" deals={pushedSome} note={(o) => `Closes ${day(o)}. ${reasons(o, 1)}`} question={topQuestion} />}
+          {pushedSome.length > 0 && <AskList title="Open deals to ask about" deals={pushedSome} note={(o) => `Closes ${day(o)}. ${facts(o)}`} question={topQuestion} />}
         </section>
       )}
 
       {filters}
 
-      <ScrollArea label="Deals" className="mt-4 rounded-xl sm:[&_:is(th,td):first-child]:pl-5 sm:[&_:is(th,td):last-child]:pr-5 lg:overflow-visible border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <ScrollArea label="Deals" className="mt-4 rounded-xl [&_:is(th,td):first-child]:pl-5 [&_:is(th,td):last-child]:pr-5 max-sm:[&_:is(th,td):nth-child(2)]:pr-5 lg:overflow-visible border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         {deals.length === 0 ? (
           <p className="p-6 text-sm text-ink-2">No deals match these filters. <Link href="/deals?all=1" className="text-link hover:underline">Clear filters</Link></p>
         ) : (
@@ -275,7 +276,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
               </tr>
             </thead>
             <tbody>
-              {deals.slice(0, PAGE).map((o) => {
+              {deals.slice(0, PAGE).map((o, i) => {
+                // The opening view lists flagged deals first; a heading marks where they end.
+                const group = isBare && !f.sort && (i === 0 || i === flagged) ? (i < flagged ? `Stale, pushed or slipped (${flagged})` : `The rest (${deals.length - flagged})`) : null;
                 const warn = (x: { code: string; label: string }) => x.code === "meddpicc" || x.code === "default-amount" || x.code === "fit" || x.label === "Pushed this week";
                 const flags = dealFlags(o, p75).sort((a, b) => Number(b.code === "slipped") - Number(a.code === "slipped") || Number(warn(a)) - Number(warn(b)));
                 // One colour per kind of flag: a lost quarter is red, a stalled or moving deal amber, tidy-up grey.
@@ -283,7 +286,9 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                 const amtChanged = o.prev && o.prev.amount !== o.amount;
                 const dateChanged = o.prev && o.prev.closeDate !== o.closeDate;
                 return (
-                  <tr key={o.oppId} className="border-b border-black/5 hover:bg-black/[.02]">
+                  <Fragment key={o.oppId}>
+                  {group && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={6} className="px-2 py-2 text-left text-xs font-semibold sm:px-3">{group}</th></tr>}
+                  <tr className="border-b border-black/5 hover:bg-black/[.02]">
                     <td className="h-9 px-2 py-1 sm:px-3">
                       <Link href={`/deals/${o.oppId}`} className="font-medium text-link hover:underline">{o.accountName}</Link>
                       <div className="min-w-[150px] text-xs text-ink-2 sm:whitespace-nowrap"><span className="hidden sm:inline">{o.oppId} · </span>{o.segment}<span className="hidden sm:inline"> · {o.source}</span><span className="sm:hidden">{f.owner ? "" : ` · ${o.ownerName}`} · {o.isWon ? "Won" : o.isClosed ? "Lost" : stageShort(o.stage)} · <span className="whitespace-nowrap">{o.isClosed ? "closed" : "closes"} {shortDate(o.closeDate).split(",")[0]}</span></span></div>
@@ -315,6 +320,7 @@ async function DealsBody({ searchParams }: { searchParams: PageProps<"/deals">["
                       {flags[0] && <div className="mt-0.5 hidden text-xs text-ink-2 sm:block">{flags[0].reason}</div>}
                     </td>
                   </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

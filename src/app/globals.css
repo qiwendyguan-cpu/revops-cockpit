@@ -77,15 +77,15 @@ section table:not([data-pad]) :is(th, td):last-child {
 main .lead-title,
 main .space-y-4 > section:first-child > div:first-child h2,
 main .space-y-4 > .grid:first-child > .grid:first-child > section > div:first-child h2 {
-  font-size: 18px;
-  line-height: 26px;
+  font-size: 17px;
+  line-height: 24px;
 }
 @media (min-width: 640px) {
   main .lead-title,
   main .space-y-4 > section:first-child > div:first-child h2,
   main .space-y-4 > .grid:first-child > .grid:first-child > section > div:first-child h2 {
-    font-size: 20px;
-    line-height: 28px;
+    font-size: 18px;
+    line-height: 26px;
   }
 }
 
