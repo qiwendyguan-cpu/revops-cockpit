@@ -22,7 +22,7 @@ function citeHref(path: string, wbr: Wbr): string {
   const risk = /^risks\[(\d+)\]/.exec(path);
   if (risk) return wbr.risks[Number(risk[1])]?.evidenceHref ?? "/";
   const seg = /^segments\[(\d+)\]/.exec(path);
-  if (seg && path.includes(".pace")) return "/analysis/funnel";
+  if (seg && path.includes(".pace")) return "/pipeline#coverage";
   if (seg) {
     const s = wbr.segments[Number(seg[1])];
     return s ? dealsHref({ segment: s.segment, status: "open", type: "New Logo", quarter: "current", title: `${s.segment} open Q4 pipeline` }) : "/pipeline#coverage";

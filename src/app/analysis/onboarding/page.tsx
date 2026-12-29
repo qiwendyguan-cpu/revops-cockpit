@@ -40,7 +40,7 @@ export default async function OnboardingPage() {
             phoneHide={[2, 3]}
             rows={late.map((o) => [
               <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[o.status, o.blocker].filter(Boolean).join(" · ")}</span></span>,
-              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
+              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} lowerIsBetter text={`${(o.daysSinceClose / o.targetDays).toFixed(2)}x`} />,
               o.status === "Stalled" ? <Pill key="s" tone="bad">{o.status}</Pill> : o.status,
               o.blocker ?? "–",
               `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
@@ -63,7 +63,7 @@ export default async function OnboardingPage() {
             head={["Handoff", "Median vs target", "Live on time", "Deals", "Stalled now"]}
             rows={[withNotes, without].map((r) => [
               r.complete ? "Complete" : "Incomplete",
-              <CellBar key="m" value={r.medianDaysVsTarget ?? 0} max={2.5} target={1} text={`${(r.medianDaysVsTarget ?? 0).toFixed(2)}x`} />,
+              <CellBar key="m" value={r.medianDaysVsTarget ?? 0} max={2.5} target={1} lowerIsBetter text={`${(r.medianDaysVsTarget ?? 0).toFixed(2)}x`} />,
               <Pill key="o" tone={(r.onTime ?? 0) >= 0.6 ? "good" : (r.onTime ?? 0) >= 0.3 ? "warn" : "bad"}>{pct(r.onTime)}</Pill>,
               r.deals,
               r.stalled,
@@ -72,7 +72,7 @@ export default async function OnboardingPage() {
           </div>
           <div>
           <h3 className="text-sm font-semibold">Handoff completion by AE</h3>
-          <SimpleTable
+          <div className="max-w-[720px]"><SimpleTable
             head={["AE", "Complete handoffs", "Missing notes", "Deals"]}
             rows={byAe.map((a) => [
               <Link key="n" className="text-link hover:underline" href={oneOnOne(ds.reps.find((r) => r.repName === a.repName)!.repId, a.repName)}>{a.repName}</Link>,
@@ -80,7 +80,7 @@ export default async function OnboardingPage() {
               a.missing.length ? <Link key="m" className="num-link" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.missing.length}</Link> : 0,
               a.deals,
             ])}
-          />
+          /></div>
           <SourceNote>The line marks the 85% goal. Red = under 50%, amber = under the goal.</SourceNote>
           </div>
           </div>

@@ -63,10 +63,7 @@ export default async function Home() {
           );
         })()}
         {w.commit.now < w.forecast.value && (
-          <p className="mt-3 text-sm">{usd(w.commit.now)} is won or in Commit; the other {usd(w.forecast.value - w.commit.now)} must come from deals not yet committed.</p>
-        )}
-        {w.commit.now < w.forecast.value && (
-          <p className="mt-1.5 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? "Even the high end misses quota. " : ""}<span className="text-ink-2">Your call before Thursday&apos;s forecast call.</span></p>
+          <p className="mt-3 text-sm"><span className="font-medium">Recommend: </span>send the board this forecast. {w.forecast.high < w.quota ? `Even the high end, ${usd(w.forecast.high)}, misses quota. ` : ""}<span className="text-ink-2">Your call before Thursday&apos;s forecast call.</span></p>
         )}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
           <Link href="/pipeline#forecast" className="hit font-medium text-link hover:underline">
@@ -85,7 +82,7 @@ export default async function Home() {
               <Pill tone={k === 0 ? "bad" : "neutral"} title={r.impactLabel}>{/overstated/.test(r.impactLabel) ? "Forecast too high" : r.id.startsWith("coverage-") ? "Biggest gap" : r.impactLabel.split(" (")[0]}</Pill>
             </div>
             <h3 className="mt-2 text-sm font-semibold">{r.title}</h3>
-            <p className="mt-0.5 text-xs text-ink-2">{r.why}</p>
+            <p className="mt-0.5 text-sm text-ink-2">{r.why}</p>
             <p className="mt-2 text-sm">
               <span className="font-medium">Do: </span>
               {r.action}
@@ -93,7 +90,7 @@ export default async function Home() {
             <p className="mt-auto pt-2 text-xs text-ink-2">
               {r.owner} · {r.timing}
             </p>
-            <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit self-start pt-1 text-xs font-medium text-link hover:underline">
+            <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit self-start pt-1 text-sm font-medium text-link hover:underline">
               {r.cta} →
             </Link>
           </article>
@@ -110,7 +107,7 @@ export default async function Home() {
               <p className="mt-1 text-sm font-medium">{r.title}</p>
               <p className="mt-0.5 text-sm"><span className="font-medium">Do: </span>{r.action}</p>
               <p className="mt-0.5 text-xs text-ink-2">{r.owner}{/forecast call/.test(r.timing) ? "" : ` · ${r.timing}`}</p>
-              <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit mt-auto pt-1 text-xs font-medium text-link hover:underline">{r.cta} →</Link>
+              <Link href={r.evidenceHref} aria-label={`${r.cta}: ${r.evidenceLabel}`} className="hit mt-auto pt-1 text-sm font-medium text-link hover:underline">{r.cta} →</Link>
             </li>
           ))}
         </ul>

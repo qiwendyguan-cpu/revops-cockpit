@@ -42,19 +42,24 @@ export function Pill({ tone, children, title, wrap }: { tone: Tone; children: Re
   );
 }
 
+/** A figure to watch: amber text in every table, so the filled pills are left for what is off. */
+export function Watch({ children }: { children: ReactNode }) {
+  return <span className="font-medium text-[#7a5300]"><span aria-hidden>! </span><span className="sr-only">Watch: </span>{children}</span>;
+}
+
 /** One attainment scale for every page: green from 97%, amber from 75%, red below. */
 export const attTone = (v: number | null | undefined): Tone => ((v ?? 0) >= 0.965 ? "good" : (v ?? 0) >= 0.75 ? "warn" : "bad");
 
 /** A bar left or right of zero, for a miss that can go either way. */
-export function ZeroBar({ value, max, text }: { value: number; max: number; text: string }) {
+export function ZeroBar({ value, max, text, strong }: { value: number; max: number; text: string; strong?: boolean }) {
   const half = Math.min(50, (Math.abs(value) / max) * 50);
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden className="relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] sm:w-28">
-        <span className="absolute inset-y-0 bg-[#8b9bb0]" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
+        <span className="absolute inset-y-0" style={{ background: strong ? "#3f4d63" : "#8b9bb0", width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%` }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
-      <span className="inline-block min-w-[60px] text-right">{text}</span>
+      <span className={`inline-block min-w-[60px] text-right ${strong ? "font-semibold" : ""}`}>{text}</span>
     </span>
   );
 }
@@ -62,7 +67,7 @@ export function ZeroBar({ value, max, text }: { value: number; max: number; text
 /** An attainment figure: plain when fine, a pill only when it needs a look. */
 export function Attainment({ value, text }: { value: number | null | undefined; text: string }) {
   const tone = attTone(value);
-  return tone === "good" ? <>{text}</> : <Pill tone={tone}>{text}</Pill>;
+  return tone === "good" ? <>{text}</> : tone === "warn" ? <Watch>{text}</Watch> : <Pill tone={tone}>{text}</Pill>;
 }
 
 /** Attainment against quota, the same on every page: a neutral bar, a line at 100%, and a pill when it needs a look. */
@@ -77,22 +82,23 @@ export function AttBar({ value, max = 1.6, strong, tone, phoneBar = true }: { va
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(v), background: strong ? "#3f4d63" : "#8b9bb0" }} />
         <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: w(1) }} />
       </span>
-      <span className={`inline-block min-w-[58px] text-right ${strong ? "font-semibold" : ""}`}>{t === "good" ? text : t === "warn" && !tone ? <span><span aria-hidden className="font-semibold text-[#7a5300]">! </span><span className="sr-only">Watch: </span>{text}</span> : <Pill tone={t}>{text}</Pill>}</span>
+      <span className={`inline-block min-w-[58px] text-right ${strong ? "font-semibold" : ""}`}>{t === "good" ? text : t === "warn" ? <Watch>{text}</Watch> : <Pill tone={t}>{text}</Pill>}</span>
     </span>
   );
 }
 
 /** Bar inside a table cell. `target` draws a tick at the level needed. Values share one scale (max). */
-export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert, reference }: { /** The line is an average or alarm level, not a goal: dashed grey. */ reference?: boolean; /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
+export function CellBar({ value, max, target, tone = "neutral", text, strong, wide, alert, reference, lowerIsBetter }: { /** Past the line is bad: that part of the bar turns red. */ lowerIsBetter?: boolean; /** The line is an average or alarm level, not a goal: dashed grey. */ reference?: boolean; /** Longer track, for tables with few columns. */ wide?: boolean; /** Red figure on a neutral bar. */ alert?: boolean; /** The row the title names: darker bar, bold figure. No verdict implied. */ strong?: boolean; value: number; max: number; target?: number | null; tone?: Tone; text: string }) {
   // The bar shows the amount; a pill on the figure carries the status, as on the AE tables.
   const w = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden className={`relative inline-block h-2.5 w-12 rounded-sm bg-black/[.06] ${wide ? "sm:w-80" : "sm:w-24"}`}>
         <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: w(value), background: strong ? "#3f4d63" : "#8b9bb0" }} />
+        {lowerIsBetter && target != null && value > target && <span className="absolute inset-y-0 rounded-r-sm bg-[#cf6a6b]" style={{ left: w(target), width: `${Math.min(100, (value / max) * 100) - (target / max) * 100}%` }} />}
         {target != null && <span className={reference ? "absolute -inset-y-1 border-l-2 border-dashed border-[#5b6675]" : "absolute -inset-y-1 w-0.5 bg-ink"} style={{ left: w(target) }} />}
       </span>
-      <span className={`inline-block min-w-[58px] text-right ${alert ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{tone === "bad" || tone === "warn" ? <Pill tone={tone}>{text}</Pill> : text}</span>
+      <span className={`inline-block min-w-[58px] text-right ${alert ? "font-medium text-[#a32020]" : strong ? "font-semibold" : ""}`}>{tone === "bad" ? <Pill tone={tone}>{text}</Pill> : tone === "warn" ? <Watch>{text}</Watch> : text}</span>
     </span>
   );
 }
@@ -175,7 +181,7 @@ export function Section({
         {actions}
       </div>
       {takeaway && (
-        <div className="mt-3 border-l-2 border-series-1 pl-3 text-sm text-ink">
+        <div className="mt-3 do-bar border-l-2 border-series-1 pl-3 text-sm text-ink">
           <p className="whitespace-pre-line text-pretty">
             <span className="font-medium">{isAction ? "Do: " : "Takeaway: "}</span>
             {isAction && typeof text === "string" ? text.charAt(0).toUpperCase() + text.slice(1) : text}
@@ -232,7 +238,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "bg-[#257de0]/10" : "hover:bg-[#f6f7f9]"}`}>
+            <tr key={i} aria-current={i === highlight ? "true" : undefined} className={`border-b border-black/5 last:border-0 ${i === highlight ? "band bg-[#e9f2fc]" : "hover:bg-[#f6f7f9]"}`}>
               {r.map((c, k) => (
                 <td key={k} className={`h-9 px-2 py-1 sm:px-3 ${right(k) ? "text-right" : "text-left"} ${phoneHide.includes(k) ? "hidden sm:table-cell" : ""}`}>
                   {c}
@@ -248,7 +254,7 @@ export function SimpleTable({ head, rows, rightFrom = 1, leftCols = [], empty, w
 
 /** Small grey label above a card or a row of cards, as in the reference product UI. */
 export function GroupLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <h2 className={`mb-2 text-[13px] font-medium text-[#5f6672] ${className}`}>{children}</h2>;
+  return <h2 className={`mb-2 text-sm font-semibold text-ink ${className}`}>{children}</h2>;
 }
 
 export function SourceNote({ children }: { children: ReactNode }) {

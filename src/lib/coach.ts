@@ -29,7 +29,7 @@ export function repCoaching(ds: Dataset) {
     // The first thing to work on, most specific signal first.
     const coach: { text: string; ask: string; tone: CoachTone } =
       act?.flag === "Logging gap"
-        ? { text: "Turn on activity sync", ask: "Turn on email and calendar sync, then check logging again in two weeks.", tone: "warn" }
+        ? { text: "Fix activity logging", ask: "Turn on email and calendar sync, then check logging again in two weeks.", tone: "warn" }
         : flags.includes("Behind ramp")
           ? { text: "Agree a 30-day ramp plan", ask: "Set weekly SQO targets for the next 30 days and check them in each 1:1.", tone: "bad" }
           : flags.includes("Loose qualification")

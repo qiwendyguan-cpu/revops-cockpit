@@ -48,7 +48,7 @@ export default async function RepsPage() {
                 
               </span>,
               pct(r.attainment),
-              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}</span>,
+              <span key="c" className={r.coach.tone === "good" ? "text-ink-2" : ""}>{r.coach.text}{r.score?.flags.includes("Loose qualification") && <span className="text-xs text-ink-2"> (forecast overstated)</span>}</span>,
               r.win?.closed ? <span key="w">{pct(r.win.winRate)}{r.small && <span className="text-xs text-ink-2"> (n={r.win.closed})</span>}</span> : "–",
               r.act ? r.act.meetings.toFixed(1) : "–",
               r.act?.vsPeers ? pct(r.act.vsPeers) : "–",
@@ -81,8 +81,7 @@ export default async function RepsPage() {
           subtitle={`Meetings booked and held over the last ${ACTIVITY_WEEKS} full weeks. The line marks the 75% goal; red is under 65%.`}
           takeaway={`Do: pay SDRs on meetings held, not booked, and confirm each meeting the day before. Owner: ${MANAGERS.SDR} (SDR manager), from next month's plan.`}
         >
-          <SimpleTable
-            leftCols={[1]}
+          <div className="max-w-[720px]"><SimpleTable
             head={["SDR", "Held rate", "Booked", "Held"]}
             rows={sdrs.map((s) => [
               <span key="n" className="sm:inline-block sm:min-w-[200px]">{s.repName} <span className="text-xs text-ink-2">{s.segment}</span></span>,
@@ -90,7 +89,7 @@ export default async function RepsPage() {
               s.booked,
               s.held,
             ])}
-          />
+          /></div>
         </Section>
       </div>
     </>

@@ -67,7 +67,7 @@ export const METRICS = {
   },
   coaching: {
     label: "What to work on",
-    definition: "The first thing to coach, from the AE's numbers. \"Turn on activity sync\" = activity under 70% of peers with normal pipeline, so the CRM is missing it. \"Review recent losses\" = win rate under three-quarters of the team's.",
+    definition: "The first thing to coach, from the AE's numbers. \"Fix activity logging\" = activity under 70% of peers with normal pipeline, so the CRM is missing it. \"Review recent losses\" = win rate under three-quarters of the team's.",
     source: "coach.ts",
   },
   projectedAttainment: {
@@ -92,7 +92,7 @@ export const METRICS = {
   },
   cycle: {
     label: "Sales cycle",
-    definition: "Average days from opportunity creation to Closed Won. Funnel & velocity shows medians for each step instead.",
+    definition: "Days from the first lead to Closed Won, as a median of won new-logo deals. Funnel & velocity splits it by step.",
     source: "metrics.ts funnelBySource()",
   },
   acv: {

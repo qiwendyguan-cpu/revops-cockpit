@@ -27,7 +27,7 @@ export function TourBar() {
         <span className="font-semibold text-ink">
           Start here · step {i + 1} of {STEPS.length}: {STEPS[i].title}
         </span>
-        <span className="text-ink-2">{STEPS[i].look}</span>
+        <span className="hidden text-ink-2 sm:inline">{STEPS[i].look}</span>
         <span className="ml-auto flex items-center gap-3">
           {next ? (
             <Link href={next.href} className="hit font-medium text-link hover:underline">

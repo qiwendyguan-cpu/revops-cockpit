@@ -118,9 +118,10 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             <SimpleTable
               rightFrom={9}
               wrap
+              phoneHide={[2]}
               head={["Field", "Status", "Value"]}
               rows={[...q.fields].sort((x, y) => Number(x.status === "ok" && !misfit.has(x.field)) - Number(y.status === "ok" && !misfit.has(y.field))).map((f) => [
-                f.field,
+                <span key="f">{f.field}<span className="block text-xs text-ink-2 sm:hidden">{f.value ?? "–"}</span></span>,
                 f.status === "ok" && misfit.has(f.field) ? (
                   <Pill key={f.field} tone="warn">Check</Pill>
                 ) : (

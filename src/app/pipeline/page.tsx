@@ -91,7 +91,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const shaky = atRiskDeals(ds, dataQualitySummary(ds).byRep.filter((r) => r.junkShare > 0.25).map((r) => r.ownerId));
   const need = (x: { requiredCoverage: number | null }) => Math.max(3, x.requiredCoverage ?? 3);
   const byShortfall = [...w.segments].sort((x, y) => (x.coverage ?? 0) / need(x) - (y.coverage ?? 0) / need(y));
-  const openQ4 = (segment?: string) => dealsHref({ segment, status: "open", type: "New Logo", quarter: "current", title: `${segment ?? "All"} open Q4 deals the forecast weights` });
+  const openQ4 = (segment?: string) => dealsHref({ segment, status: "open", type: "New Logo", quarter: "current", title: `${segment ?? "All"} open Q4 deals in the forecast` });
 
   return (
     <div className="space-y-4">
@@ -157,12 +157,14 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </ScrollArea>
-        <p className="mt-2 text-sm">
-          {loose.map((x) => <span key={x.id}>The total includes about {usd(x.impact)} of overstatement from <Link className="text-link hover:underline" href={x.evidenceHref}>{x.title.split("'s ")[0]}</Link>. </span>)}
-          {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => `${s.segment} commit is ${usd(s.commit - s.winRateForecast)} above what past win rates support; ask ${MANAGERS[s.segment].split(" ")[0]} which deals justify it. `).join("")}
-          <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> from {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")} have placeholder or blank fields.
-        </p>
-        <SourceNote>{`Won deals, plus open deals at each segment's past win rate, whatever their stage. ${delta(w.forecast.change)} vs last week. The range comes from this method's week-7 misses in Q1–Q3; Best Case counts every Commit and Best Case deal in full, so it runs higher.`}</SourceNote>
+        <ul className="mt-3 list-disc space-y-1 pl-4 text-sm">
+          {w.segments.filter((s) => s.commit > s.winRateForecast * 1.05).map((s) => (
+            <li key={s.segment}>{s.segment} commit is {usd(s.commit - s.winRateForecast)} above what past win rates support. {MANAGERS[s.segment].split(" ")[0]}: name the deals that justify it.</li>
+          ))}
+          {loose.map((x) => <li key={x.id}><Link className="text-link hover:underline" href={x.evidenceHref}>{x.title.split("'s ")[0]}</Link>&apos;s forecast is about {usd(x.impact)} too high. {x.owner.split(" ")[0]}: re-qualify the open deals.</li>)}
+          <li><Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> has placeholder or blank fields. {[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}: fill them in before the call.</li>
+        </ul>
+        <SourceNote>{`Won deals plus open deals at each segment's past win rate; ${delta(w.forecast.change)} vs last week. The range is this method's misses in Q1–Q3.`}</SourceNote>
       </Section>
 
       {/* Coverage */}
@@ -284,7 +286,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </ScrollArea>
-        {focus.length < aes.length && <p className="mt-3 text-sm"><L href="/analysis/reps">See all {aes.length} AEs →</L></p>}
+        {focus.length < aes.length && <p className="mt-3 text-sm [&_a]:inline-flex [&_a]:min-h-6 [&_a]:items-center"><L href="/analysis/reps">See all {aes.length} AEs →</L></p>}
       </Section>
 
       <ScrollToHash />

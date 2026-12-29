@@ -60,7 +60,7 @@ export default async function DataQualityPage() {
               <tr>
                 <Th>Owner</Th>
                 <Th right metric="placeholderShare" className="max-sm:[&_button]:hidden">Placeholders</Th>
-                <Th right metric="stageAtRisk"><span className="sm:hidden">At risk</span><span className="hidden sm:inline">Late-stage, placeholder or blank</span></Th>
+                <Th right metric="stageAtRisk">Late-stage $ with gaps</Th>
                 <Th right metric="dqDeals">Deals with gaps</Th>
                 <Th right metric="completeness">Completeness</Th>
               </tr>
@@ -78,13 +78,13 @@ export default async function DataQualityPage() {
                       return role && role !== "AE" ? <span className="ml-1 hidden text-xs font-normal text-ink-2 sm:inline">{role}</span> : null;
                     })()}
                   </td>
-                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
+                  <td className="h-9 px-2 py-1 sm:px-3 text-right"><CellBar value={r.junkShare} max={1} target={0.25} lowerIsBetter tone={r.junkShare > 0.25 ? "bad" : "neutral"} text={pct(r.junkShare)} /></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{r.openAtRisk > 0 ? <Link className="num-link" href={dealsHref({ ids: atRiskDeals(ds, [r.ownerId]).map((o) => o.oppId), title: `${r.ownerName}: late-stage deals with placeholders` })}>{usd(r.openAtRisk)}</Link> : usd(0)}</td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right"><Link className="num-link" href={dealsHref({ owner: r.ownerId, dq: "issues", title: `${r.ownerName}: deals with MEDDPICC gaps` })}>{gaps(r.ownerId)}</Link></td>
                   <td className="h-9 px-2 py-1 sm:px-3 text-right">{pct(r.completeness)}</td>
                 </tr>
                 {i === worst.length - 1 && worst.length > 1 && (
-                  <tr className="border-b border-black/10 bg-[#f6f7f9] font-medium">
+                  <tr className="band border-b border-black/10 bg-[#f1f3f6] font-medium [--band:#f1f3f6]">
                     <td className="h-9 px-2 py-1 sm:px-3">These {worst.length}</td>
                     <td className="h-9 px-2 py-1" />
                     <td className="h-9 px-2 py-1 text-right sm:px-3">{usd(atRisk)}</td>

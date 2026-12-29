@@ -8,7 +8,7 @@ import { oneOnOne } from "@/lib/links";
 import { managerOf } from "@/lib/team";
 import { useLiveParams } from "@/lib/useLiveParams";
 import { bookBalance, DEFAULT_WEIGHTS, scoreAccount, suggestRebalance, winRateByTier, type ScoredInput, type Seg, type Weights } from "@/lib/territory";
-import { Pill, Section, SimpleTable, SourceNote } from "./ui";
+import { Pill, Section, SimpleTable, SourceNote, Watch } from "./ui";
 
 const W: { key: keyof Weights; label: string }[] = [
   { key: "industry", label: "Industry fit" },
@@ -29,7 +29,7 @@ function Diverge({ value }: { value: number }) {
         <span className="absolute inset-y-0" style={{ width: `${half}%`, left: value >= 0 ? "50%" : `${50 - half}%`, background: "#8b9bb0" }} />
         <span className="absolute -inset-y-0.5 left-1/2 w-px bg-ink" />
       </span>
-      <span className="inline-block min-w-[62px] text-right">{Math.abs(value) > 0.15 ? <Pill tone="warn">{signedPct(value)}</Pill> : signedPct(value)}</span>
+      <span className="inline-block min-w-[62px] text-right">{Math.abs(value) > 0.15 ? <Watch>{signedPct(value)}</Watch> : signedPct(value)}</span>
     </span>
   );
 }
@@ -116,11 +116,11 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
       </Section>
 
       <Section title={`Top 8 ${segment} prospects with no open deal, by fit score`} subtitle="Ties go to the larger company. Click an account to see its score." takeaway={moves.length ? `Do: each owner opens these accounts this week; where a move is suggested, the new owner opens it once approved. Owner: ${managerOf(segment)}, checked in the next 1:1s.` : `Do: each owner opens these accounts this week. Owner: ${managerOf(segment)}, checked in the next 1:1s.`}>
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
         <h3 className="mb-2 text-sm font-semibold">Prospects</h3>
         <ScrollArea label="Prospects">
-          <table data-pad className="tabular w-full text-sm">
+          <table className="tabular w-full text-sm">
             <thead className="sticky top-0 border-b border-black/10 bg-white">
               <tr>
                 {["Account", "Score", "Tier", "Owner", "Industry", "Employees"].map((h, k) => (
@@ -130,7 +130,7 @@ export function TerritoryApp({ accounts, aes }: { accounts: ScoredInput[]; aes: 
             </thead>
             <tbody>
               {prospects.slice(0, 8).map(({ a, s }) => (
-                <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "bg-[#257de0]/10" : "hover:bg-black/[.02]"}`}>
+                <tr key={a.accountId} className={`border-b border-black/5 ${sel?.a.accountId === a.accountId ? "band bg-[#e9f2fc]" : "hover:bg-black/[.02]"}`}>
                   <td className="h-9 px-2 py-1 sm:px-3">
                     <button type="button" aria-pressed={sel?.a.accountId === a.accountId} onClick={() => { setSelected(a.accountId); if (window.matchMedia("(max-width: 1023px)").matches) document.getElementById("why-score")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="hit w-full justify-between gap-2 whitespace-nowrap text-left font-medium text-ink">{a.accountName}<span aria-hidden className="text-ink-2">›</span></button>
                   </td>

@@ -108,7 +108,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
       <Section
         title={c.quotaMultiple === 4 && options[2].above <= team.length / 2 ? `Keep quota at 4x OTE: cutting it to 3x adds ${usd(options[2].commission - team.reduce((a, t) => a + t.commission, 0))} of commission, and only ${options[2].above - reached} more AEs reach quota` : `${reached} of ${team.length} AEs reach quota on this design, for ${pct(costOfSales, 1)} of new ARR`}
         subtitle={`${reached} of ${team.length} AEs reach quota on this design, and commission costs ${usd(team.reduce((a, t) => a + t.commission, 0))}, or ${pct(costOfSales, 1)} of new ARR. Based on FY26 bookings scaled to a full year.`}
-        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : c.quotaMultiple !== 4 ? `compare this ${+c.quotaMultiple.toFixed(2)}x design with the 4x row before changing quota: it puts ${reached} of ${team.length} AEs at quota for ${pct(costOfSales, 1)} of new ARR` : options[2].above <= team.length / 2 ? `keep quota at 4x. A 3x quota costs ${pct(options[2].cos, 1)} of new ARR and most AEs still miss, so fix win rate and pipeline first` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
+        takeaway={`Do: ${costOfSales > 0.15 ? "bring cost under 15% of new ARR first" : c.quotaMultiple !== 4 ? `compare this ${+c.quotaMultiple.toFixed(2)}x design with the 4x row before changing quota: it puts ${reached} of ${team.length} AEs at quota for ${pct(costOfSales, 1)} of new ARR` : options[2].above <= team.length / 2 ? `keep quota at 4x. A 3x quota costs ${pct(options[2].cos, 1)} of new ARR and most AEs still miss, so fix win rate and pipeline first and review quota at mid-year` : `test a 3x quota: ${options[2].above} of ${reps.length} AEs reach it, for ${pct(options[2].cos, 1)} of new ARR`}. Owner: RevOps with the CFO, before FY27 letters go out.`}
       >
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         <div>
@@ -224,7 +224,7 @@ export function CompApp({ reps }: { reps: CompRep[] }) {
             <h3 className="text-sm font-semibold">Conditional draw: pays {owen.repName.split(" ")[0]} for ramp, not for time</h3>
             <p className="mt-0.5 text-xs text-ink-2">{owen.ramp?.sqos ?? 0} of {owen.ramp?.target ?? 6} ramp SQOs so far. Made recoverable, it claws back {usd(draws.totalNonRecoverable - draws.totalRecoverable)} over six months if the hire doesn&apos;t ramp.</p>
             <label className="mt-2 flex items-center gap-2 text-xs font-medium">
-              <input type="checkbox" className="h-4 w-4 accent-[#257de0]" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Certified by sales management
+              <input type="checkbox" className="h-4 w-4 accent-[#257de0]" checked={certified} onChange={(e) => setCertified(e.target.checked)} /> Sales manager has confirmed the SQOs
             </label>
             <MathTable lines={[{ label: "Unconditional draw", formula: "paid whatever the ramp", value: draw.unconditional }, draw.math[draw.math.length - 1]]} />
           </div>

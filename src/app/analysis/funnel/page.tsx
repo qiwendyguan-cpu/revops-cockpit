@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { FunnelArrows, type FunnelGroup } from "@/components/FunnelArrows";
-import { CellBar, PageHeader, Pill, Section, SimpleTable } from "@/components/ui";
+import { CellBar, PageHeader, Pill, Section, SimpleTable, ZeroBar } from "@/components/ui";
 import { StackedBars } from "@/components/charts";
 import { dealSizeAndCycle, fullFunnel, lossReasons, pipelineCreatedByWeek, stageAge, velocity } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
@@ -49,7 +49,7 @@ export default async function FunnelPage() {
 
   const stuckLink = (stage: string) => {
     const a = ages.find((x) => x.stage === stage);
-    return a?.stuck ? <Link key="s" className="hit min-w-6 justify-end text-link hover:underline" href={dealsHref({ flag: "stale", status: "open", stage: a.stage, title: `${a.stuck} stale deals in ${stageShort(a.stage)}` })}>{a.stuck}</Link> : "0";
+    return a?.stuck ? <Link key="s" className="num-link" href={dealsHref({ flag: "stale", status: "open", stage: a.stage, title: `${a.stuck} stale deals in ${stageShort(a.stage)}` })}>{a.stuck}</Link> : "0";
   };
   const managers = SEGMENTS.map((s) => `${MANAGERS[s]} (${s})`).join(", ");
 
@@ -83,7 +83,7 @@ export default async function FunnelPage() {
         <Section
           id="created"
           title={`Pipeline creation: ${[...created].sort((a, b) => (a.change ?? 0) - (b.change ?? 0)).map((c) => `${c.s} ${(c.change ?? 0) >= 0 ? "rose" : "fell"} ${pct(Math.abs(c.change ?? 0))}`).join(", ")}`}
-          subtitle={`${usd(recent)} a week in total over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before. Dashed lines are averages; the last 4 weeks are shaded.`}
+          subtitle={`${usd(recent)} a week in total over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before. Dashed lines are the two averages; the last 4 weeks are shaded.`}
           takeaway={falling.length ? `Do: get ${falling.map((c) => `${c.s} back to ${usd(c.prior)}`).join(" and ")} of new pipeline a week. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")}, plan by the next weekly review.` : undefined}
         >
           {/* One chart per segment on a shared axis, so the segment that fell is visible */}
@@ -93,6 +93,7 @@ export default async function FunnelPage() {
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   {c.s}
                   {c.change !== null && <Pill tone={c.change >= 0 ? "good" : c.change >= -0.3 ? "warn" : "bad"}>{`${c.change >= 0 ? "+" : "−"}${pct(Math.abs(c.change))}`}</Pill>}
+                  <span className="ml-auto text-xs font-normal text-ink-2">{usd(c.prior)} → <strong className="font-semibold text-ink">{usd(c.now)}</strong> a week</span>
                 </h3>
                 <StackedBars
                   label={`${c.s} new-logo pipeline created per week: ${usd(c.prior)} a week before, ${usd(c.now)} in the last 4 weeks`}
@@ -114,7 +115,7 @@ export default async function FunnelPage() {
         <Section
           id="stages"
           title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`${all.deals} closed new-logo SQOs. The dashed line marks the average (${pct(avg(all.steps.map((x) => x.rate ?? 0)))}); shaded = lowest in its segment.`}
+          subtitle={`${all.deals} closed new-logo SQOs. Bars run above or below the ${pct(avg(all.steps.map((x) => x.rate ?? 0)))} average; shaded = lowest in its segment.`}
           takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from the next deal review.`}
         >
           <SimpleTable
@@ -127,18 +128,19 @@ export default async function FunnelPage() {
                   return low.length > 0 && <span className="block text-xs text-ink-2 sm:hidden">Lowest for {low.map(({ s, f }) => `${s} ${pct(f.steps[k].rate)}`).join(", ")}</span>;
                 })()}
               </span>,
-              <CellBar key="b" value={st.rate ?? 0} max={1} strong={st === worst} reference target={avg(all.steps.map((x) => x.rate ?? 0))} text={pct(st.rate)} />,
+              <ZeroBar key="b" value={(st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0))} max={0.08} text={pct(st.rate)} strong={st === worst} />,
               ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
               st.lostHere,
               stuckLink(st.stage),
             ])}
           />
           <h3 className="mt-6 text-sm font-semibold">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <p className="mt-1 text-sm">
-            {reasons.map((r, k) => (
-              <span key={r.reason}>{k > 0 && ", "}<Link className="text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link> {r.deals}</span>
-            ))}. {reasons[0].deals / reasons.reduce((a, r) => a + r.deals, 0) < 0.33 && "No single reason dominates."}
-          </p>
+          <ul className="mt-1 flex flex-wrap gap-x-5 text-sm">
+            {reasons.map((r) => (
+              <li key={r.reason}><Link className="hit gap-1.5 text-link hover:underline" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason} <span className="tabular text-ink">{r.deals}</span></Link></li>
+            ))}
+          </ul>
+          {reasons[0].deals / reasons.reduce((a, r) => a + r.deals, 0) < 0.33 && <p className="mt-1 text-xs text-ink-2">No single reason dominates.</p>}
         </Section>
 
         <Section

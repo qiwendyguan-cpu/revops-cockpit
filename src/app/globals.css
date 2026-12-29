@@ -73,6 +73,22 @@ section table:not([data-pad]) :is(th, td):last-child {
   padding-right: 0;
 }
 
+/* A tinted row runs a little past its text on both sides, so the tint never touches a letter. */
+section .bleed {
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+section tr.band > :first-child {
+  box-shadow: -12px 0 0 var(--band, #e9f2fc);
+}
+section tr.band > :last-child {
+  box-shadow: 12px 0 0 var(--band, #e9f2fc);
+}
+/* Only the page's first action gets the blue bar; the later ones stay quieter. */
+main .space-y-4 > section:not(:first-child) .do-bar {
+  border-color: #d5d9e0;
+}
+
 /* The first card carries the page's finding, so its title outranks the cards below it. */
 main .lead-title,
 main .space-y-4 > section:first-child > div:first-child h2,
@@ -108,6 +124,13 @@ td:first-child a {
 }
 /* On phones it scrolls to the card's edge instead of stopping short of it. */
 @media (max-width: 639px) {
+  /* Where a phone drops the last columns, the last one still showing lines up with the card. */
+  section table:not([data-pad]) :is(th, td):not(.hidden):not(:has(~ :not(.hidden))) {
+    padding-right: 0;
+  }
+  section tr.band > :not(.hidden):not(:first-child):not(:has(~ :not(.hidden))) {
+    box-shadow: 12px 0 0 var(--band, #e9f2fc);
+  }
   section .overflow-x-auto {
     margin-right: -20px;
     padding-right: 20px;

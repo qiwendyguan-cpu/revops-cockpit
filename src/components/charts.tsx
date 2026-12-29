@@ -45,7 +45,7 @@ const onPhoneChange = (cb: () => void) => {
 const usePhone = () => useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE).matches, () => false);
 
 /** Printed labels keep two decimals, so they match the titles ("$4.30M"). */
-const label2 = (n: number) => (Math.abs(n) >= 1e6 && Math.abs(n) < 1e7 ? `${n < 0 ? "−" : ""}$${(Math.abs(n) / 1e6).toFixed(2)}M` : money(n));
+const label2 = (n: number) => (Math.abs(n) >= 1e6 ? `${n < 0 ? "−" : ""}$${(Math.abs(n) / 1e6).toFixed(2)}M` : money(n));
 const money = (n: number) => {
   const a = Math.abs(n);
   const s = a >= 1e6 ? `$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, "")}M` : a >= 1e3 ? `$${Math.round(a / 1e3)}K` : `$${Math.round(a)}`;
@@ -125,7 +125,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
     return phone ? (
       <g>
         {cut && <path d={`M${x + 8} ${y - 1}l6 ${h + 2}`} stroke="#fff" strokeWidth={4} />}
-        <text x={x + width + 4} y={y + h / 2 + 4} fontSize={12} fontWeight={r.name === emphasis ? 700 : 400} fill={C.ink}>{text(r)}</text>
+        <text x={x + width + 4} y={y + h / 2 + 4} fontSize={12} fontWeight={r.name === emphasis ? 700 : 400} fill={C.ink} stroke="#fff" strokeWidth={4} paintOrder="stroke">{text(r)}</text>
       </g>
     ) : (
       <g>
@@ -241,7 +241,7 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
             const ty = short > 0 ? (h > 20 || d.hires === 0 ? y + 15 : y + h + 15) : y - 6;
             return (
               <g>
-                <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{label2(total)}{!small && short === 0 && d.hires > 0 && <tspan fontWeight={400}>{`, ${money(d.hires)} from hires`}</tspan>}</text>
+                <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{label2(total)}{!small && short === 0 && d.hires > 0 && <tspan fontWeight={400}>{`, ${label2(d.hires)} from hires`}</tspan>}</text>
                 {short > 1000 && <text x={x + width / 2} y={line - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{small ? `−${money(short)}` : `${money(short)} short`}</text>}
               </g>
             );
@@ -271,7 +271,7 @@ export function StackedBars({
   keys: { key: string; name: string; color: string }[];
   label: string;
   height?: number;
-  /** The averages a title compares: a dashed level per period, named above the bars. */
+  /** The averages a title compares: a dashed level per period, named in the chart heading. */
   averages?: { from: string; to: string; y: number; name: string; shade?: boolean }[];
   /** Print each bar's total above it. */
   totals?: boolean;
@@ -286,8 +286,8 @@ export function StackedBars({
   const small = usePhone();
   const phone = small && sideways;
   const sum = (d: Record<string, string | number>) => keys.reduce((a, k) => a + Number(d[k.key] ?? 0), 0);
-  // Averages are named above the bars, so leave headroom for them.
-  const ticks = niceTicks((max ?? Math.max(...data.map(sum))) * (averages.length ? 1.15 : 1), 0, phone || max ? 3 : 5);
+  // Averages are named in the chart heading, so leave headroom for them.
+  const ticks = niceTicks((max ?? Math.max(...data.map(sum))) , 0, phone || max ? 3 : 5);
   const scale = { domain: [0, ticks[ticks.length - 1]] as [number, number], ticks };
   return (
     <Frame label={label} height={height}>
@@ -315,7 +315,7 @@ export function StackedBars({
           />
         ))}
         {averages.map((r) => (
-          <ReferenceArea ifOverflow="visible" key={`a-${r.from}`} x1={r.from} x2={r.to} fill={C.strong} fillOpacity={r.shade ? 0.07 : 0} label={{ value: small || max ? `${money(r.y)} avg` : `${r.name}: ${money(r.y)} avg`, position: "insideTop", fontSize: 12, fill: C.ink }} />
+          <ReferenceArea ifOverflow="visible" key={`a-${r.from}`} x1={r.from} x2={r.to} fill={C.strong} fillOpacity={r.shade ? 0.07 : 0} />
         ))}
         {averages.map((r) => (
           <ReferenceLine key={r.from} segment={[{ x: r.from, y: r.y }, { x: r.to, y: r.y }]} stroke={C.ink} strokeWidth={1.5} strokeDasharray="5 3" />

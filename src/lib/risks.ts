@@ -56,6 +56,8 @@ const nextThursday = () => {
 };
 
 /** "Thursday, Nov 19", or a day before it. */
+/** The date of the next forecast call. */
+export const CALL_DATE = nextThursday();
 const callDay = (before = 0) => {
   const d = new Date(`${nextThursday()}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - before);
@@ -87,16 +89,18 @@ export function computeRisks(ds: Dataset): Risk[] {
       (o) => o.type === "New Logo" && o.segment === s.segment && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER && (o.stage.startsWith("3") || o.stage.startsWith("4")),
     );
     const lead = [...late].sort((a, b) => b.amount - a.amount).slice(0, 3).map((o) => o.accountName);
+    // Commit deals due to sign before the forecast call come first: they are the soonest test of the number.
+    const soon = late.filter((o) => o.forecastCategory === "Commit" && o.closeDate <= CALL_DATE).sort((a, b) => a.closeDate.localeCompare(b.closeDate)).slice(0, 2).map((o) => o.accountName);
     risks.push({
       id: `coverage-${s.segment}`,
-      action: lead.length > 2 ? `Close plan and an executive sponsor on the late-stage ${s.segment} deals, starting with ${lead[0]}, ${lead[1]} and ${lead[2]}` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
+      action: lead.length > 2 ? `${soon.length ? `Confirm ${soon.join(" and ")} will sign before the call, then put a` : "Put a"} close plan and an executive sponsor on ${lead[0]}, ${lead[1]} and ${lead[2]}` : `Close plan and an executive sponsor on each late-stage ${s.segment} deal`,
       title: `${s.segment} pipeline can't cover the Q4 gap`,
       scope: `${s.segment} segment · new logo`,
       horizon: "quarter",
       impact: shortBy,
       impactLabel: `${usd(shortBy)} short (${s.segment}'s part of the Q4 gap, win-rate method)`,
       finding: `${s.segment} coverage is ${s.coverage.toFixed(1)}x on a ${usd(s.gap)} gap, ${usd(pace.shortfall)} of pipeline short of 3x (target 3x; historical win rate implies ${s.requiredCoverage?.toFixed(1)}x). ${s.segment} outbound fell from ${before.toFixed(1)} to ${after.toFixed(1)} new opps a month after mid-July.`,
-      why: `${late.length} late-stage deals left; coverage is ${s.coverage < 0.5 * (s.requiredCoverage ?? 3) ? "under half of" : "below"} what it needs`,
+      why: `Coverage is ${s.coverage < 0.5 * (s.requiredCoverage ?? 3) ? "under half of" : "below"} what it needs`,
       evidence: `Coverage ${s.coverage.toFixed(1)}x vs ${s.requiredCoverage?.toFixed(1) ?? "3.0"}x needed`,
       rule: `Fires when a segment's coverage < ${RULES.coverage.threshold}x from week ${RULES.coverage.fromWeek} (now week ${week}).`,
       recommendation: `This quarter: run a close plan on the ${late.length} late-stage ${s.segment} deals, with an executive sponsor on each, and pull forward any Q1 deal ready to sign. New pipeline won't close in Q4, so rebuilding ${s.segment} outbound belongs in the Q1 plan.`,
@@ -127,7 +131,7 @@ export function computeRisks(ds: Dataset): Risk[] {
       impact: overstated,
       impactLabel: `${usd(overstated)} overstated (Q4 forecast)`,
       finding: `Qualifies ${pct(r.conv.sqlToSqo)} of SQLs vs ${pct(team.sqlToSqo)} for the other AEs, but wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)}. ${Math.round((topSdr[1] / sdr.length) * 100)}% of the deals come from one SDR (${topSdr[0]}).`,
-      why: `Qualifies more SQLs than the other AEs but wins ${pct(r.conv.winRate)} of SQOs, against ${pct(team.winRate)}`,
+      why: "Qualifies more SQLs than the other AEs but wins far fewer of them",
       evidence: `Wins ${pct(r.conv.winRate)} of SQOs vs ${pct(team.winRate)} for the other AEs`,
       rule: `Fires when a rep's SQL→SQO rate is ≥ ${RULES.looseQual.qualPts * 100} pts above the team AND their win rate is ≥ ${RULES.looseQual.winPts * 100} pts below.`,
       recommendation: `Re-review ${r.repName.split(" ")[0]}'s ${r.dealsOpen} open SQOs against MEDDPICC exit criteria in this week's 1:1; route ${topSdr[0]}'s meetings round-robin instead of to one AE.`,
