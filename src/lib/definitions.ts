@@ -375,6 +375,11 @@ export const METRICS = {
     definition: "Months of gross profit to recover acquisition cost: prior-quarter S&M ÷ (new-logo + expansion ARR × gross margin ÷ 12). Under 18 months is healthy.",
     source: "analysis.ts efficiencyByQuarter()",
   },
+  arr: {
+    label: "Total ARR",
+    definition: "Annual recurring revenue from every current customer, as of the snapshot date.",
+    source: "analysis.ts arrBridge()",
+  },
   netNewArr: {
     label: "Net new ARR",
     definition: "New-logo ARR + expansion ARR − contraction − churn in the period.",

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { WaterfallChart } from "@/components/charts";
 import { AttBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, Watch, ZeroBar } from "@/components/ui";
-import { arrBridge, churnRisk, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
+import { arrBridge, churnRisk, efficiencyAverage, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
 import { pct, shortDate, usd } from "@/lib/format";
 import { governanceGap, whitespace } from "@/lib/growth";
@@ -30,8 +30,7 @@ export default async function RetentionPage() {
   const gov = governanceGap(ds);
   const eff = efficiencyByQuarter(ds);
   const done = eff.filter((e) => !e.partial);
-  const avgMagic = done.reduce((a, e) => a + (e.magicNumber ?? 0), 0) / done.length;
-  const avgPayback = done.reduce((a, e) => a + (e.cacPaybackMonths ?? 0), 0) / done.length;
+  const { magicNumber: avgMagic, cacPaybackMonths: avgPayback } = efficiencyAverage(ds);
   const topProduct = ws.byProduct.map((x) => ({ product: String(x.label), total: Number(x.SMB) + Number(x.MM) + Number(x.ENT) })).sort((x, y) => y.total - x.total)[0];
   const low = done.reduce((a, e) => ((e.magicNumber ?? 9) < (a.magicNumber ?? 9) ? e : a));
 

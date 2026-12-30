@@ -46,6 +46,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<Review>(null);
+  const [copied, setCopied] = useState(false);
   const [showInputs, setShowInputs] = useState(false);
   const check = checkNumbers(result.body, wbr);
 
@@ -73,12 +74,23 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
       setResult(data.result);
+      setCopied(false);
       setReview(null);
       save(data.result, null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(`${e instanceof Error ? e.message : "Something went wrong."} Showing the ${result.source === "claude" ? "last saved" : "template"} summary instead.`);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function copy() {
+    const b = result.body;
+    try {
+      await navigator.clipboard.writeText([b.headline, `Decision needed: ${b.ask}`, ...b.bullets.map((x) => `- ${x.text}`)].join("\n"));
+      setCopied(true);
+    } catch {
+      setError("Could not copy; select the text instead.");
     }
   }
 
@@ -88,22 +100,18 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
   }
 
   return (
-    <section aria-labelledby="ai-summary" className="h-full rounded-xl border border-[#e4e6ea] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5">
+    <section aria-labelledby="ai-summary" className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="ai-summary" className="text-base font-semibold">
           Summary for leadership
         </h2>
       </div>
 
-      {/* The template headline would repeat the verdict at the top of the page */}
-      {result.source === "claude" && <p className="mt-3 text-sm font-medium">{result.body.headline}</p>}
-      {/* The template's decision already sits under the headline at the top of the page */}
-      {result.source === "claude" && (
-        <p className="mt-2 text-sm">
-          <span className="font-medium">Decision needed: </span>
-          {result.body.ask}
-        </p>
-      )}
+      <p className="mt-3 text-sm font-medium">{result.body.headline}</p>
+      <p className="mt-2 text-sm">
+        <span className="font-medium">Decision needed: </span>
+        {result.body.ask}
+      </p>
       <ul className="mt-2 space-y-1.5">
         {result.body.bullets.map((b, k) => (
           <li key={k} className="text-sm">
@@ -130,7 +138,10 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={generate} disabled={loading} className="rounded-md bg-[#191919] text-white inline-flex h-7 items-center max-sm:h-9 px-3 text-xs font-medium disabled:opacity-50">
+        <button type="button" onClick={copy} className="rounded-md bg-[#191919] text-white inline-flex h-7 items-center max-sm:h-9 px-3 text-xs font-medium">
+          <span aria-live="polite">{copied ? "Copied" : "Copy summary"}</span>
+        </button>
+        <button type="button" onClick={generate} disabled={loading} className="rounded-md border border-black/15 inline-flex h-7 items-center max-sm:h-9 px-3 text-xs font-medium disabled:opacity-50">
           {loading ? "Writing…" : result.source === "claude" ? "Regenerate with Claude" : "Write with Claude"}
         </button>
         <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 inline-flex h-7 items-center max-sm:h-9 px-3 text-xs font-medium">
@@ -145,7 +156,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
       </div>
       {error && (
         <p role="alert" className="mt-2 text-xs text-[#a32020]">
-          {error} Showing the {result.source === "claude" ? "last saved" : "template"} summary instead.
+          {error}
         </p>
       )}
       {showInputs && (
