@@ -275,6 +275,15 @@ export function efficiencyByQuarter(ds: Dataset) {
   });
 }
 
+/** Average payback and magic number over the quarters that have finished. */
+export function efficiencyAverage(ds: Dataset) {
+  const done = efficiencyByQuarter(ds).filter((e) => !e.partial);
+  return {
+    magicNumber: sum(done.map((e) => e.magicNumber ?? 0)) / done.length,
+    cacPaybackMonths: sum(done.map((e) => e.cacPaybackMonths ?? 0)) / done.length,
+  };
+}
+
 // ---------------------------------------------------------------- revenue & retention
 export function retentionSummary(ds: Dataset, segment?: Segment) {
   const rows = ds.retention.filter((r) => !segment || r.segment === segment);

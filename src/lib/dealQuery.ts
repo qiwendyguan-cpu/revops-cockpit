@@ -4,9 +4,16 @@ import { dealQuality, isJunkAmount, isPastDue } from "./dataQuality";
 import type { DealFilters } from "./links";
 import { CURRENT_QUARTER, quarterOf, viewPrev } from "./metrics";
 import { dealFlags, stageAgeP75 } from "./risks";
+import { MANAGERS } from "./team";
 
 /** The values of a filter that can hold several. */
 export const many = (v?: string): string[] => v?.split(",").filter(Boolean) ?? [];
+
+/** Half or fewer of the MEDDPICC fields required by its stage are usable: as serious as a stale deal. */
+export function weaklyQualified(o: Opportunity): boolean {
+  const q = dealQuality(o);
+  return !o.isClosed && q.required.length > 0 && q.ok / q.required.length <= 0.5;
+}
 
 export function parseDealFilters(sp: Record<string, string | string[] | undefined>): DealFilters {
   const one = (k: string) => {
@@ -32,6 +39,7 @@ export function parseDealFilters(sp: Record<string, string | string[] | undefine
     hygiene: one("hygiene") === "pastdue" ? "pastdue" : one("hygiene") === "amount" ? "amount" : undefined,
     ids: one("ids")?.split(",").filter(Boolean),
     sort: (["amount", "close", "stage"] as const).find((s) => s === one("sort")),
+    q: one("q")?.trim() || undefined,
     title: one("title"),
   };
 }
@@ -41,8 +49,10 @@ export function applyDealFilters(ds: Dataset, f: DealFilters): Opportunity[] {
   const ids = f.ids ? new Set(f.ids) : null;
   const segments = many(f.segment);
   const flags = many(f.flag);
+  const q = f.q?.toLowerCase();
   return ds.opportunities.filter((o) => {
     if (ids && !ids.has(o.oppId)) return false;
+    if (q && ![o.accountName, o.ownerName, MANAGERS[o.segment], o.oppId].some((x) => x.toLowerCase().includes(q))) return false;
     if (segments.length && !segments.includes(o.segment)) return false;
     if (f.owner && o.ownerId !== f.owner) return false;
     if (f.source && o.source !== f.source) return false;
@@ -60,7 +70,7 @@ export function applyDealFilters(ds: Dataset, f: DealFilters): Opportunity[] {
       if (!ok) return false;
     }
     if (f.slipped === "1" && !(o.prev && !o.isClosed && o.isSqo && viewPrev(o)?.isOpenSqo && quarterOf(o.prev.closeDate) === CURRENT_QUARTER && quarterOf(o.closeDate) !== CURRENT_QUARTER)) return false;
-    if (flags.length && !dealFlags(o, p75).some((x) => flags.includes(x.code))) return false;
+    if (flags.length && !dealFlags(o, p75).some((x) => flags.includes(x.code)) && !(flags.includes("weak") && weaklyQualified(o))) return false;
     if (f.created && !o.createdDate.startsWith(f.created)) return false;
     if (f.sqoMonth && !(o.sqoDate ?? "").startsWith(f.sqoMonth)) return false;
     if (f.lostAt && o.lostAtStage !== f.lostAt) return false;

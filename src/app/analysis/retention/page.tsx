@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { WaterfallChart } from "@/components/charts";
 import { AttBar, CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, Watch, ZeroBar } from "@/components/ui";
-import { arrBridge, churnRisk, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
+import { arrBridge, churnRisk, efficiencyAverage, efficiencyByQuarter, expansionPipeline, GROSS_MARGIN, retentionSummary } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
 import { pct, shortDate, usd } from "@/lib/format";
 import { governanceGap, whitespace } from "@/lib/growth";
@@ -30,8 +30,8 @@ export default async function RetentionPage() {
   const gov = governanceGap(ds);
   const eff = efficiencyByQuarter(ds);
   const done = eff.filter((e) => !e.partial);
-  const avgMagic = done.reduce((a, e) => a + (e.magicNumber ?? 0), 0) / done.length;
-  const avgPayback = done.reduce((a, e) => a + (e.cacPaybackMonths ?? 0), 0) / done.length;
+  const qtd = eff.find((e) => e.partial);
+  const { magicNumber: avgMagic, cacPaybackMonths: avgPayback } = efficiencyAverage(ds);
   const topProduct = ws.byProduct.map((x) => ({ product: String(x.label), total: Number(x.SMB) + Number(x.MM) + Number(x.ENT) })).sort((x, y) => y.total - x.total)[0];
   const low = done.reduce((a, e) => ((e.magicNumber ?? 9) < (a.magicNumber ?? 9) ? e : a));
 
@@ -98,6 +98,7 @@ export default async function RetentionPage() {
               { name: "ARR today", value: b.today, kind: "total" },
             ]}
           />
+          {qtd && <SourceNote>This quarter so far: {usd(qtd.net)} net new ARR ({usd(qtd.newLogo)} new logo + {usd(qtd.expansion)} expansion − {usd(qtd.contraction + qtd.churn)} lost).</SourceNote>}
         </Section>
 
         <Section
