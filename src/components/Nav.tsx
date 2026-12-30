@@ -170,9 +170,6 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mt-auto pt-6">
         <NavLink item={GLOSSARY} path={path} onNavigate={onNavigate} />
       </div>
-      <p className="px-2 pt-2 text-xs leading-relaxed text-[#636a76]">
-        Numbers 1–3 mark the two-minute tour (verdict → why → next year). Fieldline is a fictional company; all data is synthetic.
-      </p>
     </div>
   );
 }
