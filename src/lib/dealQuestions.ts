@@ -43,15 +43,27 @@ export function dealQuestion(o: Opportunity, code: string): string | null {
   return code === "default-amount" ? "Confirm the amount with the buyer." : null;
 }
 
-/** With most fields unknown, the gap that decides the deal: who signs, then who sells for us. */
-export function signerQuestion(o: Opportunity): string | null {
-  const gap = ["Economic Buyer", "Champion"].find((g) => dealQuality(o).fields.some((f) => f.field === g && f.status !== "ok"));
-  return gap ? QUESTION[gap] : null;
+/** The first MEDDPICC field to confirm: who signs, then who sells for us, then the rest in order. */
+export function firstGap(o: Opportunity): string | undefined {
+  const gaps = dealQuality(o).fields.filter((x) => x.status !== "ok").map((x) => x.field as string);
+  return ["Economic Buyer", "Champion"].find((g) => gaps.includes(g)) ?? gaps[0];
+}
+
+/** The one question for the forecast call, the same in every list: win back a slipped deal, challenge a weak Commit, then who signs and who sells for us, then the date, then the rest. */
+export function callQuestion(o: Opportunity, codes: string[]): string {
+  if (codes.includes("slipped") && quarterOf(o.closeDate) !== CURRENT_QUARTER) return dealQuestion(o, "slipped")!;
+  const q = dealQuality(o);
+  if (o.forecastCategory === "Commit" && q.ok / Math.max(1, q.required.length) <= 0.5) return `Only ${q.ok} of ${q.required.length} MEDDPICC fields confirmed. What keeps this in Commit?`;
+  const gap = firstGap(o);
+  if (gap === "Economic Buyer") return "No economic buyer. Who signs, and have we met them?";
+  if (gap === "Champion") return "No champion. Who sells for us when we are not in the room?";
+  const date = ["pushed", "slipped", "stale"].find((c) => codes.includes(c));
+  return (date && dealQuestion(o, date)) || (gap && dealQuestion(o, "meddpicc")?.match(/[^?]+\?/)?.[0]) || "What is the next dated step, and who owns it?";
 }
 
 /** The one or two questions to open a 1:1 with: the date if it keeps moving, then the biggest unknowns. */
 export function openingQuestion(o: Opportunity, codes: string[]): string {
-  const date = codes.find((c) => c === "slipped" || c === "pushed");
+  const date = ["slipped", "pushed"].find((c) => codes.includes(c));
   const gap = codes.find((c) => c === "meddpicc" || c === "fit");
   const first = date ? dealQuestion(o, date) : codes.includes("stale") ? dealQuestion(o, "stale") : null;
   const second = gap ? dealQuestion(o, gap)?.match(/[^?]+\?/)?.[0] : null;
@@ -60,7 +72,7 @@ export function openingQuestion(o: Opportunity, codes: string[]): string {
 
 /** The facts behind openingQuestion(), in the same order, so each question follows from what is shown. */
 export function openingFacts(o: Opportunity, flags: { code: string; reason: string }[]): string {
-  const date = flags.find((x) => x.code === "slipped" || x.code === "pushed") ?? flags.find((x) => x.code === "stale");
+  const date = flags.find((x) => x.code === "slipped") ?? flags.find((x) => x.code === "pushed") ?? flags.find((x) => x.code === "stale");
   const gap = flags.find((x) => x.code === "meddpicc" || x.code === "fit");
   const field = dealQuality(o).fields.find((x) => x.status !== "ok")?.field;
   return [date?.reason, gap?.code === "meddpicc" && field ? `${field} not confirmed.` : gap?.reason].filter(Boolean).join(" ") || "No open flags.";

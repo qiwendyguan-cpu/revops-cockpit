@@ -4,10 +4,10 @@ import { useRef } from "react";
 import { segment } from "@/lib/controls";
 import type { NarrativeResult } from "@/lib/narrative";
 import type { Wbr } from "@/lib/wbr";
-import { Narrative } from "./Narrative";
+import { Narrative, type SummaryAction } from "./Narrative";
 
 /** The leadership summary is something to send, not to read on the page, so it opens from a button. */
-export function ShareSummary({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResult }) {
+export function ShareSummary({ wbr, fallback, actions }: { wbr: Wbr; fallback: NarrativeResult; actions: SummaryAction[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -24,7 +24,7 @@ export function ShareSummary({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeR
           <button type="button" onClick={() => dialog.current?.close()} aria-label="Close summary" className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-2 hover:bg-black/5">
             <X className="h-5 w-5" />
           </button>
-          <Narrative wbr={wbr} fallback={fallback} />
+          <Narrative wbr={wbr} fallback={fallback} actions={actions} />
         </div>
       </dialog>
     </>

@@ -37,11 +37,14 @@ function citeHref(path: string, wbr: Wbr): string {
   return "/pipeline";
 }
 
+/** One line of the week's list, as sent with the summary. */
+export interface SummaryAction { title: string; owner: string; due: string }
+
 type Review = "accepted" | "rejected" | null;
 const KEY = (asOf: string) => `wbr-narrative-review:${asOf}`;
 
 /** AI summary card: governed inputs, citations, number check, human accept/reject (kept in this browser). */
-export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResult }) {
+export function Narrative({ wbr, fallback, actions }: { wbr: Wbr; fallback: NarrativeResult; actions: SummaryAction[] }) {
   const [result, setResult] = useState<NarrativeResult>(fallback);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +90,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
   async function copy() {
     const b = result.body;
     try {
-      await navigator.clipboard.writeText([b.headline, `Decision needed: ${b.ask}`, ...b.bullets.map((x) => `- ${x.text}`)].join("\n"));
+      await navigator.clipboard.writeText([b.headline, `Decision needed: ${b.ask}`, ...b.bullets.map((x) => `- ${x.text}`), ...(actions.length ? ["This week:", ...actions.map((a) => `- ${a.title} (${a.owner}, ${a.due})`)] : [])].join("\n"));
       setCopied(true);
     } catch {
       setError("Could not copy; select the text instead.");
@@ -124,17 +127,28 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
           </li>
         ))}
       </ul>
+      {actions.length > 0 && (
+        <>
+          <h3 className="mt-4 text-sm font-medium">This week</h3>
+          <ol className="mt-1 list-decimal space-y-1 pl-4 text-sm">
+            {actions.map((a) => <li key={a.title}>{a.title} <span className="text-ink-2">({a.owner}, {a.due})</span></li>)}
+          </ol>
+        </>
+      )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {check.ok ? (
-          <Pill tone="good">All {check.checks.length} figures match the data</Pill>
+          <Pill tone="good" sr="Checked">All {check.checks.length} figures match the data</Pill>
         ) : (
           <Pill tone="bad">
             Not in the data: {check.checks.filter((c) => !c.found).map((c) => c.token).join(", ")}
           </Pill>
         )}
         <span className="text-xs text-ink-2">{result.source === "claude" ? `Written by Claude (${result.model})` : "Written from a template, no AI"}</span>
-        {review && <Pill tone={review === "accepted" ? "good" : "neutral"}>{review === "accepted" ? "Accepted by you" : "Rejected by you"}</Pill>}
+        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="hit text-xs font-medium text-link hover:underline">
+          {showInputs ? "Hide inputs" : "View inputs"}
+        </button>
+        {review && <Pill tone={review === "accepted" ? "good" : "neutral"}>{review === "accepted" ? "Approved by you" : "Rejected by you"}</Pill>}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -147,13 +161,11 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
         <button type="button" onClick={() => decide("accepted")} className="rounded-md border border-black/15 inline-flex h-7 items-center max-sm:h-9 px-3 text-xs font-medium">
           Approve summary
         </button>
-        <button type="button" onClick={() => decide("rejected")} className="rounded-md inline-flex h-7 items-center max-sm:h-9 px-2 text-xs font-medium">
+        <button type="button" onClick={() => decide("rejected")} className="rounded-md border border-black/15 inline-flex h-7 items-center max-sm:h-9 px-3 text-xs font-medium">
           Reject summary
         </button>
-        <button type="button" onClick={() => setShowInputs((s) => !s)} aria-expanded={showInputs} className="rounded-md inline-flex h-7 items-center max-sm:h-9 px-2 text-xs font-medium text-link">
-          {showInputs ? "Hide inputs" : "View inputs"}
-        </button>
       </div>
+      <p className="mt-2 text-xs text-ink-2">Approve or reject marks your review in this browser. Nothing is sent.</p>
       {error && (
         <p role="alert" className="mt-2 text-xs text-[#a32020]">
           {error}
@@ -162,7 +174,7 @@ export function Narrative({ wbr, fallback }: { wbr: Wbr; fallback: NarrativeResu
       {showInputs && (
         <div className="mt-3">
           <p className="text-xs text-ink-2">
-            The exact payload sent to the model. It is built on the server from the dataset; nothing else is sent. Every $, % and x figure in the summary is checked against it.
+            The numbers behind this summary, built on the server from the dataset. Write with Claude sends exactly these and nothing else. Every $, % and x figure in the summary is checked against it.
           </p>
           <pre className="mt-1 max-h-64 overflow-auto rounded bg-black/[.03] p-2 text-xs leading-snug">{JSON.stringify(wbr, null, 2)}</pre>
         </div>

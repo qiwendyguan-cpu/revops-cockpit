@@ -11,7 +11,7 @@ export interface DealFilters {
   /** commit = closed won + open Commit; bestcase = commit + open Best Case (matches the forecast roll-up). */
   forecast?: "commit" | "bestcase";
   slipped?: "1";
-  /** One flag or several, comma-separated: a deal with any of them matches. */
+  /** One flag or several, comma-separated: a deal with any of them matches. "weak" = weakly qualified. */
   flag?: string;
   dq?: "issues";
   hygiene?: "pastdue" | "amount";
@@ -24,6 +24,8 @@ export interface DealFilters {
   /** Created in this month, YYYY-MM. */
   created?: string;
   ids?: string[];
+  /** Text in the account, the owner, their manager or the deal ID. */
+  q?: string;
   /** Table order; the default puts flagged or largest deals first. */
   sort?: "amount" | "close" | "stage";
   title?: string;

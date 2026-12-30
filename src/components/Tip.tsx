@@ -16,11 +16,15 @@ export function Tip({ label, title, body, source }: { label: string; title?: str
   const btn = useRef<HTMLButtonElement>(null);
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null);
 
+  const openedAt = useRef(0);
   const show = () => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
     const close = () => setPos(null);
-    if (pos === null) closeOther?.();
+    if (pos === null) {
+      closeOther?.();
+      openedAt.current = performance.now();
+    }
     closeOther = close;
     const width = Math.min(WIDTH, window.innerWidth - 2 * MARGIN);
     const left = Math.max(MARGIN, Math.min(r.left, window.innerWidth - width - MARGIN));
@@ -32,12 +36,18 @@ export function Tip({ label, title, body, source }: { label: string; title?: str
   useEffect(() => {
     if (!open) return;
     const hide = () => setPos(null);
+    // Tabbing to a tip off screen scrolls the page to it: follow the button instead of closing.
+    const onScroll = () => {
+      const r = btn.current?.getBoundingClientRect();
+      if (r && performance.now() - openedAt.current < 250) setPos((p) => p && { ...p, top: r.bottom, bottom: undefined });
+      else hide();
+    };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
-    window.addEventListener("scroll", hide, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", hide);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", hide);
       window.removeEventListener("keydown", onKey);
     };

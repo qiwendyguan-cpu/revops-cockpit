@@ -30,6 +30,7 @@ export default async function RetentionPage() {
   const gov = governanceGap(ds);
   const eff = efficiencyByQuarter(ds);
   const done = eff.filter((e) => !e.partial);
+  const qtd = eff.find((e) => e.partial);
   const { magicNumber: avgMagic, cacPaybackMonths: avgPayback } = efficiencyAverage(ds);
   const topProduct = ws.byProduct.map((x) => ({ product: String(x.label), total: Number(x.SMB) + Number(x.MM) + Number(x.ENT) })).sort((x, y) => y.total - x.total)[0];
   const low = done.reduce((a, e) => ((e.magicNumber ?? 9) < (a.magicNumber ?? 9) ? e : a));
@@ -97,6 +98,7 @@ export default async function RetentionPage() {
               { name: "ARR today", value: b.today, kind: "total" },
             ]}
           />
+          {qtd && <SourceNote>This quarter so far: {usd(qtd.net)} net new ARR ({usd(qtd.newLogo)} new logo + {usd(qtd.expansion)} expansion − {usd(qtd.contraction + qtd.churn)} lost).</SourceNote>}
         </Section>
 
         <Section

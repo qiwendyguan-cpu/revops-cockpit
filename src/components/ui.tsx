@@ -37,12 +37,12 @@ const TONE: Record<Tone, { cls: string; icon: string; sr: string }> = {
 };
 
 /** Status pill: color is never alone, always icon + label. */
-export function Pill({ tone, children, title, wrap }: { tone: Tone; children: ReactNode; title?: string; /** Let long text wrap on phones. */ wrap?: boolean }) {
+export function Pill({ tone, children, title, wrap, sr }: { /** Spoken before the text, when the tone's own word would mislead. */ sr?: string; tone: Tone; children: ReactNode; title?: string; /** Let long text wrap on phones. */ wrap?: boolean }) {
   const t = TONE[tone];
   return (
     <span title={title} className={`inline-flex items-center gap-1 ${wrap ? "rounded-lg sm:whitespace-nowrap sm:rounded-full" : "whitespace-nowrap rounded-full"} px-2 py-0.5 text-xs font-medium ${t.cls}`}>
       <span aria-hidden>{t.icon}</span>
-      {t.sr && <span className="sr-only">{t.sr}: </span>}
+      {(sr ?? t.sr) && <span className="sr-only">{sr ?? t.sr}: </span>}
       {children}
     </span>
   );

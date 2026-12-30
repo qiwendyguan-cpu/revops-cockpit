@@ -227,7 +227,7 @@ export const METRICS = {
   },
   dealFlags: {
     label: "Flags",
-    definition: "Rule-based warnings on a deal: stale in stage (longer there than 75% of open deals at that stage), pushed 2+ times, slipped out of Q4 or pushed this week, default amount after discovery, missing or placeholder MEDDPICC fields. The first flag's reason shows under the flags; the deal page lists all of them.",
+    definition: "Rule-based warnings on a deal: stale in stage (longer there than 75% of open deals at that stage), pushed 2+ times, slipped out of Q4 or pushed this week, default amount after discovery, missing or placeholder MEDDPICC fields. MEDDPICC 3/6 means 3 of the 6 fields due by that stage are filled in; more fall due as a deal moves on. Weakly qualified = half or fewer are filled in.",
     source: "risks.ts dealFlags()",
   },
   draw: {
@@ -378,7 +378,7 @@ export const METRICS = {
   arr: {
     label: "Total ARR",
     definition: "Annual recurring revenue from every current customer, as of the snapshot date.",
-    source: "analysis.ts arrBridge()",
+    source: "Customer ARR records, analysis.ts arrBridge()",
   },
   netNewArr: {
     label: "Net new ARR",
@@ -396,7 +396,7 @@ export const METRICS = {
     source: "analysis.ts expansionPipeline()",
   },
   churnRisk: {
-    label: "ARR at churn risk",
+    label: "Renewals at risk",
     definition: "ARR of active customers who renew in the next 180 days and have a health score under 50.",
     source: "analysis.ts churnRisk()",
   },
