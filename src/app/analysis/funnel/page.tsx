@@ -1,172 +1,215 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment } from "react";
-import { Suspense } from "react";
-import { FunnelArrows, type FunnelGroup } from "@/components/FunnelArrows";
-import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote, ZeroBar } from "@/components/ui";
+import { Fragment, Suspense } from "react";
 import { StackedBars } from "@/components/charts";
-import { dealSizeAndCycle, fullFunnel, lossReasons, pipelineCreatedByWeek, velocity } from "@/lib/analysis";
+import type { FunnelGroup } from "@/components/FunnelArrows";
+import { FixGrid, type Fix, type FunnelRow } from "@/components/FixList";
+import { FunnelViews } from "@/components/FunnelViews";
+import { CellBar, PageHeader, SimpleTable } from "@/components/ui";
+import { bestQuarters, quarterRates, stepDays, fullFunnel, lossReasons, pipelineCreatedByWeek } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
-import { pct, usd } from "@/lib/format";
-import { dealsHref } from "@/lib/links";
 import { applyDealFilters } from "@/lib/dealQuery";
-import { funnelBySource, SEGMENTS, stageFunnel, stageShort } from "@/lib/metrics";
-import { RULES } from "@/lib/risks";
+import { pct, usd } from "@/lib/format";
+import { advisePicks, levers as sizeLevers, pickOf, stepValues, type WhatIfSegment } from "@/lib/funnelWhatIf";
+import { dealsHref } from "@/lib/links";
+import { daysBetween, funnelBySource, OPEN_STAGES, SNAPSHOT, stageFunnel, stageShort } from "@/lib/metrics";
+import { plannerContext } from "@/lib/planDefaults";
+import { planFixes, whatIfSegments } from "@/lib/funnelFixes";
+import { hireRungs, runPlan, withoutHires } from "@/lib/planner";
+import { RULES, stageAgeP75 } from "@/lib/risks";
 import { MANAGERS, managerOf } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Funnel & velocity" };
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
-
-const signedPts = (v: number) => `${Math.round(v * 100) < 0 ? "−" : "+"}${Math.abs(Math.round(v * 100))} pts`;
+/** One habit per stage that stops deals dying there. */
+const STAGE_FIX: Record<string, string> = {
+  Qualified: "Confirm the problem, the buyer and a date before booking a demo.",
+  Demo: "Run each demo on the customer's own use case, with the economic buyer in the room.",
+  POC: "Agree written success criteria before a POC starts.",
+  Proposal: "Confirm the paper process and who signs before a proposal goes out.",
+};
 
 export default async function FunnelPage() {
   const ds = await getDataset();
   const bySource = fullFunnel(ds, "source");
   const bySegment = fullFunnel(ds, "segment");
-  const src = bySource.filter((r) => r.key !== "Total");
-  const best = [...src].sort((a, b) => (b.leadToWon ?? 0) - (a.leadToWon ?? 0))[0];
-  const rest = src.filter((r) => r.key !== best.key);
-  const partnerShare = funnelBySource(ds).find((x) => x.source === best.key)?.shareOfNewLogoOpps ?? 0;
-  const all = stageFunnel(ds);
-  const segFunnels = SEGMENTS.map((s) => ({ s, f: stageFunnel(ds, (o) => o.segment === s) }));
-  const worst = all.steps.reduce((a, b) => ((b.rate ?? 1) < (a.rate ?? 1) ? b : a));
-  const reasons = lossReasons(ds, worst.stage);
-  const sizes = dealSizeAndCycle(ds);
-  const weeks = pipelineCreatedByWeek(ds, 13);
-  const weekTotal = (r: Record<string, string | number>) => SEGMENTS.reduce((a, k) => a + Number(r[k]), 0);
-  const recent = avg(weeks.slice(-4).map(weekTotal));
-  const before = avg(weeks.slice(0, -4).map(weekTotal));
-  const created = SEGMENTS.map((s) => {
-    const now = avg(weeks.slice(-4).map((x) => Number(x[s])));
-    const prior = avg(weeks.slice(0, -4).map((x) => Number(x[s])));
-    return { s, now, prior, change: prior ? now / prior - 1 : null };
-  });
-  const falling = created.filter((c) => (c.change ?? 0) < -0.1);
-  const vel = velocity(ds);
-  const stale = { flag: "stale" as const, status: "open" as const, type: "New Logo" as const };
-  const staleIds = applyDealFilters(ds, stale).map((o) => o.oppId);
-  const stuck = staleIds.length;
-  const smb = vel.find((v) => v.segment === "SMB")!;
-  const ent = vel.find((v) => v.segment === "ENT")!;
+  const total = { ...bySource.at(-1)!, key: "All" };
+  const sources = bySource.slice(0, -1);
+  const partnerShare = funnelBySource(ds).find((x) => x.source === "Partner")?.shareOfNewLogoOpps ?? 0;
 
-  const stuckLink = (stage: string) => {
-    const n = applyDealFilters(ds, { ...stale, stage }).length;
-    return n ? <Link key="s" className="num-link" href={dealsHref({ ...stale, stage, title: `${n} stale deals in ${stageShort(stage)}` })}>{n}</Link> : "0";
-  };
-  // Linked only when the list opens on exactly the deals counted.
-  const lostLink = (stage: string, n: number) => {
-    const f = { lostAt: stage, status: "lost" as const, type: "New Logo" as const, sqo: "1" as const };
-    return n && applyDealFilters(ds, f).length === n ? <Link className="num-link" href={dealsHref({ ...f, title: `${n} deals lost at ${stageShort(stage)}` })}>{n}</Link> : n;
-  };
-  const managers = SEGMENTS.map((s) => `${MANAGERS[s]} (${s})`).join(", ");
+  const usual = stageAgeP75(ds);
+  type Row = (typeof bySource)[number];
+  type By = "source" | "segment";
+  const what = (r: Row): WhatIfSegment => ({ key: r.key, leads: r.leads, leadToSql: r.leadToSql ?? 0, sqlToSqo: r.sqlToSqo ?? 0, winRate: r.winRate ?? 0, deal: r.won ? r.wonAmount / r.won : 0, wonAmount: r.wonAmount, pace: ((p) => p.now / Math.max(1, p.year))(paceOf(year, [r.key])) });
+  const today = (r: Row) => ({ sql: r.leadToSql ?? 0, sqo: r.sqlToSqo ?? 0, win: r.winRate ?? 0 });
+  const only = (by: By, key: string) => (x: { source: string; segment: string }) => x[by] === key;
+  const year = pipelineCreatedByWeek(ds, 52);
+  const weeks = year.slice(-13);
+  // What the FY27 plan needs from new logos, split as the plan splits quota.
+  const ctx = plannerContext(ds);
+  const fy27 = runPlan(ctx.defaults, ctx.existing, ctx.customers);
+  // The page opens with the fixes the planner advises, so both tell one story.
+  const rungs = hireRungs(fy27, ctx.defaults, () => true);
+  const advisedTeam = withoutHires(fy27, ctx.defaults, rungs.filter((h) => !h.pays).map((h) => h.id));
+  const advice = advisePicks(whatIfSegments(ds), planFixes(ds), Object.fromEntries(advisedTeam.segments.map((s) => [s.segment, Math.min(s.capacity, s.quotaNeeded) * ctx.defaults.attainmentFactor])));
+  /** What each segment's AEs can close with none, one, two… of the plan's hires. */
+  const closes = Object.fromEntries(fy27.segments.map((s) => { const mine = rungs.filter((h) => h.pays && h.segment === s.segment); return [s.segment, [0, ...mine.map((_, k) => k + 1)].map((k) => withoutHires(fy27, ctx.defaults, rungs.filter((h) => !mine.slice(0, k).includes(h)).map((h) => h.id)).segments.find((x) => x.segment === s.segment)!.capacity * ctx.defaults.attainmentFactor)]; }));
+  const goalOf = (key: string) => { const x = fy27.segments.find((y) => y.segment === key); return key === "All" ? fy27.newLogoNeeded : x ? x.quotaNeeded * ctx.defaults.attainmentFactor : null; };
+  /** Qualified pipeline a week: the last 4 weeks against the 12-month average, which is the pace the arrows show. */
+  const paceOf = (rows: typeof year, keys: string[]) => { const w = rows.map((x) => keys.reduce((a, k) => a + Number(x[k]), 0)); return { now: avg(w.slice(-4)), year: avg(w) }; };
 
-  const toGroup = (r: (typeof bySource)[number], by?: "source" | "segment"): FunnelGroup => ({
-    ...r,
-    by,
-    listHref: dealsHref({ ...(by ? { [by]: r.key } : {}), type: "New Logo", title: `${r.key} new-logo deals` }),
-    key: r.key === "Total" ? "All" : r.key,
-    href: dealsHref({ ...(by ? { [by]: r.key } : {}), type: "New Logo", status: "won", title: `${r.key === "Total" ? "All" : r.key} new-logo deals won` }),
+  /** Everything one group could fix, each sized as new ARR a year, with the evidence behind it. */
+  const fixesFor = (r: Row, by: By): Fix[] => {
+    const pick = only(by, r.key);
+    const own = { ...ds, leads: ds.leads.filter(pick), opportunities: ds.opportunities.filter(pick) };
+    const filter = { [by]: r.key };
+    const owner = by === "segment" ? managerOf(r.key) : r.key === "Partner" ? MANAGERS.Partnerships : `${MANAGERS.RevOps} with the segment managers`;
+    const steps = sizeLevers([what(r)], r.wonAmount, today(r), bestQuarters(ds, pick));
+
+    const trends = quarterRates(ds, pick);
+
+    // Pipeline creation: what the year loses if the last 4 weeks' pace holds.
+    const pace = paceOf(year, [r.key]);
+    const { now, year: prior } = pace;
+    const ownYear = pipelineCreatedByWeek(own, 52);
+    const parts = (by === "segment" ? ["Inbound", "Outbound", "Partner"] : ["ENT", "MM", "SMB"]).map((k) => ({ k, ...paceOf(ownYear, [k]) })).sort((a, b) => (a.now - a.year) - (b.now - b.year));
+    const created: Fix = {
+      trend: [],
+      id: `${r.key}-created`, group: r.key, step: "created", tryIt: { show: r.key, u_pipe: "1" }, name: `${r.key} pipeline creation`, level: { now, best: prior }, was: `${usd(prior)} a week`, now: `${usd(now)} a week`,
+      worth: r.wonAmount * Math.max(0, 1 - now / Math.max(1, prior)),
+      todo: now >= prior ? `Nothing to fix: ${r.key} now creates ${usd(now)} of qualified pipeline a week, above its 12-month average of ${usd(prior)}.` : `Bring ${r.key} back to ${usd(prior)} of qualified pipeline a week, starting with ${parts[0].k}, down from ${usd(parts[0].year)} to ${usd(parts[0].now)}.`,
+      owner: `${owner}${by === "segment" ? " with Ben Carter (SDRs)" : ""}, by November 20`,
+      basis: `New ARR a year from creating the 12-month average again, instead of the last 4 weeks' pace. Win rate and deal size stay the same.`,
+      proof: (
+        <>
+        <p className="mb-2 text-xs text-ink-2">Qualified pipeline created each week. Dashed lines are averages: {usd(prior)} over 12 months, then {usd(now)} in the last 4 weeks (shaded).</p>
+        <StackedBars
+          label={`${r.key} new-logo pipeline created per week: ${usd(prior)} a week over 12 months, ${usd(now)} in the last 4 weeks`}
+          height={230}
+          legend={false}
+          averages={[
+            { from: String(weeks[0].label), to: String(weeks[8].label), y: prior, name: "12-month average" },
+            { from: String(weeks[9].label), to: String(weeks[12].label), y: now, name: "Last 4 weeks", shade: true },
+          ]}
+          data={weeks}
+          keys={[{ key: r.key, name: r.key, color: "#6f7f96" }]}
+        />
+        <p className="mt-2 text-sm"><span className="font-medium">{now < prior ? "Where it fell: " : "By source: "}</span>{parts.map((x, k) => <Fragment key={x.k}>{k > 0 && "; "}{x.k} {usd(x.year)} → <span className={x.now < x.year * 0.9 ? "font-medium text-[#a32020]" : ""}>{usd(x.now)}</span></Fragment>)} a week.</p>
+        </>
+      ),
+    };
+
+    // Win rate: where deals stop, why, and what is stuck now.
+    const stages = stageFunnel(own);
+    const worst = stages.steps.reduce((a, b) => ((b.rate ?? 1) < (a.rate ?? 1) ? b : a));
+    const mean = avg(stages.steps.map((x) => x.rate ?? 0));
+    const reasons = lossReasons(own, worst.stage);
+    const link = (n: number, f: Parameters<typeof applyDealFilters>[1], title: string) => (n && applyDealFilters(ds, f).length === n ? <Link key="l" className="num-link" href={dealsHref({ ...f, title })}>{n}</Link> : n);
+    const stageProof = (
+      <>
+        <SimpleTable
+          squeeze
+          head={["Stage", `Move on (line = ${pct(mean)})`, "Lost here", "Slow"]}
+          phoneHide={[3]}
+          rows={stages.steps.map((st) => {
+            const lost = { ...filter, lostAt: st.stage, status: "lost" as const, type: "New Logo" as const, sqo: "1" as const };
+            const late = own.opportunities.filter((o) => o.type === "New Logo" && !o.isClosed && o.stage === st.stage && o.stageEnteredDate && daysBetween(o.stageEnteredDate, SNAPSHOT) > (usual[st.stage] ?? 0)).map((o) => o.oppId);
+            return [
+              stageShort(st.stage),
+              <CellBar key="b" value={st.rate ?? 0} max={1} target={mean} reference strong={st === worst} text={pct(st.rate)} />,
+              link(st.lostHere, lost, `${st.lostHere} ${r.key} deals lost at ${stageShort(st.stage)}`),
+              late.length ? <Link key="s" className="num-link" href={dealsHref({ ids: late, title: `${late.length} slow ${r.key} deals in ${stageShort(st.stage)}` })}>{late.length}</Link> : 0,
+            ];
+          })}
+        />
+        {reasons.length > 0 && <p className="mt-3 text-sm max-sm:leading-6"><span className="font-medium">Why deals were lost at {stageShort(worst.stage)}: </span>{reasons.map((x, k) => <Fragment key={x.reason}>{k > 0 && ", "}<Link className="text-link hover:underline max-sm:py-1" href={dealsHref({ ids: x.ids, title: `${r.key}, lost at ${stageShort(worst.stage)}: ${x.reason}` })}>{x.reason}</Link> {x.deals}</Fragment>)}.</p>}
+      </>
+    );
+
+    // The two early steps: the same rate split the other way.
+    const other: By = by === "segment" ? "source" : "segment";
+    const split = fullFunnel(own, other).slice(0, -1).filter((x) => x.leads > 0);
+    const splitProof = (k: "leadToSql" | "sqlToSqo") => {
+      const low = split.reduce((a, b) => ((b[k] ?? 1) < (a[k] ?? 1) ? b : a));
+      return (
+        <SimpleTable
+          squeeze
+          head={[other === "source" ? "Lead source" : "Segment", { label: k === "leadToSql" ? "Lead → SQL" : "SQL → SQO", metric: k }, k === "leadToSql" ? "Leads" : "SQLs"]}
+          rows={split.map((x) => [x.key, <CellBar key="b" value={x[k] ?? 0} max={1} target={r[k] ?? 0} reference strong={x === low} text={pct(x[k])} />, (k === "leadToSql" ? x.leads : x.sqls).toLocaleString("en-US")])}
+        />
+      );
+    };
+    const lowest = (k: "leadToSql" | "sqlToSqo") => split.reduce((a, b) => ((b[k] ?? 1) < (a[k] ?? 1) ? b : a)).key;
+
+    return [
+      created,
+      ...steps.map((l): Fix => ({
+        id: `${r.key}-${l.key}`, group: r.key, step: l.key, tryIt: l.lift > 0 ? { show: r.key, [l.param]: l.lift.toFixed(2) } : null,
+        name: `${r.key} ${l.key === "win" ? "win rate" : l.label}`,
+        was: l.best ? `${pct(l.today + l.lift)} in ${l.best.quarter}` : "",
+        trend: trends[l.key].map((x) => ({ label: x.quarter, v: x.rate, n: x.n })),
+        now: pct(l.today), level: { now: l.today, best: l.today + l.lift },
+        worth: l.worth * what(r).pace,
+        todo: { win: STAGE_FIX[stageShort(worst.stage)] ?? "Review the lost deals with each manager.", sqo: `Agree what counts as an SQO, starting with ${lowest("sqlToSqo")}, where the fewest SQLs qualify.`, sql: `Reach every lead within a day, starting with ${lowest("leadToSql")}, where the fewest become an SQL.` }[l.key],
+        owner: `${owner}, from November 16`,
+        basis: `Today's pace with this step at its best finished quarter and the others unchanged.`,
+        proof: l.key === "win" ? stageProof : splitProof(l.key === "sql" ? "leadToSql" : "sqlToSqo"),
+      })),
+    ];
+  };
+
+  /** A group's own funnel, and its open deals by stage with the days each has sat there. */
+  const rowOf = (g: Row, by: By): FunnelRow => {
+    const key = g.key;
+    const mine = ds.opportunities.filter((o) => o.type === "New Logo" && o[by] === key);
+    const stages = OPEN_STAGES.map((st) => ({ name: stageShort(st), usual: usual[st] ?? 0, open: mine.filter((o) => !o.isClosed && o.stage === st && o.stageEnteredDate).map((o) => ({ id: o.oppId, name: o.accountName, amount: o.amount, close: o.closeDate, owner: ds.reps.find((x) => x.repId === o.ownerId)?.repName ?? "", days: daysBetween(o.stageEnteredDate!, SNAPSHOT) })).sort((p, q) => q.amount - p.amount) }));
+    return { group: key, stages };
+  };
+
+  // A segment's fix is worth what it adds to the FY27 plan, so this page and the planner give one number.
+  const segmentFixes = bySegment.slice(0, -1).flatMap((x) => {
+    const own = fixesFor(x, "segment");
+    const values = stepValues(what(x), closes[x.key], advice, own.flatMap((f) => pickOf(f) ?? []), advice);
+    return own.map((f): Fix => { const p = pickOf(f); return { ...f, feeds: f.worth, worth: p ? Math.max(0, values.get(p.step) ?? 0) : 0 }; });
   });
-  const groups: FunnelGroup[] = [
-    toGroup(bySource.at(-1)!),
-    ...bySource.slice(0, -1).map((r) => toGroup(r, "source")),
-    ...bySegment.slice(0, -1).map((r) => toGroup(r, "segment")),
-  ];
+
+  /** The whole page for one group. Every figure and link below is that group's own. */
+  const view = (r: Row, by?: By) => {
+    const segments = by ? [what(r)] : bySegment.slice(0, -1).map(what);
+    const levers = sizeLevers(segments, r.wonAmount, today(r), bestQuarters(ds, by ? only(by, r.key) : () => true));
+    const group: FunnelGroup = { ...r, href: dealsHref({ ...(by ? { [by]: r.key } : {}), type: "New Logo", status: "won", title: `${r.key} new-logo deals won` }) };
+    // A segment is always shown beside the others; a source stands alone.
+    const segs = bySegment.slice(0, -1);
+    const fixes = by === "source" ? fixesFor(r, by) : segmentFixes.filter((f) => !by || f.group === r.key);
+    const rows = by === "source" ? [rowOf(r, by)] : segs.filter((x) => !by || x.key === r.key).map((x) => rowOf(x, "segment"));
+    const mine = fixes.filter((f) => !by || f.group === r.key).sort((a, b) => b.worth - a.worth);
+    const top = mine.find((f) => f.worth > 0);
+    const full = by === "segment" && !top && r.wonAmount * what(r).pace >= closes[r.key][0];
+    const next = mine[1]?.worth > 0 ? mine[1] : null;
+
+    return (
+        <div id="funnel" className="scroll-mt-20 space-y-4">
+          <Suspense fallback={<p className="text-sm text-ink-2">Loading funnel…</p>}>
+          <FixGrid
+          title={full ? `${r.key} has enough pipeline: it feeds ${usd(r.wonAmount * what(r).pace)}, and today's AEs can close ${usd(closes[r.key][0])}` : top ? `Fix ${top.name} first: worth ${usd(top.worth)} of new ARR a year${next ? `, against ${usd(next.worth)} for ${next.name}` : ""}` : `${pct(r.leadToWon, 1)} of ${r.key} leads become a win, for ${usd(r.wonAmount)} of new ARR in 12 months`}
+          subtitle="New-logo leads created Nov 2025 – Nov 2026; recent leads may still close. Win rate is of closed SQOs, and SQL → SQO of SQLs already decided, so open ones are left out. Arrow size is not to scale. Today's pace = the last 12 months of new ARR by segment, scaled by the last 4 weeks of qualified pipeline against the 12-month average. The planner starts from the same figure. Four weeks is a short time, so check it again each month. A rate is sized as the new ARR a year it would add at that pace, at its best finished quarter. A segment's fix is worth what it adds to what the FY27 plan lands, after what its AEs can close: what the plan loses without it, or gains with it. Fixes in a segment work together, so they add up to more than the total. A source has no plan, so its fixes are sized on pipeline alone. A deal is slow when it has sat in its stage longer than three in four open deals there, the same rule as on the deal page."
+          takeaway={full ? `Do: leave this funnel alone and make the ${r.key} hire in the FY27 plan first; any fix here adds nothing until there are AEs to work it. Owner: ${managerOf(r.key)}.` : top ? `Do: ${top.todo.charAt(0).toLowerCase()}${top.todo.slice(1)}${r.key === "Partner" ? ` Set a partner-sourced target of ${RULES.partner.targetShare * 100}% of new-logo opportunities in the FY27 plan; today it is ${pct(partnerShare)}.` : ""} Owner: ${top.owner}.` : undefined}
+          arrows={{ g: group, days: stepDays(ds, by ? only(by, r.key) : () => true), levers, pace: paceOf(year, by ? [r.key] : segs.map((x) => x.key)) }}
+          fixes={fixes} rows={rows} group={r.key} segments={segments} goals={by === "source" ? null : Object.fromEntries(segments.map((s) => [s.key, goalOf(s.key) ?? 0]))} advice={by === "source" ? null : advice} closes={by === "source" ? null : closes}
+          />
+          </Suspense>
+        </div>
+
+    );
+  };
+
   return (
     <>
-      <PageHeader title="Funnel & velocity" lead="Where deals are won, lost and stale. New-logo leads created Nov 2025 – Nov 2026." />
-      <div className="space-y-4">
-        <Section
-          id="funnel"
-          title={`${best.key} leads become wins at ${pct(best.leadToWon, 1)}, against ${rest.map((r) => `${pct(r.leadToWon, 1)} ${r.key.toLowerCase()}`).join(" and ")}`}
-          subtitle="From lead to won deal. Recent leads may still close. Arrow size is not to scale."
-          takeaway={`Do: set a ${best.key.toLowerCase()}-sourced target in the FY27 plan of ${RULES.partner.targetShare * 100}% of new-logo opportunities; today it is ${pct(partnerShare)}. ${best.key} sources bring ${pct(src.find((r) => r.key === best.key)!.leads / bySource.at(-1)!.leads)} of leads but convert best at every step. Owner: ${MANAGERS.Partnerships}, in FY27 planning (December).`}
-        >
-          <Suspense fallback={<p className="text-sm text-ink-2">Loading funnel…</p>}>
-            <FunnelArrows groups={groups} best={best.key} />
-          </Suspense>
-        </Section>
-
-        <Section
-          id="created"
-          title={`Pipeline creation: ${[...created].sort((a, b) => (a.change ?? 0) - (b.change ?? 0)).map((c) => `${c.s} ${(c.change ?? 0) >= 0 ? "rose" : "fell"} ${pct(Math.abs(c.change ?? 0))}`).join(", ")}`}
-          subtitle={`${usd(recent)} a week in total over the last 4 weeks, ${recent >= before ? "up" : "down"} ${pct(Math.abs(recent / Math.max(1, before) - 1))} on the 9 weeks before. Dashed lines are the two averages; the last 4 weeks are shaded.`}
-          takeaway={falling.length ? `Do: set weekly outbound and partner targets that bring ${falling.map((c) => `${c.s} back to ${usd(c.prior)}`).join(" and ")} a week. Owner: ${falling.map((c) => managerOf(c.s)).join(" and ")} with Ben Carter (SDRs), by November 20.` : undefined}
-        >
-          {/* One chart per segment on a shared axis, so the segment that fell is visible */}
-          <div className="grid gap-x-6 gap-y-5 lg:grid-cols-3">
-            {created.map((c) => (
-              <div key={c.s}>
-                <h3 className="flex items-center gap-2 text-sm font-semibold">
-                  {c.s}
-                  {c.change !== null && <Pill tone={c.change >= 0 ? "good" : c.change >= -0.3 ? "warn" : "bad"}>{`${c.change >= 0 ? "+" : "−"}${pct(Math.abs(c.change))}`}</Pill>}
-                  <span className="ml-auto text-xs font-normal text-ink-2">{usd(c.prior)} → <strong className="font-semibold text-ink">{usd(c.now)}</strong> a week</span>
-                </h3>
-                <StackedBars
-                  label={`${c.s} new-logo pipeline created per week: ${usd(c.prior)} a week before, ${usd(c.now)} in the last 4 weeks`}
-                  height={190}
-                  legend={false}
-                  max={Math.max(...weeks.flatMap((x) => SEGMENTS.map((k) => Number(x[k]))))}
-                  averages={[
-                    { from: String(weeks[0].label), to: String(weeks[8].label), y: c.prior, name: "9 weeks before" },
-                    { from: String(weeks[9].label), to: String(weeks[12].label), y: c.now, name: "Last 4 weeks", shade: true },
-                  ]}
-                  data={weeks}
-                  keys={[{ key: c.s, name: c.s, color: "#6f7f96" }]}
-                />
-              </div>
-            ))}
-          </div>
-        </Section>
-
-        <Section
-          id="stages"
-          title={`${stageShort(worst.stage)} has the lowest pass rate: ${pct(worst.rate)} of deals move on`}
-          subtitle={`${all.deals} closed new-logo SQOs.`}
-          takeaway={`Do: agree written success criteria before a deal enters ${stageShort(worst.stage)}, covering the top reasons deals die there (${reasons.slice(0, 3).map((r) => r.reason.toLowerCase()).join(", ")}). Owner: ${managers}, from November 16.`}
-        >
-          <SimpleTable
-            phoneHide={[2, 3, 4, 5, 6]}
-            head={["Stage", `Move on (line = ${pct(avg(all.steps.map((x) => x.rate ?? 0)))} avg)`, ...SEGMENTS.map((s) => `${s}`), "Lost here", "Stale now"]}
-            rows={all.steps.map((st, k) => [
-              <span key="n">
-                {stageShort(st.stage)}
-                <span className="block text-xs text-ink-2 sm:hidden [&_a]:!min-w-0">{st.lostHere} lost, {stuckLink(st.stage)} stale now</span>
-                {(() => {
-                  const low = segFunnels.filter(({ f }) => f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)));
-                  return low.length > 0 && <span className="block w-[150px] text-xs text-ink-2 sm:hidden">Lowest for {low.map(({ s, f }) => `${s} ${pct(f.steps[k].rate)}`).join(", ")}</span>;
-                })()}
-              </span>,
-              <ZeroBar key="b" value={(st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0))} max={0.08} text={<>{pct(st.rate)} <span className="text-xs font-normal text-ink-2">({signedPts((st.rate ?? 0) - avg(all.steps.map((x) => x.rate ?? 0)))})</span></>} strong={st === worst} />,
-              ...segFunnels.map(({ s, f }) => <span key={s} className={f.steps[k].rate === Math.min(...f.steps.map((x) => x.rate ?? 1)) ? "rounded bg-black/[.07] px-1.5 py-0.5 font-medium" : ""}>{pct(f.steps[k].rate)}</span>),
-              lostLink(st.stage, st.lostHere),
-              stuckLink(st.stage),
-            ])}
-          />
-          <SourceNote><span className="hidden sm:inline">Shaded = lowest in its segment. </span>Bars run to 8 points either side of the average.</SourceNote>
-          <h3 className="mt-6 text-sm font-semibold">Why {reasons.reduce((a, r) => a + r.deals, 0)} deals were lost at {stageShort(worst.stage)}</h3>
-          <p className="mt-1 text-sm max-sm:leading-6">{reasons.map((r, k) => <Fragment key={r.reason}>{k > 0 && ", "}<Link className="text-link hover:underline max-sm:py-1" href={dealsHref({ ids: r.ids, title: `Lost at ${stageShort(worst.stage)}: ${r.reason}` })}>{r.reason}</Link> {r.deals}</Fragment>)}.</p>
-        </Section>
-
-        <Section
-          id="velocity"
-          title={`Enterprise takes ${ent.leadToClose} days from lead to close, ${((ent.leadToClose ?? 0) / Math.max(1, smb.leadToClose ?? 1)).toFixed(1)}x SMB; ${stuck} open deals have sat in their stage longer than usual`}
-          subtitle={<>Median days per step for won new-logo deals, from first touch to signature. <Link className="text-link hover:underline" href={dealsHref({ ids: staleIds, title: `${stuck} stale deals` })}>See the {stuck} stale deals →</Link></>}
-          takeaway={`Do: clear the ${stuck} stale deals by the next forecast call: a dated next step, or close them out. Owner: ${managers}.`}
-        >
-          <div className="space-y-5">
-            <div>
-              <h3 className="text-sm font-semibold">Days per step and deal size (won deals)</h3>
-              <SimpleTable
-                phoneHide={[2, 3, 4]}
-                head={["Segment", "Lead → close, days", "Lead → SQO, days", { label: "SQO → close, days", metric: "velocityDays" as const }, { label: "Avg. deal", metric: "avgDeal" as const }, "Stale now"]}
-                rows={vel.map((v) => [v.segment, <CellBar key="t" value={v.leadToClose ?? 0} max={140} text={`${v.leadToClose ?? "–"}`} />, v.leadToSql !== null && v.sqlToSqo !== null ? v.leadToSql + v.sqlToSqo : "–", v.sqoToClose ?? "–", usd(sizes.find((d) => d.segment === v.segment)?.avgDeal ?? null), (() => { const n = applyDealFilters(ds, { ...stale, segment: v.segment }).length; return n ? <Link key="st" className="num-link" href={dealsHref({ ...stale, segment: v.segment, title: `Stale ${v.segment} deals` })}>{n}</Link> : 0; })()])}
-              />
-            </div>
-          </div>
-        </Section>
-      </div>
+      <PageHeader title="Funnel & velocity" lead="Which step to fix first in each segment, and how long deals take." />
+      <Suspense fallback={<div className="space-y-4">{view(total)}</div>}>
+        <FunnelViews views={[{ key: "All", node: view(total) }, ...sources.map((r) => ({ key: r.key, kind: "Source", node: view(r, "source") })), ...bySegment.slice(0, -1).map((r) => ({ key: r.key, kind: "Segment", node: view(r, "segment") }))]} />
+      </Suspense>
     </>
   );
 }

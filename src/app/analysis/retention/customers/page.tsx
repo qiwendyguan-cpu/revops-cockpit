@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader, Section, SimpleTable, SourceNote } from "@/components/ui";
-import { retentionSummary } from "@/lib/analysis";
 import { getDataset } from "@/lib/data";
 import { shortDate, usd } from "@/lib/format";
 import { governanceGap } from "@/lib/growth";
-import { SEGMENTS } from "@/lib/metrics";
 
 export const metadata: Metadata = { title: "Customer list" };
 
@@ -53,19 +51,19 @@ async function Body({ searchParams }: { searchParams: PageProps<"/analysis/reten
     );
   }
 
-  const weak = SEGMENTS.filter((s) => (retentionSummary(ds, s).grr ?? 1) < 0.9);
-  const lost = ds.retention.filter((r) => r.status === "Churned" && weak.includes(r.segment)).sort((a, b) => b.churnedArr - a.churnedArr);
+
+  const lost = ds.retention.filter((r) => r.status === "Churned").sort((a, b) => b.churnedArr - a.churnedArr);
   return (
     <>
       <nav aria-label="Back" className="mb-2 text-xs">{back}</nav>
-      <PageHeader title={`${lost.length} ${weak.join(" and ")} customers lost in 12 months, ${usd(lost.reduce((a, r) => a + r.churnedArr, 0))} of ARR`} lead="Look for what they had in common, and agree one fix per segment." />
+      <PageHeader title={`${lost.length} customers lost in 12 months, ${usd(lost.reduce((a, r) => a + r.churnedArr, 0))} of ARR`} lead="Look for what they had in common, and agree one fix per segment." />
       <Section title="Start with the largest" subtitle="Largest ARR lost first.">
         <SimpleTable
           wrap
           phoneHide={[2, 3]}
           head={["Account", "ARR lost", "Left", "Customer since"]}
           rows={lost.map((r) => [
-            <span key="a">{r.accountName.replace(" (former)", "")} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">{r.churnDate ? `left ${shortDate(r.churnDate)}` : ""}</span></span>,
+            <span key="a">{r.accountName} <span className="text-xs text-ink-2">{r.segment}</span><span className="block text-xs text-ink-2 sm:hidden">{r.churnDate ? `left ${shortDate(r.churnDate)}` : ""}</span></span>,
             usd(r.churnedArr),
             r.churnDate ? shortDate(r.churnDate) : "–",
             r.customerSince ? shortDate(r.customerSince) : "–",

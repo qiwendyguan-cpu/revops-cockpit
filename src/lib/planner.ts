@@ -3,7 +3,7 @@
  * Top-down: target ARR → how much comes from existing customers (NDR) → new-logo ARR needed → quota to allocate.
  * Bottom-up: existing AEs (with ramp and attrition) + new hires → quota-bearing capacity by month.
  */
-import { ASSUMPTIONS } from "./assumptions";
+import { ASSUMPTIONS, GROSS_MARGIN } from "./assumptions";
 export type Seg = "SMB" | "MM" | "ENT";
 export const SEGS: Seg[] = ["SMB", "MM", "ENT"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -180,6 +180,52 @@ export function runPlan(i: PlannerInputs, existing: ExistingAe[], existingCustom
   };
 }
 
+export interface HireRow { id: string; segment: Seg; month: string; offerBy: string; capacity: number; byQuarter: number[]; closes: number; ote: number }
+
+/** Every planned AE hire on its own: the capacity it adds and the part of its segment's gap it closes. First hire in a segment first. */
+export function hireLadder(plan: PlanResult, i: PlannerInputs): HireRow[] {
+  return plan.segments.flatMap((s) => {
+    let left = Math.max(0, s.quotaNeeded - s.existingCapacity);
+    return s.hiresByMonth.flatMap((n, m) => Array(n).fill(m) as number[]).map((m, k) => {
+      const months = aeMonthly(s.segment, s.quotaPerAe / 12, 0, m, i);
+      const capacity = months.reduce((a, b) => a + b, 0);
+      const closes = Math.min(left, capacity);
+      left -= closes;
+      const when = plan.hireBy.find((h) => h.segment === s.segment && Number(h.startDate.slice(5, 7)) === m + 1)!;
+      return { id: `${s.segment}${k + 1}`, segment: s.segment, month: when.month, offerBy: when.offerBy, capacity, byQuarter: quarterSums(months), closes, ote: i.ote[s.segment] };
+    });
+  });
+}
+
+/** The same plan with some of its hires declined: capacity, cost and support staff all follow. */
+export function withoutHires(plan: PlanResult, i: PlannerInputs, off: string[]): PlanResult {
+  const cut = hireLadder(plan, i).filter((h) => off.includes(h.id));
+  if (!cut.length) return plan;
+  const segments = plan.segments.map((s) => {
+    const mine = cut.filter((h) => h.segment === s.segment);
+    if (!mine.length) return s;
+    const hiresByMonth = [...s.hiresByMonth];
+    const capacityByQuarter = [...s.capacityByQuarter];
+    for (const h of mine) {
+      hiresByMonth[MONTHS.indexOf(h.month.slice(0, 3))]--;
+      h.byQuarter.forEach((v, q) => (capacityByQuarter[q] -= v));
+    }
+    return { ...s, hiresByMonth, capacityByQuarter, hires: s.hires - mine.length, hiresByQuarter: quarterSums(hiresByMonth), capacity: s.capacity - mine.reduce((a, h) => a + h.capacity, 0), endHeadcount: s.endHeadcount - mine.length };
+  });
+  const seNeeded = Math.ceil(segments.filter((s) => s.segment !== "SMB").reduce((a, s) => a + s.endHeadcount, 0) / i.aesPerSe);
+  return {
+    ...plan,
+    segments,
+    totalHires: plan.totalHires - cut.length,
+    endAes: plan.endAes - cut.length,
+    seNeeded,
+    seHires: Math.max(0, seNeeded - i.currentSes),
+    hireCostOte: plan.hireCostOte - cut.reduce((a, h) => a + h.ote, 0),
+    hireBy: plan.hireBy.map((h) => ({ ...h, count: segments.find((s) => s.segment === h.segment)!.hiresByMonth[MONTHS.indexOf(h.month.slice(0, 3))] })).filter((h) => h.count > 0),
+    feasible: segments.every((s) => s.capacity >= s.quotaNeeded - 1),
+  };
+}
+
 /** Q1 quota capacity if every planned hire starts this many months later. */
 export function q1WithDelay(plan: PlanResult, i: PlannerInputs, months: number): number {
   return plan.segments.reduce((total, s) => {
@@ -232,11 +278,11 @@ export function evaluateTriggers(a: TriggerActuals): Trigger[] {
   };
   return [
     t("Conservative", "ENT SQO win rate", a.entWinRate, ASSUMPTIONS.triggers.value.entWinRateBelow, "below", "pct"),
-    t("Conservative", "Q4 coverage of remaining gap", a.q4Coverage, ASSUMPTIONS.triggers.value.coverageBelow, "below", "x"),
-    t("Conservative", "FY26 attainment pace (ramped AEs)", a.ytdAttainmentPace, ASSUMPTIONS.triggers.value.attainmentPaceBelow, "below", "pct"),
-    t("Stretch", "Q4 projected attainment", a.q4ProjectedAttainment, ASSUMPTIONS.triggers.value.projectedAttainmentAbove, "above", "pct"),
-    t("Stretch", "Q4 coverage of remaining gap", a.q4Coverage, ASSUMPTIONS.triggers.value.coverageAbove, "above", "x"),
-    t("Stretch", "Partner share of new-logo opps", a.partnerShare, ASSUMPTIONS.triggers.value.partnerShareAbove, "above", "pct"),
+    t("Conservative", "Q4 coverage", a.q4Coverage, ASSUMPTIONS.triggers.value.coverageBelow, "below", "x"),
+    t("Conservative", "FY26 ramped AE attainment", a.ytdAttainmentPace, ASSUMPTIONS.triggers.value.attainmentPaceBelow, "below", "pct"),
+    t("Stretch", "Q4 forecast vs quota", a.q4ProjectedAttainment, ASSUMPTIONS.triggers.value.projectedAttainmentAbove, "above", "pct"),
+    t("Stretch", "Q4 coverage", a.q4Coverage, ASSUMPTIONS.triggers.value.coverageAbove, "above", "x"),
+    t("Stretch", "Partner share of opps", a.partnerShare, ASSUMPTIONS.triggers.value.partnerShareAbove, "above", "pct"),
   ];
 }
 
@@ -270,4 +316,30 @@ export function sensitivity(i: PlannerInputs, existing: ExistingAe[], customers:
       high: capacityGap(apply(i, 1.1), existing, customers) - base,
     }))
     .sort((a, b) => Math.max(Math.abs(b.low), Math.abs(b.high)) - Math.max(Math.abs(a.low), Math.abs(a.high)));
+}
+
+
+/** A hire is worth making now if the gross margin on the ARR it adds pays back its loaded cost inside this many months. */
+export const PAYBACK_LIMIT = 30;
+/** AEs and the SEs who go with them. CSMs follow customers, not hires, so they aren't in a hire's cost. */
+export const sellingOte = (p: { seHires: number; hireCostOte: number }) => p.hireCostOte + p.seHires * ASSUMPTIONS.seOte.value;
+/** ARR the team lands: each segment sells what it can carry, up to what it needs. */
+export const landedArr = (p: PlanResult, i: PlannerInputs) => p.segments.reduce((a, x) => a + Math.min(x.capacity, x.quotaNeeded), 0) * i.attainmentFactor;
+export const paybackMonths = (ote: number, adds: number) => (adds > 1000 ? Math.ceil((ote * 1.25) / ((adds * GROSS_MARGIN) / 12)) : null);
+/** What a segment's AEs must average to land its share of the target with this team. */
+export const attainmentNeeded = (x: SegmentPlan, i: PlannerInputs) => (x.quotaNeeded * i.attainmentFactor) / Math.max(1, x.capacity);
+
+export interface Rung extends HireRow { from: number; to: number; adds: number; cost: number; withSe: number; months: number | null; pays: boolean; plan: PlanResult }
+
+/** The plan's hires in the order to make them, each with what it adds after the ones before it. Hires that don't pay back in time come last. */
+export function hireRungs(full: PlanResult, i: PlannerInputs, isNow: (h: HireRow) => boolean): Rung[] {
+  const walk = (order: HireRow[]) => order.map((h, k): Rung => {
+    const [before, after] = [k, k + 1].map((n) => withoutHires(full, i, order.slice(n).map((x) => x.id)));
+    const [from, to] = [landedArr(before, i), landedArr(after, i)];
+    const cost = sellingOte(after) - sellingOte(before);
+    const months = paybackMonths(cost, to - from);
+    return { ...h, from, to, adds: to - from, cost, withSe: after.seHires - before.seHires, months, pays: months !== null && months <= PAYBACK_LIMIT, plan: after };
+  });
+  const first = walk([...hireLadder(full, i)].sort((x, y) => Number(isNow(y)) - Number(isNow(x)) || y.closes / y.ote - x.closes / x.ote));
+  return walk([...first].sort((x, y) => Number(y.pays) - Number(x.pays) || Number(isNow(y)) - Number(isNow(x))));
 }

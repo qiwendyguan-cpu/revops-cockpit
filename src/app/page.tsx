@@ -202,7 +202,7 @@ export default async function Home() {
     { metric: "netNewArr", label: "Net new ARR", value: `+${usd(thisQuarter?.net ?? 0)}`, note: `Q4 so far${lastQuarter ? `, Q3 was ${usd(lastQuarter.net)}` : ""}`, href: "/analysis/retention#bridge" },
     { metric: "nrr", label: "Net retention", value: pct(kept.nrr), note: "over 12 months", href: "/analysis/retention#bridge" },
     { metric: "winRate", label: "Win rate", value: pct(closedSqos.winRate), note: "of qualified deals, 12 months", href: "/analysis/funnel#funnel" },
-    { metric: "cacPayback", label: "CAC payback", value: `${Math.round(eff.cacPaybackMonths)} months`, note: "goal under 18 months", miss: eff.cacPaybackMonths > 18 ? "Over goal" : undefined, href: "/analysis/retention#spend" },
+    { metric: "cacPayback", label: "CAC payback", value: `${Math.round(eff.cacPaybackMonths)} months`, note: "goal under 18 months", miss: eff.cacPaybackMonths > 18 ? "Over goal" : undefined, href: "/planner#spend" },
     { metric: "churnRisk", label: "Renewals at risk", value: usd(renewals.reduce((a, r) => a + r.arrNow, 0)), note: `${renewals.length} low-health, due in 180 days`, href: "/analysis/retention#churn-risk" },
   ];
 

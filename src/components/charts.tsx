@@ -84,7 +84,7 @@ function Frame({ height = 260, label, children }: { height?: number; label: stri
 export interface WaterfallDatum {
   name: string;
   value: number; // signed for steps, absolute for totals
-  kind: "total" | "in" | "out" | "won";
+  kind: "total" | "in" | "out" | "won" | "gap" | "need";
   /** Said in the tooltip only, e.g. "5 deals". */
   note?: string;
 }
@@ -117,7 +117,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
   // Round steps can start below the stated axis start; the bars never do.
   if (axisFrom > 0) ticks.splice(0, ticks.filter((t) => t < axisFrom + (ticks[1] - ticks[0]) * 0.6).length, axisFrom);
   const scale = { domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks, allowDataOverflow: true };
-  const color = (k: string) => (k === "total" ? C.slate : k === "won" ? C.won : k === "in" ? C.up : C.down);
+  const color = (k: string) => (k === "total" ? C.slate : k === "won" ? C.won : k === "need" ? "#e9b9b9" : k === "in" ? C.up : C.down);
   const text = (r: (typeof rows)[number]) => (r.value === 0 ? "$0" : r.kind === "total" ? label2(r.value) : `${r.value >= 0 ? "+" : "−"}${money(Math.abs(r.value))}`);
   const barLabel = (props: unknown) => {
     const { x, y, width, height: h, index } = props as { x: number; y: number; width: number; height: number; index: number };
@@ -144,7 +144,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
         <CartesianGrid vertical={phone} horizontal={!phone} stroke={C.grid} />
         {phone ? <XAxis type="number" {...axisProps} tickFormatter={money} {...scale} /> : <XAxis dataKey="name" {...axisProps} interval={0} />}
         {phone ? <YAxis type="category" dataKey="name" {...axisProps} width={86} interval={0} /> : <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} {...scale} />}
-        <Tooltip {...tooltipStyle} {...(picked ? { active: false } : {})} {...below(phone ? 32 + rows.length * 32 : height)} formatter={(_v, _n, item) => {
+        <Tooltip {...tooltipStyle} {...(picked ? { active: false } : {})} {...(phone ? below(32 + rows.length * 32) : {})} formatter={(_v, _n, item) => {
             const r = item.payload as (typeof rows)[number];
             const note = data.find((d) => d.name === r.name)?.note;
             const share = r.kind === "total" ? "" : `${Math.round((Math.abs(r.value) / Math.max(1, rows[0].value)) * 100)}% of ${/^[A-Z]{2}/.test(rows[0].name) ? rows[0].name : rows[0].name.toLowerCase()}`;
@@ -167,7 +167,7 @@ export function WaterfallChart({ data, label, height = 260, hrefs, axisFrom = 0,
           label={barLabel}
         >
           {rows.map((r) => (
-            <Cell key={r.name} fill={color(r.kind)} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
+            <Cell key={r.name} fill={color(r.kind)} fillOpacity={emphasis && r.name !== emphasis && (r.kind === "in" || r.kind === "out") ? 0.6 : 1} cursor={hrefs?.[r.name] ? "pointer" : "default"} />
           ))}
         </Bar>
       </BarChart>
@@ -186,7 +186,7 @@ const endLabel = (text: string, n: number) =>
 export function PayoutChart({ data, label, marker }: { data: { attainment: number; totalPay: number; commission: number }[]; label: string; marker?: number }) {
   const phone = usePhone();
   const rows = data.map((d) => ({ ...d, x: Math.round(d.attainment * 100) }));
-  const mx = marker === undefined ? null : Math.round(marker * 100);
+  const mx = marker === undefined ? null : marker * 100;
   const lo = rows.filter((r) => mx !== null && r.x <= mx).at(-1);
   const hi = rows.find((r) => mx !== null && r.x >= mx);
   const pay = lo && hi && mx !== null ? lo.totalPay + (hi.x === lo.x ? 0 : ((hi.totalPay - lo.totalPay) * (mx - lo.x)) / (hi.x - lo.x)) : null;
@@ -196,11 +196,11 @@ export function PayoutChart({ data, label, marker }: { data: { attainment: numbe
     <Frame label={label} height={260}>
       <LineChart data={rows} margin={{ top: 24, right: 84, left: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={C.grid} />
-        <XAxis dataKey="x" type="number" domain={[0, 200]} ticks={[0, 25, 50, 75, 100, 125, 150, 175, 200]} {...axisProps} tickFormatter={(v) => `${v}%`} />
+        <XAxis dataKey="x" type="number" domain={[0, 200]} ticks={[0, 50, 100, 150, 200]} {...axisProps} interval={0} tickFormatter={(v) => `${v}%`} />
         <YAxis {...axisProps} axisLine={false} tickFormatter={money} width={56} domain={[0, payTicks[payTicks.length - 1]]} ticks={payTicks} />
         <Tooltip {...tooltipStyle} {...(phone ? below(260) : { position: { x: 70, y: 28 } })} itemSorter={(x) => (x.dataKey === "totalPay" ? 0 : 1)} labelFormatter={(v) => `${v}% attainment`} formatter={(v, n) => [money(Number(v)), String(n)]} />
         <ReferenceLine x={100} stroke={C.ink2} strokeDasharray="3 3" label={{ value: "Quota", position: "insideBottomRight", fontSize: 12, fill: C.ink }} />
-        {mx !== null && <ReferenceLine x={mx} stroke={C.accent} label={{ value: `${mx}%: ${pay === null ? "" : money(pay)}`, position: "top", fontSize: 12, fill: C.ink }} />}
+        {mx !== null && <ReferenceLine x={mx} stroke={C.accent} label={{ value: `${Math.round(mx)}%: ${pay === null ? "" : money(pay)}`, position: "top", fontSize: 12, fill: C.ink }} />}
         {mx !== null && pay !== null && <ReferenceDot x={mx} y={pay} r={4} fill={C.ink} stroke="#fff" />}
         {mx !== null && mx >= 25 && comm !== null && <ReferenceDot x={mx} y={comm} r={4} fill={C.slate} stroke="#fff" label={{ value: money(comm), position: mx > 175 ? "left" : "right", dx: mx > 175 ? -2 : 2, dy: mx > 175 ? -8 : 13, fontSize: 12, fill: C.ink }} />}
         <Line type="linear" dataKey="totalPay" name="Total pay" stroke={C.ink} strokeWidth={2} dot={false} isAnimationActive={false} label={endLabel("Total pay", rows.length)} />
@@ -235,26 +235,19 @@ export function CapacityChart({ data, label }: { data: { label: string; existing
         <Legend itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
         <Bar dataKey="existing" legendType="square" name="Today's AEs (after attrition)" stackId="c" fill={C.muted} isAnimationActive={false} />
         <Bar dataKey="hires" legendType="square" name="Planned hires" stackId="c" fill={C.slate} isAnimationActive={false} radius={[2, 2, 0, 0]}
-          label={(props: unknown) => {
-            const { x, y, width, height: h, index } = props as { x: number; y: number; width: number; height: number; index: number };
-            const d = data[index];
-            if (!d) return <g />;
-            const total = d.existing + d.hires;
-            const short = Math.max(0, d.needed - total);
-            // The total sits inside the bar; only the shortfall sits above the quota line.
-            const line = d.hires > 0 ? y - ((d.needed - total) * h) / d.hires : y;
-            // Over the quota line the total sits on top; under it, inside the bar, so the line stays clear.
-            const ty = short > 0 ? (h > 20 || d.hires === 0 ? y + 15 : y + h + 15) : y - 6;
-            return (
-              <g>
-                <text x={x + width / 2} y={ty} fontSize={12} fontWeight={600} fill={C.ink} stroke={short > 0 ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{small ? `$${(total / 1e6).toFixed(1)}M` : label2(total)}{!small && short === 0 && d.hires > 0 && <tspan fontWeight={400}>{`, ${label2(d.hires)} from hires`}</tspan>}</text>
-                {short > 1000 && <text x={x + width / 2} y={line - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{small ? `−${money(short)}` : `${money(short)} short`}</text>}
-              </g>
-            );
-          }}
         />
         <Line dataKey="needed" legendType="plainline" name={`Quota needed, ${label2(data[0]?.needed ?? 0)} a quarter`} stroke={C.ink} strokeWidth={2} strokeOpacity={0} strokeDasharray="5 3" dot={false} isAnimationActive={false} />
         <ReferenceLine y={data[0]?.needed ?? 0} stroke={C.ink} strokeWidth={2} strokeDasharray="5 3" />
+        {/* Labels hang on the totals, not on the hires bar, so a quarter without hires still has them. */}
+        {data.flatMap((d) => {
+          const total = d.existing + d.hires;
+          const short = d.needed - total > 1000;
+          const at = (props: unknown) => (props as { viewBox: { x: number; y: number } }).viewBox;
+          return [
+            <ReferenceDot key={`${d.label}-total`} x={d.label} y={total} r={0} label={(props: unknown) => { const { x, y } = at(props); return <text x={x} y={short ? y + 16 : y - 6} fontSize={12} fontWeight={600} fill={C.ink} stroke={short ? "none" : "#fff"} strokeWidth={4} paintOrder="stroke" textAnchor="middle">{small ? `$${(total / 1e6).toFixed(1)}M` : label2(total)}</text>; }} />,
+            ...(short ? [<ReferenceDot key={`${d.label}-short`} x={d.label} y={d.needed} r={0} label={(props: unknown) => { const { x, y } = at(props); return <text x={x} y={y - 7} fontSize={12} fontWeight={600} fill="#a32020" textAnchor="middle">{small ? `−${money(d.needed - total)}` : `${money(d.needed - total)} short`}</text>; }} />] : []),
+          ];
+        })}
       </ComposedChart>
     </Frame>
   );

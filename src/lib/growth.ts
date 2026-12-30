@@ -205,3 +205,32 @@ export function performanceByUseCase(ds: Dataset) {
     })
     .sort((a, b) => (b.winRate ?? 0) - (a.winRate ?? 0));
 }
+
+/** Every won customer as a share of the segment's go-live target: finished ones at go-live, open ones at today. */
+export function goLiveSpread(ds: Dataset) {
+  return ds.onboarding.map((o) => ({
+    id: o.oppId,
+    aeId: o.aeId,
+    name: o.accountName,
+    segment: o.segment,
+    complete: o.handoffComplete,
+    live: o.daysToGoLive !== null,
+    ratio: (o.daysToGoLive ?? days(o.closeDate, SNAPSHOT)) / o.targetDays,
+  }));
+}
+
+/** Late-stage new-logo deals due this quarter: the next handoffs, riskiest AE record first. */
+export function nextHandoffs(ds: Dataset, quarterEnd: string) {
+  const byAe = new Map(handoffByAe(ds).map((a) => [a.repId, a]));
+  const target = new Map(onboardingBySegment(ds).map((s) => [s.segment, s.target]));
+  // The AM who takes most of that segment's customers.
+  const am = (segment: string) => {
+    const n = new Map<string, number>();
+    for (const o of ds.onboarding.filter((x) => x.segment === segment)) n.set(o.amId, (n.get(o.amId) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  };
+  return ds.opportunities
+    .filter((o) => o.type === "New Logo" && !o.isClosed && /^4/.test(o.stage) && o.closeDate <= quarterEnd)
+    .map((o) => ({ oppId: o.oppId, name: o.accountName, segment: o.segment, aeId: o.ownerId, amId: am(o.segment), amount: o.amount, closeDate: o.closeDate, liveBy: addDays(o.closeDate, target.get(o.segment) ?? 30), rate: byAe.get(o.ownerId)?.rate ?? null, deals: byAe.get(o.ownerId)?.deals ?? 0 }))
+    .sort((a, b) => (a.rate ?? 1) - (b.rate ?? 1) || a.closeDate.localeCompare(b.closeDate));
+}

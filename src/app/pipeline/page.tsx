@@ -75,7 +75,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const stayed = slipped.filter((d) => !d.leftQuarter && (!seg || d.opp.segment === seg)).length;
   const lostSegs = [...new Set((wf.steps.find((s) => s.step === "Lost")?.oppIds ?? []).map((id) => ds.opportunities.find((o) => o.oppId === id)!.segment))];
   const leftSegs = [...new Set(left.map((d) => d.opp.segment))];
-  const names = (xs: string[]) => xs.map((x) => `${MANAGERS[x]} (${x})`).join(", ");
+  const people = (xs: string[]) => xs.map((x) => MANAGERS[x]).join(", ").replace(/, ([^,]*)$/, " and $1");
   const coached = repCoaching(ds);
   const nextDeal = new Map(coached.map((r) => [r.repId, r.next]));
   const todo = new Map(coached.map((r) => [r.repId, r.todo]));
@@ -92,17 +92,28 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
   const record = backtest(ds);
   const span = (xs: number[]) => { const a = xs.map(Math.abs); return `${pct(Math.min(...a))}–${pct(Math.max(...a))}`; };
   const loose = w.risks.filter((x) => x.id.startsWith("loose-"));
+  const overstated = loose.reduce((a, x) => a + (x.impact ?? 0), 0);
+  const looseNames = aes.filter((r) => loose.some((x) => x.id === `loose-${r.repId}`)).map((r) => r.repName.split(" ")[0]).join(" and ");
+  /** Thursday's forecast call: deals that close before it need their answer sooner. */
+  const CALL = "2026-11-19";
+  // With no slip to name, the title and the dark bar pick the biggest change.
+  const biggest = [...wf.steps].sort((x, y) => y.amount - x.amount)[0];
   // The same quota %, after taking the overstated part out of the forecast.
   const nearer = (id: string, att: number | null, forecast: number) => (att ?? 0) * (1 - (loose.find((x) => x.id === `loose-${id}`)?.impact ?? 0) / Math.max(1, forecast));
   const shaky = atRiskDeals(ds, dataQualitySummary(ds).byRep.filter((r) => r.junkShare > 0.25).map((r) => r.ownerId));
   const need = (x: { requiredCoverage: number | null }) => Math.max(3, x.requiredCoverage ?? 3);
   const byShortfall = [...w.segments].sort((x, y) => (x.coverage ?? 0) / need(x) - (y.coverage ?? 0) / need(y));
   const commitDeals = (segment: string) => ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === segment && !o.isClosed && o.forecastCategory === "Commit" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((x, y) => y.amount - x.amount);
+  const noQ1 = byShortfall.filter((x) => (x.coverage ?? 0) >= need(x) && !ds.opportunities.some((o) => o.type === "New Logo" && o.segment === x.segment && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === "Q1 FY2027"));
   const behind = [...w.segments].sort((x, y) => x.winRateForecast / x.quota - y.winRateForecast / y.quota)[0];
   // The segment whose forecast leans most on Best Case, and the deals that decide it.
   const leaning = [...w.segments].sort((x, y) => y.winRateForecast - y.commit - (x.winRateForecast - x.commit))[0].segment;
   const bestCase = ds.opportunities.filter((o) => o.type === "New Logo" && o.segment === leaning && o.isSqo && !o.isClosed && o.forecastCategory === "Best Case" && quarterOf(o.closeDate) === CURRENT_QUARTER).sort((x, y) => y.amount - x.amount).slice(0, 3);
-  const joined = (xs: typeof bestCase) => xs.map((o, k) => <Fragment key={o.oppId}>{k ? (k === xs.length - 1 ? " and " : ", ") : ""}<Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link></Fragment>);
+  // An account with two open deals needs the deal ID, or a deal to close reads like the one that slipped.
+  const openNames = ds.opportunities.filter((o) => o.type === "New Logo" && !o.isClosed).map((o) => o.accountName);
+  const repeats = new Set(openNames.filter((n, k) => openNames.indexOf(n) !== k));
+  const day = (d: string) => shortDate(d).split(",")[0];
+  const joined = (xs: typeof bestCase) => xs.map((o, k) => <Fragment key={o.oppId}>{k ? (k === xs.length - 1 ? " and " : ", ") : ""}<Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> ({repeats.has(o.accountName) ? `${o.oppId}, ` : ""}{usd(o.amount)}, closes {day(o.closeDate)})</Fragment>);
   // The step from won to forecast, by CRM category: the same sum as the headline.
   const wr = segmentWinRates(ds);
   const open = ds.opportunities.filter((o) => o.type === "New Logo" && o.isSqo && !o.isClosed && quarterOf(o.closeDate) === CURRENT_QUARTER);
@@ -114,8 +125,8 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       {/* Forecast */}
       <Section
         id="forecast"
-        title={`Q4 lands at ${usd(w.forecast.value)} (range ${usd(w.forecast.low)}–${usd(w.forecast.high)}) against ${usd(w.quota)}`}
-        takeaway={`Do: start with ${behind.segment}, forecast at ${pct(behind.winRateForecast / behind.quota)} of quota. ${MANAGERS[behind.segment]} runs the close plan this week.`}
+        title={`Q4 lands at ${usd(w.forecast.value)}, ${w.forecast.value < w.quota ? `${usd(w.quota - w.forecast.value)} short of` : `${usd(w.forecast.value - w.quota)} over`} the ${usd(w.quota)} quota`}
+        takeaway={`Do: start with ${behind.segment}, at ${pct(behind.winRateForecast / behind.quota)} of quota${(behind.coverage ?? 0) < need(behind) ? ` with ${ratioX(behind.coverage)} coverage against the ${ratioX(need(behind))} it needs` : ""}.`}
       >
         <ScrollArea label="Forecast by segment">
           <table className="phone-2 tabular w-full min-w-max text-sm">
@@ -155,7 +166,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               })}
               <tr className="border-t border-black/20 font-semibold">
                 <td className="h-9 px-2 py-1 sm:px-3">Total<span className="block text-xs font-normal text-ink-2 sm:hidden"><L href={openQ4()}>{usd(w.forecast.value)}</L> of {usd(w.quota)}</span></td>
-                <td className="h-9 px-2 py-1 sm:px-3 text-right"><AttBar value={w.forecast.attainment} /></td>
+                <td className="h-9 px-2 py-1 sm:px-3 text-right"><AttBar value={w.forecast.attainment} range={[w.forecast.low / w.quota, w.forecast.high / w.quota]} /></td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right"><L strong href={openQ4()}>{usd(w.forecast.value)}</L></td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right">{usd(w.quota)}</td>
                 <td className="h-9 px-2 py-1 sm:px-3 text-right"><L href={dealsHref({ status: "won", type: "New Logo", quarter: "current", title: "Closed won this quarter" })}>{usd(w.won.now)}</L></td>
@@ -169,22 +180,17 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </ScrollArea>
-        <p className="mt-3 text-sm">{usd(w.won.now)} won + {(["Commit", "Best Case", "Pipeline"] as const).map((c, k) => <Fragment key={c}>{k > 0 && " + "}{usd(fromOpen(c))} from open {c}</Fragment>)} = {usd(w.forecast.value)}. <span className="text-ink-2">Each open deal counts at its segment&apos;s past win rate. The range is this method&apos;s best and worst miss at week 7, Q1–Q3.</span></p>
+        <p className="mt-3 text-sm">{usd(w.won.now)} won + {(["Commit", "Best Case", "Pipeline"] as const).map((c, k) => <Fragment key={c}>{k > 0 && " + "}{usd(fromOpen(c))} from open {c}</Fragment>)} = {usd(w.forecast.value)}. <span className="text-ink-2">Each open deal counts at its segment&apos;s past win rate.</span></p>
+        <p className="mt-2 text-sm">The range is {usd(w.forecast.low)}–{usd(w.forecast.high)}{w.forecast.high < w.quota ? `, so even the top misses quota by ${usd(w.quota - w.forecast.high)}` : ""}.{overstated > 0 && ` Without ${looseNames}'s overstated ${usd(overstated)}, the forecast is ${usd(w.forecast.value - overstated)}${w.forecast.value - overstated < w.forecast.low ? ", below that range" : ""}.`} <span className="text-ink-2">The range (the bracket on the Total bar) applies this method&apos;s best and worst miss at week 7, Q1–Q3.</span></p>
         <h3 className="mt-6 text-sm font-semibold">Three asks for Thursday&apos;s call</h3>
+        <p className="mt-0.5 text-xs text-ink-2">Deals that close before Thursday, {day(CALL)} need their answer on Monday.</p>
         <ul className="mt-1 list-disc space-y-1 pl-4 text-sm max-sm:space-y-2 max-sm:leading-6 max-sm:[&_a]:py-1">
           {w.segments.filter((x) => x.commit > x.winRateForecast * 1.05).map((x) => (
-            <li key={x.segment}><span className="font-medium">{MANAGERS[x.segment]}</span> defends {joined(commitDeals(x.segment))}: {x.segment} commit is {usd(x.commit - x.winRateForecast)} above what past win rates support.</li>
+            <li key={x.segment}><span className="font-medium">{MANAGERS[x.segment]}</span> defends {joined(commitDeals(x.segment))}: at {x.segment}&apos;s {pct(wr[x.segment])} win rate, that {usd(commitDeals(x.segment).reduce((a, o) => a + o.amount, 0))} is worth about {usd(commitDeals(x.segment).reduce((a, o) => a + o.amount * wr[x.segment], 0))}.</li>
           ))}
           <li><span className="font-medium">{MANAGERS[leaning]}</span> says which of {joined(bestCase)} are real.</li>
-          <li><span className="font-medium">{[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}</span> fill in the fields behind <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link>.</li>
+          <li><span className="font-medium">{[...new Set(shaky.map((o) => o.ownerName.split(" ")[0]))].sort().join(", ").replace(/, ([^,]*)$/, " and $1")}</span> fill in the missing qualification fields behind <Link className="text-link hover:underline" href={dealsHref({ ids: shaky.map((o) => o.oppId), title: "Late-stage deals resting on placeholder fields" })}>{usd(shaky.reduce((x, o) => x + o.amount, 0))} of late-stage pipeline</Link> by Thursday.</li>
         </ul>
-        <h3 id="accuracy" className="mt-8 scroll-mt-20 border-t border-[#e4e6ea] pt-5 text-sm font-semibold">Track record: we missed by less than the CRM&apos;s stage probabilities</h3>
-        <p className="mb-3 mt-0.5 max-w-[115ch] text-sm">Our method missed by {span(record.map((b) => b.winRateError))}; the CRM&apos;s by {span(record.map((b) => b.error))}. <span className="text-ink-2">Bars run to 60% either side of actual.</span></p>
-        <SimpleTable
-          phoneHide={[2, 3, 4]}
-          head={["Quarter", { label: "Forecast error", metric: "forecastAccuracy" }, { label: "CRM stage probabilities, error", metric: "stageMethod" }, "Forecast at week 7", "Actual"]}
-          rows={record.map((b) => [<span key="q">{b.quarter}</span>, <span key="f"><span className="mr-1 inline-block w-8 text-left text-xs text-ink-2 sm:hidden">Ours</span><ZeroBar wide value={b.winRateError} max={0.6} text={miss(b.winRateError)} /><span className="mt-1 block sm:hidden"><span className="mr-1 inline-block w-8 text-left text-xs text-ink-2">CRM</span><ZeroBar value={b.error} max={0.6} text={miss(b.error)} /></span></span>, <ZeroBar key="c" wide value={b.error} max={0.6} text={miss(b.error)} />, usd(b.winRateForecastAtWeek7), usd(b.actual)])}
-        />
       </Section>
 
       {/* Coverage */}
@@ -192,10 +198,11 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         id="coverage"
         title={(() => {
           const short = byShortfall.filter((x) => (x.coverage ?? 0) < need(x));
-          return short.length ? short.map((x) => `${x.segment} has ${ratioX(x.coverage)} coverage and needs ${ratioX(need(x))}`).join("; ") : "Every segment has the coverage it needs";
+          const dry = short.filter((x) => x.pace.runRate < 500).map((x) => x.segment);
+          return short.length ? `${short.map((x) => x.segment).join(" and ")} ${short.length === 1 ? "is" : "are"} short of pipeline${dry.length ? `; ${dry.join(" and ")} added none for Q4 in the last month` : ""}` : "Every segment has the coverage it needs";
         })()}
         subtitle={`Q4 pipeline added a week over the last month: ${byShortfall.map((s) => `${s.segment} ${usd(s.pace.runRate)}`).join(", ")}.`}
-        takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} bring a Q1 pipeline plan by Friday, November 20; pipeline created now rarely closes in Q4.`}
+        takeaway={`Do: ${byShortfall.filter((x) => (x.coverage ?? 0) < need(x)).map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")} bring a Q1 pipeline plan by Friday, November 20, as pipeline created now rarely closes in Q4.${noQ1.length ? ` So ${noQ1.length === 1 ? "does" : "do"} ${noQ1.map((x) => `${MANAGERS[x.segment]} (${x.segment})`).join(" and ")}, with no Q1 pipeline yet.` : ""}`}
       >
         <ScrollArea label="Coverage by segment">
           <table className="phone-2 tabular w-full min-w-max text-sm">
@@ -245,7 +252,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             </tbody>
           </table>
         </ScrollArea>
-        <SourceNote>{`Open Q4 pipeline ÷ what's left of quota. Needed = 1 ÷ the segment's past win rate, and never under 3x. Win rates cover SQOs closed since November 2025.`}</SourceNote>
+        <SourceNote>{`Open Q4 pipeline ÷ what's left of quota. Needed = 1 ÷ the segment's past win rate, and never under 3x. Win rates: SQOs closed since Nov 2025.${slipped.filter((d) => d.leftQuarter && quarterOf(d.opp.closeDate) === "Q1 FY2027").length ? ` ${usd(slipped.filter((d) => d.leftQuarter && quarterOf(d.opp.closeDate) === "Q1 FY2027").reduce((a, d) => a + d.opp.amount, 0))} of the Q1 pipeline slipped out of Q4 this week.` : ""}`}</SourceNote>
       </Section>
 
       {/* Reps */}
@@ -254,17 +261,18 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         title={(() => {
           const miss = aes.filter((r) => attTone(r.projectedAttainment) === "bad").length;
           const over = aes.filter((r) => r.flags.includes("Loose qualification")).map((r) => r.repName.split(" ")[0]);
-          return `${miss} AEs are heading for under 75% of Q4 quota${over.length ? `; ${over.join(" and ")}'s forecast is overstated` : ""}`;
+          const by = loose.reduce((a, x) => a + (x.impact ?? 0), 0);
+          return `${miss} AEs are heading for under 75% of Q4 quota${over.length ? `; ${over.join(" and ")}'s forecast is overstated${by ? ` by ${usd(by)}` : ""}` : ""}`;
         })()}
-        subtitle="Forecast uses the same past-win-rate method as the headline."
+        subtitle="Forecast uses the same past-win-rate method as the headline, so the headline still includes any overstated part."
         takeaway={`Do: ${[...new Set(aes.filter((r) => attTone(r.projectedAttainment) === "bad" || r.flags.includes("Loose qualification")).map((r) => r.segment))].map((x) => `${MANAGERS[x]} (${x})`).join(", ")} take these into this week's 1:1s. Click a name for that AE's 1:1 view.`}
       >
         <ScrollArea label="AEs">
-          <table className="phone-2 tabular w-full min-w-max text-sm">
+          <table className="phone-2 tabular w-full min-w-max sm:max-[1359px]:min-w-0 text-sm">
             <thead className="border-b border-black/10">
               <tr>
                 <Th>AE</Th>
-                <Th right metric="projectedAttainment">Q4 quota (line = 100%)</Th>
+                <Th right metric="projectedAttainment">Forecast, % of quota (line = 100%)</Th>
                 <Th className="hidden sm:table-cell">What to work on</Th>
                 <Th right metric="repForecast">Forecast</Th>
                 <Th right metric="commit">Commit</Th>
@@ -275,7 +283,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                 <Fragment key={r.repId}>
                 {focus[0].flags.includes("Loose qualification") && (k === 0 || (!r.flags.includes("Loose qualification") && focus[k - 1].flags.includes("Loose qualification"))) && <tr className="border-b border-black/5 bg-[#f6f7f9]"><th scope="colgroup" colSpan={5} className="!pl-3 px-2 py-1.5 text-left text-xs font-semibold sm:px-3">{k === 0 ? "Forecast in doubt" : "Furthest from quota"}</th></tr>}
                 <tr className="h-9 border-b border-black/5 hover:bg-[#f6f7f9]">
-                  <td className="px-2 py-1 font-medium sm:px-3">
+                  <td className="px-2 py-1 font-medium sm:whitespace-nowrap sm:px-3">
                     <L strong href={oneOnOne(r.repId, r.repName)}>{r.repName}</L>
                     <span className="ml-1 text-xs text-ink-2">{r.segment}</span>
                     <span className="block w-[150px] text-xs font-normal text-ink-2 sm:hidden">{todo.get(r.repId)}{r.flags.includes("Loose qualification") ? `; !\u00a0overstated, nearer ${pct(nearer(r.repId, r.projectedAttainment, r.winRateForecast))}` : ""}. Forecast {usd(r.winRateForecast)}</span>
@@ -285,7 +293,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
                   </td>
                   <td className="hidden px-2 py-1 sm:table-cell sm:px-3">
                     {coach.get(r.repId)?.tone === "good" ? <span className="text-ink-2">{todo.get(r.repId)}</span> : <L href={nextDeal.get(r.repId) ? `/deals/${nextDeal.get(r.repId)!.oppId}` : coach.get(r.repId)?.text === "Review recent losses" ? dealsHref({ owner: r.repId, status: "lost", type: "New Logo", title: `${r.repName}: lost deals` }) : oneOnOne(r.repId, r.repName)}>{todo.get(r.repId)}</L>}
-                    {nextDeal.get(r.repId) && <span className="text-xs text-ink-2"> ({usd(nextDeal.get(r.repId)!.amount)})</span>}
+                    {nextDeal.get(r.repId) && <span className="text-xs text-ink-2"> ({repeats.has(nextDeal.get(r.repId)!.accountName) ? `${nextDeal.get(r.repId)!.oppId}, ` : ""}{usd(nextDeal.get(r.repId)!.amount)})</span>}
                     {r.flags.includes("Loose qualification") && <> <Pill tone="warn" title={`The forecast uses the segment win rate; this AE wins ${pct(r.conv.winRate)} of SQOs.`}>Overstated: nearer {pct(nearer(r.repId, r.projectedAttainment, r.winRateForecast))}</Pill></>}
                     {r.ramp && r.flags.includes("Behind ramp") && <span className="text-xs text-ink-2"> ({r.ramp.sqos} of {r.ramp.target} SQOs)</span>}
                   </td>
@@ -304,13 +312,13 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
       {/* What moved: waterfall plus the slipped deals */}
       <Section
         id="waterfall"
-        title={`${seg ?? "Q4"} pipeline ${moved < 0 ? "fell" : "grew"} ${usd(Math.abs(moved))} this week${pushedOut?.amount ? `; ${usd(pushedOut.amount)} slipped out of Q4` : ""}`}
-        subtitle={`Open Q4 new-logo pipeline, ${shortDate("2026-11-06")} to ${shortDate(w.asOf)}. Click a bar for its deals.${axisFrom ? ` The axis starts at ${usd(axisFrom)}.` : ""}`}
-        takeaway={left.length || lostSegs.length ? `Do: ${[left.length ? "get a reason and a dated next step on each slipped deal" : "", lostSegs.length ? "log a loss reason on each lost one" : ""].filter(Boolean).join(", and ")}. Owner: ${left.length && lostSegs.length && names(leftSegs) === names(lostSegs) ? names(leftSegs) : [left.length ? `${names(leftSegs)} for slipped deals` : "", lostSegs.length ? `${names(lostSegs)} for losses` : ""].filter(Boolean).join("; ")}, on Thursday's forecast call.` : undefined}
+        title={`${seg ?? "Q4"} pipeline ${moved < 0 ? "fell" : "grew"} ${usd(Math.abs(moved))} this week${pushedOut?.amount ? `; ${usd(pushedOut.amount)} slipped out of Q4${!seg && leftSegs.length === 1 ? `, all ${leftSegs[0]}` : ""}` : biggest?.amount ? `; biggest change: ${biggest.step.toLowerCase()}, ${usd(biggest.amount)}` : ""}`}
+        subtitle={`Open Q4 new-logo pipeline, ${shortDate("2026-11-06")} to ${shortDate(w.asOf)}. Click a bar for its deals.`}
+        takeaway={left.length || lostSegs.length ? `Do: before Thursday's forecast call, ${[left.length ? `${people(leftSegs)} ${leftSegs.length === 1 ? "gets" : "get"} a reason and a dated next step on each slipped deal` : "", lostSegs.length ? `${people(lostSegs)} ${lostSegs.length === 1 ? "logs" : "log"} a loss reason on each lost deal` : ""].filter(Boolean).join("; ")}.` : undefined}
         actions={
           <nav aria-label="Segment filter" className="flex gap-1.5 text-xs">
             {[undefined, ...SEGMENTS].map((s) => (
-              <Link key={s ?? "all"} href={`/pipeline${s ? `?segment=${s}` : ""}#waterfall`} aria-current={seg === s ? "true" : undefined} className={segment(seg === s)}>
+              <Link key={s ?? "all"} href={`/pipeline${s || step ? `?${new URLSearchParams({ ...(s ? { segment: s } : {}), ...(step ? { step } : {}) })}` : ""}#waterfall`} aria-current={seg === s ? "true" : undefined} className={segment(seg === s)}>
                 {s ?? "All"}
               </Link>
             ))}
@@ -320,12 +328,12 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
         <WaterfallChart
           data={wfData}
           axisFrom={axisFrom}
-          emphasis={pushedOut?.amount ? "Slipped out" : undefined}
+          emphasis={pushedOut?.amount ? "Slipped out" : biggest?.amount ? biggest.step : undefined}
           label="Waterfall of pipeline change this week"
           hrefs={Object.fromEntries(wf.steps.map((x) => [x.step, `/pipeline?${new URLSearchParams({ ...(seg ? { segment: seg } : {}), step: x.step })}#waterfall`]))}
         />
-        <ChartLinks label="Deals behind" links={wf.steps.filter((x) => x.oppIds.length > 0).map((x) => ({ label: `${x.step} (${x.oppIds.length})`, href: `/pipeline?${new URLSearchParams({ ...(seg ? { segment: seg } : {}), step: x.step })}#waterfall` }))} />
-        {step && (
+        <ChartLinks label="Deals behind" current={step ? `${step} (${stepDeals.length})` : undefined} links={wf.steps.filter((x) => x.oppIds.length > 0).map((x) => ({ label: `${x.step} (${x.oppIds.length})`, href: `/pipeline?${new URLSearchParams({ ...(seg ? { segment: seg } : {}), step: x.step })}#waterfall` }))} />
+        {step && stepDeals.length > 0 && (
           <div className="mt-3">
             <SimpleTable
               rightFrom={3}
@@ -334,7 +342,7 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
               rows={[...stepDeals].sort((x, y) => byId.get(y)!.amount - byId.get(x)!.amount).map((id) => {
                 const o = byId.get(id)!;
                 return [
-                  <Link key={id} className="text-link hover:underline" href={`/deals/${id}`}>{o.accountName}</Link>,
+                  <Link key={id} className="text-link hover:underline" href={`/deals/${id}`}>{o.accountName}{repeats.has(o.accountName) && ` (${id})`}</Link>,
                   o.ownerName,
                   o.isWon ? "Won" : o.isClosed ? "Lost" : o.stage.slice(4),
                   usd(o.amount),
@@ -348,8 +356,31 @@ async function PipelineBody({ searchParams }: { searchParams: PageProps<"/pipeli
             {step === "Slipped out" && <p className="mt-1 text-xs text-ink-2">Amounts are today&apos;s; last week these deals were {usd(stepDeals.reduce((x, id) => x + (byId.get(id)!.prev?.amount ?? byId.get(id)!.amount), 0))}.</p>}
           </div>
         )}
-        {seg && wf.steps.some((x) => !x.amount) && <p className="mt-2 text-xs text-ink-2">No change from: {wf.steps.filter((x) => !x.amount).map((x) => x.step.toLowerCase()).join(", ")}.</p>}
-        {stayed > 0 && <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{stayed} more {stayed === 1 ? "deal" : "deals"} pushed the date but {stayed === 1 ? "stays" : "stay"} in Q4.</p>}
+        <p id="slipped" className="mt-2 scroll-mt-20 text-xs text-ink-2">{[axisFrom > 0 ? `The axis starts at $${axisFrom / 1e6}M, so compare the changes, not the size of the totals.` : "", seg && wf.steps.some((x) => !x.amount) ? `No change from: ${wf.steps.filter((x) => !x.amount).map((x) => x.step.toLowerCase()).join(", ")}.` : "", stayed > 0 ? `${stayed} more ${stayed === 1 ? "deal" : "deals"} pushed the date but ${stayed === 1 ? "stays" : "stay"} in Q4.` : ""].filter(Boolean).join(" ")}</p>
+      </Section>
+
+      {/* Track record */}
+      <Section
+        id="accuracy"
+        title="Track record: we missed by less than the CRM's stage probabilities"
+        subtitle="Both forecasts are rebuilt from what the CRM showed at week 7 of each quarter."
+      >
+        <p className="mb-3 max-w-[115ch] text-sm">Our method missed by {span(record.map((b) => b.winRateError))}; the CRM&apos;s by {span(record.map((b) => b.error))}. <span className="text-ink-2">The line is the actual; bars run to 60% either side.</span></p>
+        <SimpleTable
+          phoneHide={[2, 3]}
+          leftCols={[1]}
+          head={["Quarter", { label: "Forecast error at week 7", metric: "forecastAccuracy" }, "Our forecast", "Actual"]}
+          rows={record.map((b) => [
+            <span key="q">{b.quarter}</span>,
+            <span key="f" className="inline-flex flex-col items-end gap-1 py-1.5">
+              {([["Ours", b.winRateError], ["CRM", b.error]] as const).map(([who, v]) => (
+                <span key={who} className="inline-flex items-center"><span className="mr-2 inline-block w-8 text-left text-xs text-ink-2">{who}</span><ZeroBar wide strong={who === "Ours"} value={v} max={0.6} text={miss(v)} /></span>
+              ))}
+            </span>,
+            usd(b.winRateForecastAtWeek7),
+            usd(b.actual),
+          ])}
+        />
       </Section>
     </div>
   );
