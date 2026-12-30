@@ -3,7 +3,9 @@ import type { Dataset } from "./dataset";
 import { companyForecast, conversion, daysBetween, funnelBySource, segmentCoverage, SNAPSHOT } from "./metrics";
 import { ASSUMPTIONS } from "./assumptions";
 import { winRateForecast } from "./history";
-import type { ExistingAe, PlannerInputs, Seg, TriggerActuals } from "./planner";
+import { planFixes, whatIfSegments } from "./funnelFixes";
+import { advisePicks, landed } from "./funnelWhatIf";
+import { hireRungs, runPlan, withoutHires, type ExistingAe, type PlannerInputs, type Seg, type TriggerActuals, scenarioInputs } from "./planner";
 
 const SEGS: Seg[] = ["SMB", "MM", "ENT"];
 const PLAN_START = "2027-01-01";
@@ -87,4 +89,29 @@ export function plannerContext(ds: Dataset) {
   const fy26Won = ds.opportunities.filter((o) => o.type === "New Logo" && o.isWon && o.closeDate.startsWith("2026")).reduce((a, o) => a + o.amount, 0);
   const fy26NewLogo = fy26Won / Math.max(0.01, pace.elapsed);
   return { defaults, existing, customers, actuals, pace, fy26NewLogo, segments: segmentCoverage(ds) };
+}
+
+/** The Base plan's AE team for FY27, for the comp and territory pages: who joins, and how much of a year each seat carries. */
+export function fy27Team(ds: Dataset) {
+  const c = plannerContext(ds);
+  const plan = runPlan(c.defaults, c.existing, c.customers);
+  const low = runPlan(scenarioInputs(c.defaults, "Conservative"), c.existing, c.customers);
+  // What each segment sells: with today's AEs on today's pipeline, and with the fixes and hires the planner advises.
+  const segs = whatIfSegments(ds);
+  const rungs = hireRungs(plan, c.defaults, () => true);
+  const sells = (p: typeof plan, g: Seg) => (p.segments.find((x) => x.segment === g)?.capacity ?? 0) * c.defaults.attainmentFactor;
+  const [alone, advised] = [withoutHires(plan, c.defaults, rungs.map((h) => h.id)), withoutHires(plan, c.defaults, rungs.filter((h) => !h.pays).map((h) => h.id))];
+  const picks = advisePicks(segs, planFixes(ds), Object.fromEntries(plan.segments.map((s) => [s.segment, Math.min(s.quotaNeeded * c.defaults.attainmentFactor, sells(advised, s.segment))])));
+  const bySeg = (f: (g: Seg) => number) => Object.fromEntries(plan.segments.map((s) => [s.segment, f(s.segment)])) as Record<Seg, number>;
+  const feeds = (g: Seg, xs: typeof picks) => landed(segs.filter((s) => s.key === g), xs);
+  const safe = (h: { id: string; segment: Seg }) => Number(h.id.slice(h.segment.length)) <= (low.segments.find((x) => x.segment === h.segment)?.hires ?? 0);
+  return {
+    /** New ARR each segment sells: on today's pipeline with today's AEs, and if the plan's fixes and hires land. */
+    today: bySeg((g) => Math.min(sells(alone, g), feeds(g, []))),
+    planned: bySeg((g) => Math.min(sells(advised, g), feeds(g, picks))),
+    /** Today's AEs: share of a full year's quota left after attrition and backfills. */
+    keep: Object.fromEntries(plan.segments.map((s) => [s.segment, s.existingCapacity / (s.quotaPerAe * Math.max(1, c.existing.filter((e) => e.segment === s.segment).length))])) as Record<Seg, number>,
+    /** Firm = the hiring plan says to make it now; the others are on hold. */
+    hires: hireRungs(plan, c.defaults, safe).map((h) => ({ id: h.id, firm: h.pays, segment: h.segment, month: h.month, ote: h.ote, share: h.capacity / (h.ote * c.defaults.quotaMultiple) })),
+  };
 }

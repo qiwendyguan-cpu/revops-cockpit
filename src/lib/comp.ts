@@ -44,10 +44,10 @@ export function payoutAt(c: CompInputs, attainment: number): { commission: numbe
   const upTo = Math.min(booked, quota);
   const over = Math.max(0, booked - quota);
   const math: MathLine[] = [
-    { label: "Bookings", formula: `${(attainment * 100).toFixed(0)}% × quota`, value: booked },
-    { label: "Commission up to quota", formula: `${fmt(upTo)} × ${(baseRate * 100).toFixed(2)}% base rate`, value: upTo * baseRate },
+    { label: "Bookings", formula: `${(attainment * 100).toFixed(0)}% × ${fmt(quota)} quota`, value: booked },
+    { label: "Up to quota", formula: `${fmt(upTo)} × ${(baseRate * 100).toFixed(2)}% base`, value: upTo * baseRate },
   ];
-  if (over > 0) math.push({ label: "Accelerator above quota", formula: `${fmt(over)} × ${(accelRate * 100).toFixed(2)}% (${c.acceleratorMultiple}x base)`, value: over * accelRate });
+  if (over > 0) math.push({ label: "Above quota", formula: `${fmt(over)} × ${(accelRate * 100).toFixed(2)}% (${c.acceleratorMultiple}x)`, value: over * accelRate });
   const commission = upTo * baseRate + over * accelRate;
   math.push({ label: "Total commission", formula: "", value: commission });
   return { commission, math };
@@ -131,7 +131,7 @@ export function drawSchedule(c: CompInputs, certified: boolean, sqos: number, sq
       { label: "Months 2–3 pool", formula: "1.5 × monthly variable", value: pool },
       { label: "Paid per qualified opp", formula: `pool ÷ ${sqoTarget} target SQOs`, value: perSqo },
       { label: "SQOs paid", formula: `${paidSqos} of ${sqoTarget} target SQOs`, value: paidSqos },
-      { label: "Conditional draw", formula: `month 1 plus ${fmt(perSqo)} per SQO`, value: conditional },
+      { label: "Conditional draw", formula: `${certified ? `month 1 ($${Math.round(monthlyVar).toLocaleString("en-US")}) + ` : "no month 1; "}${paidSqos} SQOs × $${Math.round(perSqo).toLocaleString("en-US")}`, value: conditional },
     ] as MathLine[],
   };
 }
@@ -196,4 +196,22 @@ export function guardrails(c: CompInputs, costOfSales: number): Guardrail[] {
 
 function fmt(n: number) {
   return n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(2)}M` : `$${Math.round(n / 1000)}K`;
+}
+
+/** One quota-carrying seat in the FY27 team: a full-year AE, or a hire who only carries part of a year. */
+export interface Seat { ote: number; /** Share of a full-year quota carried in FY27. */ share: number; /** Attainment against the team average, from FY26. */ index: number; hire: boolean }
+
+/**
+ * Commission if the FY27 team books the same dollars under a design. Sales are fixed on today's 4x quota
+ * (team attainment `att`), so two designs are compared on the same results, not on the same percentage.
+ */
+export function fy27Commission(c: CompInputs, seats: Seat[], att: number) {
+  const rows = seats.map((s) => {
+    const sold = att * s.index * planBasics({ ...DEFAULT_COMP, ote: s.ote }).quota * s.share;
+    const design = { ...c, ote: s.ote };
+    const reach = sold / (planBasics(design).quota * s.share || 1);
+    return { sold, reach, hire: s.hire, commission: payoutAt(design, reach).commission * s.share };
+  });
+  const add = (f: (r: (typeof rows)[number]) => number) => rows.reduce((a, r) => a + f(r), 0);
+  return { arr: add((r) => r.sold), commission: add((r) => r.commission), hires: add((r) => (r.hire ? r.commission : 0)), atQuota: rows.filter((r) => r.reach >= 0.995).length };
 }

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { CompApp, type CompRep } from "@/components/CompApp";
 import { PageHeader } from "@/components/ui";
 import { getDataset } from "@/lib/data";
+import { fy27Team } from "@/lib/planDefaults";
 import { quarterOf, repScorecard } from "@/lib/metrics";
 
 export const metadata: Metadata = { title: "Comp plan modeler" };
@@ -12,7 +13,7 @@ export default function CompPage({ searchParams }: PageProps<"/comp">) {
     <>
       <PageHeader
         title="Comp plan modeler"
-        lead="What the FY2027 AE plan pays a rep, what it costs the company, and the math behind both."
+        lead="What the FY27 AE plan costs the company, what it pays a rep, and the math behind both."
       />
       <Suspense fallback={<p className="text-sm text-ink-2">Loading comp model…</p>}>
         <CompBody searchParams={searchParams} />
@@ -34,5 +35,5 @@ async function CompBody({ searchParams }: { searchParams: PageProps<"/comp">["se
       const s = scores.find((x) => x.repId === r.repId);
       return { repId: r.repId, repName: r.repName, segment: r.segment, ote: r.ote, hireDate: r.hireDate, bookings: [q(1), q(2), q(3), q(4)], ramp: s?.ramp ?? null };
     });
-  return <CompApp reps={reps} />;
+  return <CompApp reps={reps} team={fy27Team(ds)} />;
 }

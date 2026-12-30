@@ -95,6 +95,17 @@ export function velocity(ds: Dataset) {
   });
 }
 
+/** Median days at each funnel step for one group: lead to SQL, SQL to SQO, and SQO to a win. */
+export function stepDays(ds: Dataset, pick: (x: { source: string; segment: string }) => boolean) {
+  const leadByOpp = new Map(ds.leads.filter((l) => l.oppId).map((l) => [l.oppId!, l]));
+  const opps = ds.opportunities.filter((o) => isNewLogo(o) && pick(o));
+  return {
+    sql: median(opps.filter((o) => leadByOpp.has(o.oppId)).map((o) => daysBetween(leadByOpp.get(o.oppId)!.createdDate, o.createdDate)).filter((d) => d >= 0)),
+    sqo: median(opps.filter((o) => o.sqoDate).map((o) => daysBetween(o.createdDate, o.sqoDate!))),
+    win: median(opps.filter((o) => o.isWon && o.sqoDate).map((o) => daysBetween(o.sqoDate!, o.closeDate))),
+  };
+}
+
 /** Days open deals have sat in their current stage: median and 75th percentile, with the count above p75. */
 export function stageAge(ds: Dataset) {
   const stages = ["1 - Qualified", "2 - Demo", "3 - Validation/POC", "4 - Proposal/Negotiation"];
@@ -140,6 +151,21 @@ export function pipelineCreatedByWeek(ds: Dataset, weeks = 13) {
     for (const s of SEGMENTS) row[s] = sum(inWeek.filter((o) => o.segment === s && isNewLogo(o)).map((o) => o.amount));
     return row;
   });
+}
+
+/** New-logo ARR a year if the last 4 weeks' pipeline keeps coming: each segment's weekly pipeline at the share of its pipeline dollars that became ARR over 12 months. The planner, the comp model and the funnel all start here. */
+export function newLogoPace(ds: Dataset) {
+  const weeks = pipelineCreatedByWeek(ds, 52);
+  const won = fullFunnel(ds, "segment");
+  const segments = SEGMENTS.map((segment) => {
+    const w = weeks.map((x) => Number(x[segment]));
+    const year = sum(w) / w.length;
+    const arr = won.find((r) => r.key === segment)?.wonAmount ?? 0;
+    const now = sum(w.slice(-4)) / 4;
+    const rate = arr / Math.max(1, year * 52);
+    return { segment, now, year, won: arr, rate, lands: now * 52 * rate };
+  });
+  return { weekly: sum(segments.map((s) => s.now)), lands: sum(segments.map((s) => s.lands)), segments };
 }
 
 /** Deals pushed 2+ times, grouped by owner: who keeps moving close dates. */
@@ -352,4 +378,73 @@ export function churnRisk(ds: Dataset) {
     return { segment, customers: seg.length, atRisk: risk.length, arrAtRisk: sum(risk.map((r) => r.arrNow)), shareOfArr: ratio(sum(risk.map((r) => r.arrNow)), segArr) };
   });
   return { bySegment, accounts: [...atRisk].sort((a, b) => b.arrNow - a.arrNow), horizon };
+}
+
+/**
+ * Why each AE is short of quota, as three parts that multiply to attainment:
+ * deals closed ÷ deals quota needs (at the segment's win rate and deal size) × win rate ÷ segment's × deal size ÷ segment's.
+ */
+export function attainmentDrivers(ds: Dataset) {
+  const closed = ds.opportunities.filter((o) => isNewLogo(o) && o.isSqo && o.isClosed && o.closeDate >= "2026-01-01");
+  const seg = Object.fromEntries(SEGMENTS.map((s) => {
+    const xs = closed.filter((o) => o.segment === s);
+    const won = xs.filter((o) => o.isWon);
+    return [s, { win: won.length / Math.max(1, xs.length), deal: sum(won.map((o) => o.amount)) / Math.max(1, won.length) }];
+  })) as Record<string, { win: number; deal: number }>;
+  return attainmentDistribution(ds).rows.map((r) => {
+    const mine = closed.filter((o) => o.ownerId === r.repId);
+    const wins = mine.filter((o) => o.isWon);
+    const b = seg[r.segment];
+    const needed = r.quota / (b.win * b.deal);
+    const winRate = ratio(wins.length, mine.length);
+    const deal = wins.length ? r.won / wins.length : null;
+    const parts = { volume: mine.length / needed, win: winRate === null ? null : winRate / b.win, size: deal === null ? null : deal / b.deal };
+    // The weakest of the three, when there is enough history to say.
+    const main = mine.length < 10 ? null : (["volume", "win", "size"] as const).reduce((a, k) => ((parts[k] ?? 1) < (parts[a] ?? 1) ? k : a), "volume" as "volume" | "win" | "size");
+    // Dollars each part adds or costs. Log shares, so the three always add up to the gap exactly.
+    const gap = r.won - r.quota;
+    const scale = r.won > 0 ? (Math.abs(gap) < 1 ? r.quota : gap / Math.log(r.won / r.quota)) : 0;
+    const dollars = main && r.won > 0 ? { volume: scale * Math.log(parts.volume), win: scale * Math.log(parts.win ?? 1), size: scale * Math.log(parts.size ?? 1) } : null;
+    // Opportunities a week: the last 8 full weeks, against what a full quota takes at this AE's win rate.
+    const since = new Date(Date.parse(SNAPSHOT) - 56 * 86_400_000).toISOString().slice(0, 10);
+    const sqosNow = ds.opportunities.filter((o) => isNewLogo(o) && o.ownerId === r.repId && o.sqoDate && o.sqoDate > since && o.sqoDate <= SNAPSHOT).length / 8;
+    const annual = ds.reps.find((x) => x.repId === r.repId)?.annualQuota ?? 0;
+    const sqosNeeded = annual / 52 / ((mine.length >= 15 && winRate ? winRate : b.win) * b.deal);
+    return { ...r, dollars, sqosNow, sqosNeeded, closed: mine.length, needed, winRate, segWin: b.win, deal, segDeal: b.deal, parts, main, short: Math.max(0, r.quota - r.won) };
+  });
+}
+
+/** Renewals over the next 12 months, by month, with the customers behind each one. */
+export function renewalCalendar(ds: Dataset) {
+  const active = ds.retention.filter((r) => r.status === "Active" && r.renewalDate);
+  const months = Array.from({ length: 12 }, (_, k) => {
+    const t = new Date(Date.UTC(Number(SNAPSHOT.slice(0, 4)), Number(SNAPSHOT.slice(5, 7)) - 1 + k, 1));
+    return t.toISOString().slice(0, 7);
+  });
+  return months.map((month) => {
+    const rows = active.filter((r) => r.renewalDate!.startsWith(month) && r.renewalDate! >= SNAPSHOT);
+    const low = rows.filter((r) => (r.healthScore ?? 100) < 50);
+    return { month, rows, low: sum(low.map((r) => r.arrNow)), total: sum(rows.map((r) => r.arrNow)), lowCount: low.length };
+  });
+}
+
+/** A funnel group's rate at each step by quarter; null where there are too few records to trust. The last one is still filling in. */
+export function quarterRates(ds: Dataset, pick: (x: { source: string; segment: string }) => boolean) {
+  const quarters = ["Q4 FY2025", ...FY26_QUARTERS.slice(0, 4)];
+  const leads = ds.leads.filter(pick);
+  const opps = ds.opportunities.filter((o) => isNewLogo(o) && pick(o));
+  const each = (min: number, f: (q: string) => { n: number; hit: number }) =>
+    quarters.map((q) => { const x = f(q); return { quarter: q === "Q4 FY2025" ? "Q4 2025" : q.slice(0, 2), rate: x.n >= min ? x.hit / x.n : null, n: x.n }; });
+  return {
+    sql: each(20, (q) => { const xs = leads.filter((l) => quarterOf(l.createdDate) === q); return { n: xs.length, hit: xs.filter((l) => l.oppId).length }; }),
+    sqo: each(10, (q) => { const xs = opps.filter((o) => quarterOf(o.createdDate) === q && (o.isSqo || o.isClosed)); return { n: xs.length, hit: xs.filter((o) => o.isSqo).length }; }),
+    win: each(10, (q) => { const xs = opps.filter((o) => o.isSqo && o.isClosed && quarterOf(o.closeDate) === q); return { n: xs.length, hit: xs.filter((o) => o.isWon).length }; }),
+  };
+}
+
+/** Its best finished quarter at each step. */
+export function bestQuarters(ds: Dataset, pick: (x: { source: string; segment: string }) => boolean) {
+  const all = quarterRates(ds, pick);
+  const best = (xs: { quarter: string; rate: number | null }[]) => xs.slice(0, 4).flatMap((x) => (x.rate === null ? [] : [{ quarter: x.quarter, rate: x.rate }])).sort((a, b) => b.rate - a.rate)[0] ?? null;
+  return { sql: best(all.sql), sqo: best(all.sqo), win: best(all.win) };
 }

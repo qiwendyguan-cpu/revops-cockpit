@@ -1,27 +1,57 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { CellBar, PageHeader, Pill, Section, SimpleTable, SourceNote } from "@/components/ui";
+import { Suspense } from "react";
+import { GoLiveBoard, type GoLiveRow, type Strip } from "@/components/GoLiveBoard";
+import { PageHeader } from "@/components/ui";
 import { getDataset } from "@/lib/data";
-import { pct, usd } from "@/lib/format";
-import { dealsHref, oneOnOne } from "@/lib/links";
-import { handoffByAe, handoffImpact, onboardingBySegment, openOnboardings } from "@/lib/growth";
+import { pct, shortDate } from "@/lib/format";
+import { oneOnOne } from "@/lib/links";
+import { SNAPSHOT } from "@/lib/metrics";
+import { goLiveSpread, handoffByAe, handoffImpact, nextHandoffs, openOnboardings } from "@/lib/growth";
 
 export const metadata: Metadata = { title: "Onboarding & activation" };
 
 export default async function OnboardingPage() {
   const ds = await getDataset();
-  const segs = onboardingBySegment(ds);
   const [withNotes, without] = handoffImpact(ds);
   const byAe = handoffByAe(ds);
   const open = openOnboardings(ds);
-  const stalled = open.filter((o) => o.status === "Stalled");
-  const late = open.filter((o) => o.daysSinceClose > o.targetDays);
-  const stalledArr = stalled.reduce((a, o) => a + o.arr, 0);
+
+
+
   const total = ds.onboarding.length;
   const repName = (id: string) => ds.reps.find((r) => r.repId === id)?.repName ?? id;
-  const worstSeg = [...segs].sort((a, b) => (a.onTime ?? 1) - (b.onTime ?? 1))[0];
 
-  const vs = (x: number | null) => { const d = Math.round(((x ?? 1) - 1) * 100); return d === 0 ? "on target" : `${Math.abs(d)}% ${d > 0 ? "later than target" : "early"}`; };
+  const next = nextHandoffs(ds, "2026-12-31");
+
+  const add = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
+  const over = (o: (typeof open)[number]) => o.daysSinceClose - o.targetDays;
+  const why = (o: (typeof open)[number]) => (o.blocker && !/handoff/i.test(o.blocker) ? o.blocker : "");
+  /** Notes are due two days before signature, moved back to Friday from a weekend, so the check never delays a signing. */
+  const notesDue = (d: string) => { const t = new Date(Date.parse(d) - 2 * 86_400_000); const w = t.getUTCDay(); return new Date(+t - (w === 6 ? 1 : w === 0 ? 2 : 0) * 86_400_000).toISOString().slice(0, 10); };
+  const TARGET: Record<string, number> = { SMB: 14, MM: 30, ENT: 60 };
+  // Without notes a customer goes live this much later than its target, at the median.
+  const slip = Math.max(1, without.medianDaysVsTarget ?? 1);
+  const rows: GoLiveRow[] = [
+    ...open.map((o): GoLiveRow => {
+      const kind = over(o) > 0 ? "late" : !o.handoffComplete || o.status === "Stalled" ? "notes" : "fine";
+      return { id: o.oppId, name: o.accountName, segment: o.segment, arr: o.arr, am: repName(o.amId), ae: repName(o.aeId), start: o.closeDate, due: add(o.closeDate, o.targetDays), kind, signed: true, stalled: o.status === "Stalled", likely: add(o.closeDate, Math.round(o.targetDays * slip)), notesBy: kind === "notes" ? SNAPSHOT : null, why: kind === "notes" ? "Already signed" : [o.handoffComplete ? "" : `No notes from ${repName(o.aeId).split(" ")[0]}`, why(o)].filter(Boolean).join("; ") || "Notes complete" };
+    }),
+    ...next.map((o): GoLiveRow => { const target = TARGET[o.segment] ?? 30; return { id: o.oppId, name: o.name, segment: o.segment, arr: o.amount, am: repName(o.amId), ae: repName(o.aeId), start: o.closeDate, due: add(o.closeDate, target), kind: "notes", signed: false, stalled: false, likely: add(o.closeDate, Math.round(target * slip)), notesBy: [notesDue(o.closeDate), SNAPSHOT].sort().at(-1)!, why: `Signs ${shortDate(o.closeDate).split(",")[0]}` }; }),
+  ].sort((a, b) => (a.kind === "late" && b.kind === "late" ? Number(b.stalled) - Number(a.stalled) : 0) || (a.notesBy ?? "").localeCompare(b.notesBy ?? "") || b.arr - a.arr);
+
+  // One strip per AE, every win a dot. Dots that would overlap stack, so all stay visible.
+  const spread = goLiveSpread(ds);
+  const aes = byAe.map((a): Strip => {
+    const tops: number[] = [];
+    const marks = spread.filter((o) => o.aeId === a.repId).sort((p, q) => p.ratio - q.ratio).map((o) => {
+      let lane = tops.findIndex((v) => o.ratio - v >= 0.07);
+      if (lane < 0) lane = tops.push(0) - 1;
+      tops[lane] = o.ratio;
+      return { id: o.id, name: o.name, ratio: o.ratio, live: o.live, notes: o.complete, lane };
+    });
+    return { id: a.repId, name: a.repName, href: oneOnOne(a.repId, a.repName), wins: a.deals, skipped: a.missing.length, marks, lanes: Math.max(1, tops.length) };
+  }).sort((p, q) => q.skipped / q.wins - p.skipped / p.wins || q.wins - p.wins);
+  const skippers = [...aes].sort((p, q) => q.skipped - p.skipped).filter((a) => a.skipped > 1).slice(0, 3).map((a) => a.name.split(" ")[0]);
 
   return (
     <>
@@ -30,77 +60,13 @@ export default async function OnboardingPage() {
         lead={`What happens after Closed Won: the AE's handoff, kickoff, and the customer's first live pipeline. ${total} new-logo deals won since Nov 2025.`}
       />
       <div className="space-y-4">
-        <Section
-          id="open"
-          title={`${open.length} customers aren't live yet; ${stalled.length} are stalled with ${usd(stalledArr)} of ARR`}
-          subtitle="Days since close as a multiple of the segment target."
-          takeaway={`Do: the AE and AM call each stalled customer this week and agree a go-live date. Owner: ${[...new Set(stalled.map((o) => repName(o.amId)))].join(" and ")} (AM), by November 20.`}
-        >
-          <SimpleTable
-            head={["Account", "Time vs target (line = target)", "Status", "Blocker", "AE → AM", "ARR"]}
-            leftCols={[2, 3, 4]}
-            phoneHide={[2, 3, 4, 5]}
-            rows={late.map((o) => [
-              <span key="a"><Link className="text-link hover:underline" href={`/deals/${o.oppId}`}>{o.accountName}</Link> <span className="text-xs text-ink-2">{o.segment}</span><span className="block w-[150px] whitespace-normal text-xs text-ink-2 sm:hidden">{[`${o.status}, ${o.daysSinceClose - o.targetDays} days late`, o.blocker, usd(o.arr)].filter(Boolean).join("\u00a0· ")}</span></span>,
-              <CellBar key="d" value={o.daysSinceClose / o.targetDays} max={2.5} target={1} tone="neutral" text={`${(o.daysSinceClose / o.targetDays).toFixed(1)}x`} />,
-              <Pill key="s" tone={o.status === "Stalled" ? "bad" : "warn"}>{`${o.status}, ${o.daysSinceClose - o.targetDays} days late`}</Pill>,
-              o.blocker ?? "–",
-              `${repName(o.aeId).split(" ")[0]} → ${repName(o.amId).split(" ")[0]}`,
-              usd(o.arr),
-            ])}
+        <Suspense fallback={<p className="text-sm text-ink-2">Loading go-live dates…</p>}>
+          <GoLiveBoard
+            rows={rows} today={SNAPSHOT} strips={aes}
+            title={`Handoff notes decide it: ${pct(withNotes.onTime)} of customers went live on time with them, ${without.onTime ? pct(without.onTime) : "none"} without. ${skippers.join(", ").replace(/, ([^,]*)$/, " and $1")} skip${skippers.length === 1 ? "s" : ""} the most`}
+            subtitle={`Targets are ${Object.entries(TARGET).map(([k, v]) => `${k} ${v}`).join(", ")} days from signature. Handoff complete = the AE who sold the deal filled the handoff note at Closed Won. The median customer without notes goes live at ${slip.toFixed(2)}x its target, which sets the likely delay. ${withNotes.stalled === 0 ? `All ${without.stalled} stalled onboardings` : `${without.stalled} of ${without.stalled + withNotes.stalled} stalled onboardings`} had an incomplete handoff. Deals about to sign = every new logo in Proposal due by December 31; not every one will close, and the data does not show whether a note has been started. Notes are due two days before signature.`}
           />
-          {open.length > late.length && <SourceNote>The other {open.length - late.length} are still inside their target.</SourceNote>}
-        </Section>
-
-        <Section
-          id="handoff"
-          title={`Customers handed off without complete notes go live ${vs(without.medianDaysVsTarget)}; with notes, ${vs(withNotes.medianDaysVsTarget)}`}
-          subtitle="Median days to go-live as a multiple of the segment target (SMB 14, MM 30, ENT 60 days). Handoff complete = the AE filled the handoff note at Closed Won."
-          takeaway={`Do: make the handoff note a required step for Closed Won, accepted by the AM within two days. Owner: RevOps, live by December 1. ${withNotes.stalled === 0 ? `All ${without.stalled} stalled onboardings` : `${without.stalled} of ${without.stalled + withNotes.stalled} stalled onboardings`} had an incomplete handoff.`}
-        >
-          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
-          <div>
-          <h3 className="text-sm font-semibold">Go-live by handoff</h3>
-          <SimpleTable
-            phoneHide={[3]}
-            head={["Handoff", "Median vs target (line = target)", "Live on time", "Stalled now"]}
-            rows={[withNotes, without].map((r) => [
-              <span key="n">{r.complete ? "Complete" : "Incomplete"}<span className="block text-xs text-ink-2">{r.deals} deals<span className="sm:hidden">, {r.stalled} stalled</span></span></span>,
-              <CellBar key="m" value={r.medianDaysVsTarget ?? 0} max={2.5} target={1} tone={(r.medianDaysVsTarget ?? 0) > 1.5 ? "bad" : "neutral"} text={`${(r.medianDaysVsTarget ?? 0).toFixed(1)}x`} />,
-              <Pill key="o" tone={(r.onTime ?? 0) >= 0.6 ? "good" : (r.onTime ?? 0) >= 0.3 ? "warn" : "bad"}>{pct(r.onTime)}</Pill>,
-              r.stalled,
-            ])}
-          />
-          </div>
-          <div>
-          <h3 className="text-sm font-semibold">Handoff completion by AE</h3>
-          <SimpleTable
-            phoneHide={[2, 3]}
-            head={["AE", "Complete (line = 85% goal)", "Missing notes", "Deals"]}
-            rows={byAe.filter((a) => (a.rate ?? 0) < 0.85).map((a) => [
-              <span key="n"><Link className="text-link hover:underline" href={oneOnOne(ds.reps.find((r) => r.repName === a.repName)!.repId, a.repName)}>{a.repName}</Link><span className="block text-xs text-ink-2 sm:hidden">{a.missing.length} of {a.deals} missing notes</span></span>,
-              <CellBar key="r" value={a.rate ?? 0} max={1} target={0.85} tone={(a.rate ?? 0) < 0.5 ? "bad" : (a.rate ?? 0) < 0.85 ? "warn" : "neutral"} text={pct(a.rate)} />,
-              a.missing.length ? <Link key="m" className="num-link" href={dealsHref({ ids: a.missing, title: `${a.repName}: deals won without a complete handoff` })}>{a.missing.length}</Link> : 0,
-              a.deals,
-            ])}
-          />
-          <SourceNote>Red = under 50%, amber = under the goal. The other {byAe.filter((a) => (a.rate ?? 0) >= 0.85).length} AEs meet it.</SourceNote>
-          </div>
-          </div>
-        </Section>
-
-        <Section
-          id="segments"
-          title={`${worstSeg.segment} goes live on time least often (${pct(worstSeg.onTime)}); the median ${worstSeg.segment} customer is live in ${Math.round(worstSeg.medianDays ?? 0)} days vs a ${worstSeg.target}-day target`}
-          subtitle="Live customers only. On time = live within the segment target; the aim is 60%."
-          takeaway={`Do: book the ${worstSeg.segment} kickoff before signature, and start the security questionnaire at Proposal. Owner: ${[...new Set(open.filter((o) => o.segment === worstSeg.segment).map((o) => repName(o.amId)))].join(" and ") || "the AM"} (AM) with the AE, for every close from December 1.`}
-        >
-          <SimpleTable
-            phoneHide={[2, 3, 4]}
-            head={["Segment", "On time", "Median days to live / target", "Median vs target", "Not live yet"]}
-            rows={segs.map((s) => [<span key="s">{s.segment}<span className="block text-xs text-ink-2 sm:hidden">{s.medianDays === null ? "–" : Math.round(s.medianDays)} days, target {s.target}; {s.open} not live</span></span>, <CellBar key="o" value={s.onTime ?? 0} max={1} tone={(s.onTime ?? 0) < 0.3 ? "bad" : (s.onTime ?? 0) < 0.6 ? "warn" : "neutral"} text={pct(s.onTime)} />, `${s.medianDays === null ? "–" : Math.round(s.medianDays)} / ${s.target}`, s.medianDays === null ? "–" : `${(s.medianDays / s.target).toFixed(1)}x`, s.open])}
-          />
-        </Section>
+        </Suspense>
       </div>
     </>
   );

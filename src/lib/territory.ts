@@ -19,6 +19,10 @@ export interface ScoredInput {
   wonSqos: number;
   /** Has an open opportunity, so it should not change owner now. */
   hasOpenDeal?: boolean;
+  /** Date of the latest loss in the last 90 days: too soon to open again. */
+  lostRecently?: string;
+  /** What has happened with it so far, from its leads and deals. */
+  past?: string;
 }
 
 export const INDUSTRY_PTS: Record<string, number> = {
@@ -104,11 +108,12 @@ export function bookBalance(accts: ScoredInput[], w: Weights, aes: { repId: stri
   return { rows, bySeg };
 }
 
-/** Greedy rebalance within each segment: move accounts from the richest book to the poorest until CV stops improving. */
+/** Greedy rebalance within each segment: move accounts from the richest book to the poorest until CV stops improving. Tier C accounts stay: moving one evens the points, not the opportunity. */
 export function suggestRebalance(accts: ScoredInput[], w: Weights, aes: { repId: string; segment: Seg }[], maxMoves = 8) {
   const moves: { accountId: string; accountName: string; points: number; from: string; to: string; segment: Seg }[] = [];
   const owner = new Map(accts.map((a) => [a.accountId, a.ownerId]));
   const pts = new Map(accts.map((a) => [a.accountId, scoreAccount(a, w).total]));
+  const tierC = new Set(accts.filter((a) => scoreAccount(a, w).tier === "C").map((a) => a.accountId));
   const before = bookBalance(accts, w, aes).bySeg;
   for (const seg of ["SMB", "MM", "ENT"] as Seg[]) {
     const segAes = aes.filter((a) => a.segment === seg).map((a) => a.repId);
@@ -121,7 +126,7 @@ export function suggestRebalance(accts: ScoredInput[], w: Weights, aes: { repId:
       const ideal = (rich.p - poor.p) / 2;
       if (ideal < 20) break;
       const cand = prospects
-        .filter((a) => owner.get(a.accountId) === rich.id && !a.hasOpenDeal)
+        .filter((a) => owner.get(a.accountId) === rich.id && !a.hasOpenDeal && !tierC.has(a.accountId))
         .sort((a, b) => Math.abs(pts.get(a.accountId)! - ideal) - Math.abs(pts.get(b.accountId)! - ideal))[0];
       if (!cand || pts.get(cand.accountId)! >= rich.p - poor.p) break;
       owner.set(cand.accountId, poor.id);
@@ -140,4 +145,43 @@ export function winRateByTier(accts: ScoredInput[], w: Weights) {
     const won = xs.reduce((x, a) => x + a.wonSqos, 0);
     return { tier, accounts: xs.length, closed, won, winRate: closed ? won / closed : null };
   });
+}
+
+/** What each account is worth to a book: its tier's past win rate times the segment's average won deal. */
+export type Worth = Record<"A" | "B" | "C", number>;
+
+/**
+ * Accounts go to whoever has the most quota left to find, with room for new AEs. Cover = the book plus the inbound and
+ * partner deals an AE can expect. One account at a time goes from the best-covered AE to the least, while that narrows the
+ * gap. No AE both gives and receives, none gives up more than a third of a book, and an AE short of quota keeps theirs
+ * unless the other is further away. An AE forecast to miss this quarter badly gives nothing up. Open deals, losses in the last 90 days, tier C and customers stay where they are.
+ */
+export function carveBooks(accts: ScoredInput[], w: Weights, aes: { repId: string; segment: Seg; quota: number }[], seg: Seg, worth: Worth, /** Inbound and partner cover, as a share of quota. */ more: Record<string, number> = {}, /** AEs already far behind quota: they keep every account. */ keeps: string[] = []) {
+  const team = aes.filter((a) => a.segment === seg);
+  const pool = accts.filter((a) => a.type === "Prospect" && a.segment === seg && a.ownerId).map((a) => ({ a, s: scoreAccount(a, w) }));
+  const owner = new Map(pool.map(({ a }) => [a.accountId, a.ownerId!]));
+  const free = pool.filter((x) => x.s.tier !== "C" && !x.a.hasOpenDeal && !x.a.lostRecently && worth[x.s.tier] > 0)
+    .sort((x, y) => x.a.closedSqos - y.a.closedSqos || y.s.total - x.s.total || x.a.accountId.localeCompare(y.a.accountId));
+  const book = (id: string, own: (a: ScoredInput) => string | undefined) => pool.reduce((n, x) => (own(x.a) === id ? n + worth[x.s.tier] : n), 0);
+  const floor = new Map(team.map((t) => [t.repId, (book(t.repId, (a) => a.ownerId!) * 2) / 3]));
+  const [gave, got] = [new Set<string>(), new Set<string>()];
+  for (let k = 0; k < 400; k++) {
+    const books = team.map((t) => { const value = book(t.repId, (a) => owner.get(a.accountId)); return { ...t, value, share: value / Math.max(1, t.quota) + (more[t.repId] ?? 0) }; }).sort((x, y) => y.share - x.share);
+    const poor = books.filter((b) => !gave.has(b.repId)).at(-1);
+    if (!poor || poor.share >= 1) break;
+    let moved = false;
+    for (const rich of books.filter((b) => b.share > poor.share && !got.has(b.repId) && !keeps.includes(b.repId))) {
+      const pick = free.find((x) => owner.get(x.a.accountId) === rich.repId && x.a.ownerId === rich.repId && rich.value - worth[x.s.tier] >= floor.get(rich.repId)! && rich.share - worth[x.s.tier] / Math.max(1, rich.quota) >= poor.share + worth[x.s.tier] / Math.max(1, poor.quota));
+      if (!pick) continue;
+      owner.set(pick.a.accountId, poor.repId);
+      gave.add(rich.repId); got.add(poor.repId);
+      moved = true;
+      break;
+    }
+    if (!moved) break;
+  }
+  // A handoff costs both AEs time, so moves that close no one's gap by five points of quota are dropped.
+  const gain = Math.max(0, ...team.map((t) => (book(t.repId, (a) => owner.get(a.accountId)) - book(t.repId, (a) => a.ownerId!)) / Math.max(1, t.quota)));
+  if (gain < 0.05) return [];
+  return pool.filter(({ a }) => owner.get(a.accountId) !== a.ownerId).map(({ a, s }) => ({ accountId: a.accountId, accountName: a.accountName, points: s.total, from: a.ownerId!, to: owner.get(a.accountId)!, segment: seg, tier: s.tier as "A" | "B" }));
 }
