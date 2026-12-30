@@ -20,7 +20,7 @@ import {
   Map as MapIcon,
   Menu,
   ShieldCheck,
-  Table2,
+  Handshake,
   TrendingUp,
   ChartNoAxesCombined,
   Users,
@@ -28,14 +28,14 @@ import {
 } from "lucide-react";
 
 type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
-type Item = { href: string; label: string; short: string; icon: Icon; step?: number };
+type Item = { href: string; label: string; short: string; icon: Icon; step?: number; /** Tile colours, for pages above the folders. */ tile?: string };
 type Group = { folder: string; icon: Icon; /** Tile colours. */ tile: string; items: Item[] };
 
-const WBR: Item = { href: "/", label: "Weekly business review", short: "Weekly review", icon: Gauge, step: 1 };
-const DEALS: Item = { href: "/deals", label: "Deals", short: "Deals", icon: Table2 };
+const WBR: Item = { href: "/", label: "Weekly business review", short: "Weekly review", icon: Gauge, step: 1, tile: "bg-[#e6e0fb] text-[#5b36c4]" };
+const DEALS: Item = { href: "/deals", label: "Deals", short: "Deals", icon: Handshake, tile: "bg-[#d3f1f2] text-[#0b6b73]" };
 const GLOSSARY: Item = { href: "/glossary", label: "Glossary", short: "Glossary", icon: BookOpen };
 /** Pages that sit above the folders. */
-const TOP: Item[] = [WBR, DEALS, GLOSSARY];
+const TOP: Item[] = [WBR, DEALS];
 const GROUPS: Group[] = [
   {
     folder: "Forecasting",
@@ -72,7 +72,7 @@ const GROUPS: Group[] = [
   },
 ];
 
-export const NAV: Item[] = [...TOP, ...GROUPS.flatMap((g) => g.items)];
+export const NAV: Item[] = [...TOP, ...GROUPS.flatMap((g) => g.items), GLOSSARY];
 /** An AE's 1:1 view sits under this page. */
 const REPS = "/analysis/reps";
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -80,7 +80,7 @@ const isActive = (path: string, href: string) => (href === "/" ? path === "/" : 
 /** Where the current page sits: its folder, if it has one, and the page, for the breadcrumb. */
 export function locate(path: string): { group?: Group; item: Item } {
   for (const g of GROUPS) for (const it of g.items) if (isActive(path, it.href)) return { group: g, item: it };
-  return { item: TOP.find((it) => it !== WBR && isActive(path, it.href)) ?? WBR };
+  return { item: [DEALS, GLOSSARY].find((it) => isActive(path, it.href)) ?? WBR };
 }
 
 /** A pastel rounded square with an icon: one colour per folder. */
@@ -113,14 +113,14 @@ function NavLink({ item, path, indent = false, onNavigate }: { item: Item; path:
       href={item.href}
       onClick={onNavigate}
       aria-current={on ? "page" : undefined}
-      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 text-[14px] ${indent ? "pl-9" : "pl-2"} ${
-        on ? "bg-[#e8eaee] font-medium text-ink" : "text-[#3d4451] hover:bg-black/[.04]"
+      className={`flex items-center gap-2.5 rounded-md py-1.5 pr-2 ${indent ? "pl-9" : "pl-2"} ${item.tile ? "text-[15px] font-semibold tracking-tight text-ink" : `text-[14px] ${on ? "font-medium text-ink" : "text-[#3d4451]"}`} ${
+        on ? "bg-[#e8eaee]" : "hover:bg-black/[.04]"
       }`}
     >
-      <I className={`h-[17px] w-[17px] shrink-0 ${on ? "text-ink" : "text-[#6b7280]"}`} strokeWidth={1.75} />
+      {item.tile ? <Tile icon={I} tile={item.tile} /> : <I className={`h-[17px] w-[17px] shrink-0 ${on ? "text-ink" : "text-[#6b7280]"}`} strokeWidth={1.75} />}
       <span className="truncate">{item.label}</span>
       {item.step && (
-        <span className="ml-auto rounded bg-black/[.06] px-1.5 text-xs leading-4 text-ink-2" title="Two-minute tour step">
+        <span className="ml-auto rounded bg-black/[.06] px-1.5 text-xs font-normal leading-4 text-ink-2" title="Two-minute tour step">
           {item.step}
         </span>
       )}
@@ -149,7 +149,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
                 type="button"
                 onClick={() => setClosed((c) => ({ ...c, [g.folder]: open }))}
                 aria-expanded={open}
-                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-[16px] font-semibold text-ink hover:bg-black/[.04]"
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-[15px] font-semibold tracking-tight text-ink hover:bg-black/[.04]"
               >
                 <Tile icon={g.icon} tile={g.tile} />
                 {g.folder}
@@ -167,7 +167,10 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </div>
 
-      <p className="mt-auto px-2 pt-6 text-xs leading-relaxed text-[#636a76]">
+      <div className="mt-auto pt-6">
+        <NavLink item={GLOSSARY} path={path} onNavigate={onNavigate} />
+      </div>
+      <p className="px-2 pt-2 text-xs leading-relaxed text-[#636a76]">
         Numbers 1–3 mark the two-minute tour (verdict → why → next year). Fieldline is a fictional company; all data is synthetic.
       </p>
     </div>
@@ -244,7 +247,7 @@ export function Breadcrumb() {
   const deal = crumb ?? /^\/deals\/([^/]+)$/.exec(path)?.[1];
   return (
     <div className="flex min-w-0 items-center gap-2 text-[16px]">
-      <Tile icon={group?.icon ?? item.icon} tile={group?.tile ?? "bg-[#e6e9ee] text-[#3d4451]"} />
+      <Tile icon={group?.icon ?? item.icon} tile={group?.tile ?? item.tile ?? "bg-[#e6e9ee] text-[#3d4451]"} />
       {group && (
         <>
           <Link href={group.items[0].href} className="hidden truncate text-[#636a76] hover:text-ink hover:underline sm:inline">{group.folder}</Link>
